@@ -1,0 +1,46 @@
+name: 手动发布工程实践笔记
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: 已复核的 main 提交完整 SHA
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.approved_sha
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: 检查静态页面
+        run: |
+          test -s site/index.html
+          test -s site/404.html
+          test -s site/static/contentIndex.json
+          test -s site/index.xml
+          test -s site/sitemap.xml
+          test -z "$(find site -type l -print -quit)"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

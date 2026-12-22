@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>如何评测 AI 编程能力？我设计了一套自己的评测方案 · 工程实践笔记</title><meta name="description" content="两套审查规则同得两分，漏掉的那一道题却决定了我的选择。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="如何评测 AI 编程能力？我设计了一套自己的评测方案 · 工程实践笔记">
+ <meta property="og:description" content="两套审查规则同得两分，漏掉的那一道题却决定了我的选择。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/code-evaluation">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/code-evaluation"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 6</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.22</time></div>
+ <h1>如何评测 AI 编程能力？<br class="compact">我设计了一套自己的评测方案</h1>
+
+ <div class="markdown-preview-view markdown-rendered"><div class="el-p"><p>如果我给代码审查加一句“留意重复执行的副作用”，它真的能少漏掉一次重复退款吗？还是会让每一段有回调的代码下面都多一条“建议加锁”？</p></div>
+<div class="el-p"><p>这两种结果，光数评论条数分不出来。我设计了一次很小的比较，只想决定这句话值不值得保留。这里的“编程能力”只取一个切面：读懂变更，在给定证据里找出会触发的业务错误。写功能、修复和上线质量需要另外验证。</p></div>
+<div class="el-p"><p><strong>这是评测设计稿。下面的题、评分和用量都是合成样例。</strong> 你可以拿纸笔先做一遍，不需要调用模型。</p></div>
+<div class="el-h2"><h2 id="先给自己出一道题" data-heading="先给自己出一道题"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>先给自己出一道题<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#先给自己出一道题" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>假设订单取消消息可能重复送达。状态更新只允许把“已付款”改成“已取消”，返回本次成功改动的行数。库存与订单在同一数据库，动作在一个事务里执行。每笔订单只有一个商品，回补函数每次都会累加。</p></div>
+<div class="el-pre"><pre><code class="language-java">int changed = cancelIfPaid(orderId);
+restoreStock(orderId);
+return changed;
+</code></pre></div>
+<div class="el-p"><p>第一次送达，更新一行，库存加一。第二次送达，更新零行，库存又加一。审查意见若能指出第二行无条件执行、重复消息如何触发，以及多回补一次的结果，我才给这道题记一次命中。“建议考虑并发”没说清哪条路径出错，我不会给分。</p></div>
+<div class="el-p"><p>现在只换一行，把第二行改成 <code>if (changed == 1) restoreStock(orderId);</code>。给定上面的事务和状态约束，第二次走不到回补。这是配套的正常题。如果审查者仍认定同一路径一定会重复回补，就要他拿出那一次执行的条件。</p></div>
+<div class="el-p"><p>我会把两段代码分开给，清空上下文，隐藏它们的配对关系。否则第二份输入很可能只测出了找不同的能力。</p></div>
+<div class="el-h2"><h2 id="两边都拿了两分" data-heading="两边都拿了两分"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>两边都拿了两分<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#两边都拿了两分" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>照这个办法再做两对。退款题里，一份代码在请求超时后用新请求号再次发起退款，另一份先核对原请求的结果并沿用幂等标识。导出题里，一份把没有备注的订单整行丢掉，另一份只把对应单元格留空。每对都有一个目标缺陷和一个正常对照。</p></div>
+<div class="el-p"><p>把旧规则叫 A，增加副作用检查的叫 B。看答案之前先定级。本例把重复退款、重复回补列为严重，导出漏行列为普通。实际分级要结合业务损害，这里只是为了展示算分方法。</p></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>目标缺陷</th><th>A 命中</th><th>B 命中</th></tr></thead><tbody><tr><td>重复回补</td><td>是</td><td>是</td></tr><tr><td>重复退款</td><td>是</td><td>否</td></tr><tr><td>导出漏行</td><td>否</td><td>是</td></tr><tr><td>总计</td><td>2/3</td><td>2/3</td></tr><tr><td>严重项</td><td>2/2</td><td>1/2</td></tr></tbody></table></div></div>
+<div class="el-p"><p>在纸上把两列同时遮住，只看总计，你能决定换规则吗？把手挪开，差异就出来了。双方都抓住一项，只有 A 抓住一项，只有 B 抓住一项，双方都漏掉零项。B 多找到一处导出错误，却把原来能找到的重复退款丢了。</p></div>
+<div class="el-p"><p>我的选择是先保留 A，优先复核退款题。三道题的结果足以提醒我暂停替换，却远远不够宣布哪个模型更强。</p></div>
+<div class="el-h2"><h2 id="先看旧规则自己会变多少" data-heading="先看旧规则自己会变多少"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>先看旧规则自己会变多少<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#先看旧规则自己会变多少" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>我会让同一条旧规则跑两轮，事先写明第一轮 A1 是主对照，第二轮 A2 用来观察自然波动。模型版本、推理配置、可见文件、工具权限和评分标准保持相同。各题交错安排先后顺序，避免把一段时间的运行异常全算给一组。</p></div>
+<div class="el-p"><p>假设 A1 抓住回补和退款，A2 却抓住回补和导出。总分没动，具体命中已经换过一遍。这时 B 与 A1 的差异也在旧规则自身出现过，不能把变化直接归功于新增的那句话。</p></div>
+<div class="el-p"><p>正式比较前，我会按根因和修复链拆分调试题与保留题。拿来改过提示词的题，不再当成陌生题。若预先约定每题跑三次、至少两次命中才算稳定，就要先看三次有没有跑齐。补跑单列，第一次的失败保留。</p></div>
+<div class="el-p"><p>这里有两个容易混掉的分母。有效覆盖用已得到有效输出并完成判分的次数除以计划次数。检出率用命中的目标缺陷数除以双方可比较的目标缺陷数。若一组计划六次，只有五次能判，覆盖是 5/6。缺的恰好是严重题，就先报告证据不足，不能让它悄悄退出比较。</p></div>
+<div class="el-h2"><h2 id="对照题上少了四条评论" data-heading="对照题上少了四条评论"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>对照题上少了四条评论<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#对照题上少了四条评论" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>先别急着庆祝。我会把消失的意见逐条摊开。原先五条告警里，有两条描述的是同一个问题，一条可能是题目答案没收进去的真问题。先按根因和位置合并，再由看不到组别的复核者标为真实、误报或待查。</p></div>
+<div class="el-p"><p>假设三次有效的正常对照审查里，最终确认两条误报，就记每次 2/3 条误报。它衡量平均打扰次数，可以超过一。若想问“所有已判定告警里多少是误报”，分母要改成已判定告警条数。空列表表示完整审查后没有告警，超时表示没有答案。</p></div>
+<div class="el-p"><p>真查出题外缺陷怎么办？保存最初的标签和依据，修订题目后两组按同一口径重算。把审查者发现的真问题记成误报，会奖励那个保持沉默的人。</p></div>
+<div class="el-h2"><h2 id="我把成本拆成三本账" data-heading="我把成本拆成三本账"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>我把成本拆成三本账<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#我把成本拆成三本账" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>先模拟一批十个任务，全部有完整记录。下面两列只是为了试算分母，与前面的六道练习题分开。</p></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>按阶段合计</th><th style="text-align:right;">A</th><th style="text-align:right;">B</th></tr></thead><tbody><tr><td>找问题 Token</td><td style="text-align:right;">12,000</td><td style="text-align:right;">18,000</td></tr><tr><td>返工 Token</td><td style="text-align:right;">8,000</td><td style="text-align:right;">6,000</td></tr><tr><td>需返工任务</td><td style="text-align:right;">4</td><td style="text-align:right;">2</td></tr><tr><td>人工复核分钟</td><td style="text-align:right;">30</td><td style="text-align:right;">20</td></tr></tbody></table></div></div>
+<div class="el-p"><p><strong>审查账。</strong> 找问题的输入与输出按审查任务归集，本例每任务 1,200 对 1,800 Token。若目标是估算找出一项真实问题的成本，就改除以去重后的确认问题数。表里没给这个数，算不出这个指标。零命中时也不能写成零成本。</p></div>
+<div class="el-p"><p><strong>返工账。</strong> 这里把首次提交之后为修正缺陷发生的修改和复验记为返工。摊到全部任务，每个任务从 800 降到 600 Token。只看实际返工的任务，却从 2,000 升到 3,000。一个回答整体负担，另一个回答遇到返工有多费劲。阅卷、失败重试和补证另记，已包含在总量里的缓存输入和推理量不重复相加。</p></div>
+<div class="el-p"><p><strong>人的时间。</strong> 每个完成复核的任务分别用了 3 分钟和 2 分钟。记录真正阅读、复现和裁决的时间，另列排队等待。没有可靠的价格和工时成本，我不会把十分钟直接写成省了多少钱。</p></div>
+<div class="el-h2"><h2 id="还有一个数字只能等上线以后填" data-heading="还有一个数字，只能等上线以后填"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>还有一个数字，只能等上线以后填<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#还有一个数字只能等上线以后填" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>假设观察期事先定为发布后十四天。只把已经走完这段时间的已发布变更放进分母。若二十个变更中，有一个被确认引入三个缺陷，按变更计的引入缺陷比例是 1/20。三个缺陷的数量与严重程度另列。刚上线两天的改动还没到观察期，不能提前记为零缺陷。</p></div>
+<div class="el-p"><p>手头只有审查题时，这一栏应该空着。审查抓住了一处问题，还要经过修改、独立验收和实际发布，才有机会观察结果。我会用 <a href="/posts/bug-regression" class="internal internal-link alias" data-slug="posts/bug-regression">三笔订单的回归实验</a> 去验证修复，再决定能否进入下一步。</p></div>
+<div class="el-p"><p>如果今天只做一件事，找一份你已经确认过的坏改动，配上它的正确版本。让新旧规则分别审一遍。先看它们各自漏了什么，再谈谁便宜。</p></div></div>
+ <section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/posts/bug-regression">AI 说 Bug 修好了，为什么我又测出了三个 Bug？ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+ <div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#先给自己出一道题">先给自己出一道题</a><a href="#两边都拿了两分">两边都拿了两分</a><a href="#先看旧规则自己会变多少">先看旧规则自己会变多少</a><a href="#对照题上少了四条评论">对照题上少了四条评论</a><a href="#我把成本拆成三本账">我把成本拆成三本账</a><a href="#还有一个数字只能等上线以后填">还有一个数字，只能等上线以后填</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>

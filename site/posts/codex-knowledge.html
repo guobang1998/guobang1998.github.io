@@ -1,0 +1,95 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>我是如何让 Codex 的工作记录变成个人知识库的 · 工程实践笔记</title><meta name="description" content="把一次排查写成下次能搜到、能照着做的检查清单。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="我是如何让 Codex 的工作记录变成个人知识库的 · 工程实践笔记">
+ <meta property="og:description" content="把一次排查写成下次能搜到、能照着做的检查清单。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/codex-knowledge">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/codex-knowledge"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 6</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/knowledge">个人知识管理</a><em>/</em><time>2026.12.22</time></div>
+ <h1>我是如何让 Codex 的工作记录<br class="compact">变成个人知识库的</h1>
+
+ <div class="markdown-preview-view markdown-rendered"><div class="el-p"><p>我想找的往往是“上次怎么判断这张订单没问题”，手里却只有“某天做过一次修复”。</p></div>
+<div class="el-p"><p>按日期翻，得先想起是哪一周。搜“订单”，又会撞见一长串标题相似的工作记录。最麻烦的是，翻到第一份写着“通过”的记录，还得继续往下翻，才知道当时通过的是哪一层验证。</p></div>
+<div class="el-p"><p>我给 Codex 的工作记录留了两条路。一条能沿着日期回到当时的现场。另一条从眼前的问题出发，几步之内就能找到当时漏掉的检查。维护这两条路，改变了我每次收工时愿意写下来的东西。</p></div>
+<div class="el-h2"><h2 id="收工时给明天留一个分歧" data-heading="收工时，给明天留一个分歧"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>收工时，给明天留一个分歧<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#收工时给明天留一个分歧" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>假设今天在做订单导出。下面是专门为这篇文章编的工作记录，省掉了真实工程里的文件名和运行日志。</p></div>
+<div class="el-blockquote"><blockquote>
+<p>周二。列表显示两笔订单，导出只有一笔。两笔均已付款，其中一笔没有配送备注。给它补上备注后，导出变成两笔。暂时没查清在哪一层少了一笔。明天保留空备注，逐层核对订单号。</p>
+</blockquote></div>
+<div class="el-p"><p>我喜欢这段记录里那个“不知道”。它把现象和猜测隔开了。删掉它，摘要很容易滑向“空备注导致查询漏单”。实际上，查询、映射和写文件都有可能丢行。补上备注刚好触发了一次刷新，也可能影响结果。</p></div>
+<div class="el-p"><p>所以这一步我最关心四样东西：看到什么、动了哪一个条件、变化是什么、还有哪两种解释没分开。原来的日期和当时的判断原样保留。当天就给原因起一个漂亮标题，反而容易把猜测写死。</p></div>
+<div class="el-h2"><h2 id="第二天给每一层发同一张点名表" data-heading="第二天，给每一层发同一张点名表"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>第二天，给每一层发同一张点名表<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#第二天给每一层发同一张点名表" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>接着推演。造两笔金额相同的虚构订单，甲有备注，乙没有。固定筛选条件，暂停其他写入。不要只看页面右上角的数量，把两笔订单分别点名。</p></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>观察位置</th><th>甲</th><th>乙</th></tr></thead><tbody><tr><td>查询返回</td><td>有</td><td>有</td></tr><tr><td>导出对象</td><td>有</td><td>有</td></tr><tr><td>文件数据行</td><td>有</td><td>无</td></tr></tbody></table></div></div>
+<div class="el-p"><p>现在我会先去找写出文件时跳过一行的条件。给示例加一小段错误逻辑，就能把推演走完：</p></div>
+<div class="el-pre"><pre><code class="language-java">for (Order order : orders) {
+    if (order.note() == null) continue;
+    writeRow(order);
+}
+</code></pre></div>
+<div class="el-p"><p>这道题约定备注可以为空，订单必须导出。于是改动应该落在备注这一格，缺值就写空字符串，整行照常输出。复验时检查乙还在、备注格为空、甲没有重复。假如文件里有两个甲，行数照样是二。</p></div>
+<div class="el-p"><p>我会把周三的排查结果单独补上。周二那段错误方向值得留下，因为它能提醒我，<strong>下一次最快排除查询问题的方法，是先看查询究竟返回了谁。</strong></p></div>
+<div class="el-h2"><h2 id="我把这段经历拆到哪里" data-heading="我把这段经历拆到哪里"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>我把这段经历拆到哪里<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#我把这段经历拆到哪里" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>在 Obsidian 里，日常输入先放进收件箱或当天记录。项目资料保留当时的决定和验证过程。我给自己留了每周至少一次的整理时间，等相似的问题出现，再决定哪些内容值得长期维护。</p></div>
+<div class="el-p"><p>这一次，日期入口会留下“周二发现差异，周三定位到写出阶段”。我还会在问题入口写一行日后最可能搜到的话：</p></div>
+<div class="el-blockquote"><blockquote>
+<p>列表有，导出少，先查哪一层？ → 逐层核对记录身份</p>
+</blockquote></div>
+<div class="el-p"><p>右边是主笔记的名字。它只需要回答一个问题。下面是我会给这条虚构经历写出的正文。</p></div>
+<div class="el-p"><p><strong>逐层核对记录身份</strong></p></div>
+<div class="el-p"><p>在相同筛选条件和同一数据时点下，选定能唯一识别一行的键。沿查询、映射、输出依次记录键和出现次数。第一处差异能缩小排查范围。总数相同仍要查漏项与重复项。</p></div>
+<div class="el-p"><p>如果列表按订单展示，导出却按商品拆行，先把两端换算到相同粒度。一个订单有两种商品时，可以用订单与明细的组合键逐项比较。若导出本来只列需要寄送的订单，先确认乙是否在应导出范围内。</p></div>
+<div class="el-p"><p>写到这里就可以停。周二是谁发现的、周三改了哪个文件，都能从日期记录找回。主笔记只保留会改变下次判断的条件和反例。</p></div>
+<div class="el-h2"><h2 id="同一件事写了两遍算几份" data-heading="同一件事写了两遍，算几份"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>同一件事写了两遍，算几份<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#同一件事写了两遍算几份" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>我整理时会把“这个来源处理过吗”和“这个道理写过吗”分开。</p></div>
+<div class="el-p"><p>举个实际的计数例子。截至 <strong>2026 年 12 月 11 日</strong>，我的一次整理快照里累计有 <strong>6,181 份去重来源</strong>。那一批检查了 110 份，其中 109 份新增，另有一份是旧来源的修订。所以累计数是 6,072 加 109。它统计的是工作记录来源，同一份记录修订后仍算一份。用这个数来回答“我写了多少文章”会完全答错问题。</p></div>
+<div class="el-p"><p>回到刚才的例子。周三若只是给周二同一份记录补一行，就标记为修订。另一次独立故障即使结论相同，也要保留自己的来源。到了整理方法这一步，再看它们是否回答同一个问题。</p></div>
+<div class="el-p"><p>假设后来又有一篇叫“下载表格少一行”。里面唯一的新信息是写文件时会把同一订单拆成多行。我会把粒度反例补入原主笔记，保留旧标题作别名，检查旧入口能找到合并后的内容。如果新问题是“为什么同一份文件连续下载会变”，排查重点换成了数据时点，就不急着合并。</p></div>
+<div class="el-h2"><h2 id="最后拿清单试一次" data-heading="最后拿清单试一次"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>最后拿清单试一次<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#最后拿清单试一次" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>真正要带到下次任务里的内容，我会再压短一些，放进可复制的检查清单。</p></div>
+<div class="el-ol"><ol>
+<li>固定筛选条件和读取时间，写出每一行代表什么。</li>
+<li>准备一笔正常数据和一笔缺少可选字段的数据。</li>
+<li>核对每层的键与次数，圈出第一处差异。</li>
+<li>修复后重做原例，再试一单多行，检查内容和重复项。</li>
+</ol></div>
+<div class="el-p"><p>关掉当天记录，只用“导出少一行”找办法。如果搜到的是一段泛泛的总结，我就改问题入口。如果找到了主笔记，却仍不知道先造哪两笔数据，我就补反例。这个小测试比统计今天多了几篇笔记更能告诉我哪里需要整理。</p></div>
+<div class="el-p"><p>你也可以拿 <a href="/posts/bug-regression" class="internal internal-link alias" data-slug="posts/bug-regression">撤销后再下一单的例子</a> 试试。收工时记下当时出错的那个数字。等到整理时，再把它改写成另一个人明天也能用的问题：做完一次正常操作以后，有哪笔历史数据必须保持不变？</p></div></div>
+ <section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/knowledge">个人知识管理 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+ <div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#收工时给明天留一个分歧">收工时，给明天留一个分歧</a><a href="#第二天给每一层发同一张点名表">第二天，给每一层发同一张点名表</a><a href="#我把这段经历拆到哪里">我把这段经历拆到哪里</a><a href="#同一件事写了两遍算几份">同一件事写了两遍，算几份</a><a href="#最后拿清单试一次">最后拿清单试一次</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>

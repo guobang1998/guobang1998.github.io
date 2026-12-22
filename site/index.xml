@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0">
+    <channel>
+      <title>工程实践笔记</title>
+      <link>https://guobang1998.github.io</link>
+      <description>工程实践笔记 · 最新文章</description>
+      <generator>Quartz -- quartz.jzhao.xyz</generator>
+      <item>
+    <title>AI 说 Bug 修好了，为什么我又测出了三个 Bug？</title>
+    <link>https://guobang1998.github.io/posts/bug-regression</link>
+    <guid>https://guobang1998.github.io/posts/bug-regression</guid>
+    <description><![CDATA[ 一笔撤销、一笔对照、再下一单。用三张订单检查修复有没有留下后患。 ]]></description>
+    <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>我是如何让 Codex 的工作记录变成个人知识库的</title>
+    <link>https://guobang1998.github.io/posts/codex-knowledge</link>
+    <guid>https://guobang1998.github.io/posts/codex-knowledge</guid>
+    <description><![CDATA[ 把一次排查写成下次能搜到、能照着做的检查清单。 ]]></description>
+    <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>如何评测 AI 编程能力？我设计了一套自己的评测方案</title>
+    <link>https://guobang1998.github.io/posts/code-evaluation</link>
+    <guid>https://guobang1998.github.io/posts/code-evaluation</guid>
+    <description><![CDATA[ 两套审查规则同得两分，漏掉的那一道题却决定了我的选择。 ]]></description>
+    <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>用 AI 学习，为什么越学越觉得自己会了？</title>
+    <link>https://guobang1998.github.io/posts/active-learning</link>
+    <guid>https://guobang1998.github.io/posts/active-learning</guid>
+    <description><![CDATA[ 先独立处理一笔退款，再对照提示、修改理由，最后换一道题试试。 ]]></description>
+    <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>900 多项测试通过了，为什么 SQL 还是错的？</title>
+    <link>https://guobang1998.github.io/posts/sql-unknown</link>
+    <guid>https://guobang1998.github.io/posts/sql-unknown</guid>
+    <description><![CDATA[ 用四笔订单检查 MySQL 三值逻辑，看看一条反向查询如何漏掉两行。 ]]></description>
+    <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>数字人为什么又忘了？用一份周报排查记忆链路</title>
+    <link>https://guobang1998.github.io/posts/agent-memory</link>
+    <guid>https://guobang1998.github.io/posts/agent-memory</guid>
+    <description><![CDATA[ 代码刚提交，周报就写成了“已上线”。用三组对照，定位一条偏好在哪一步丢了。 ]]></description>
+    <pubDate>Mon, 21 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+    </channel>
+  </rss>

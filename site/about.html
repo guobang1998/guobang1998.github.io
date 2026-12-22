@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>关于与勘误 · 工程实践笔记</title><meta name="description" content="这里记录我如何复现问题、核对证据和修正判断。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="关于与勘误 · 工程实践笔记">
+ <meta property="og:description" content="这里记录我如何复现问题、核对证据和修正判断。"><meta property="og:type" content="website">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/about">
+ <meta property="og:url" content="https://guobang1998.github.io/about"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 6</a><a href="/#topics" >专题</a><a href="/about" aria-current="page">关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper ">
+ <article><div class="eyebrow"><i></i>关于本站<em>/</em><time>2026.12.22</time></div>
+ <h1>关于与勘误</h1>
+ <p class="summary">这里记录我如何复现问题、核对证据和修正判断。</p>
+ <div class="markdown-preview-view markdown-rendered"><div class="el-p"><p>我习惯从一次请求开始读代码。入参从哪来，经过谁的手，最后凭什么给出这个结果？做 AI 应用时，我也想把这几个问题问到底。</p></div>
+<div class="el-p"><p>这里有六篇笔记。想验收一段代码，可以从 <a href="/topics/coding" class="internal internal-link alias" data-slug="topics/coding">AI 编程实践</a> 和 <a href="/topics/backend" class="internal internal-link alias" data-slug="topics/backend">后端工程</a> 开始。想把一次工作留下来，看看 <a href="/topics/knowledge" class="internal internal-link alias" data-slug="topics/knowledge">个人知识管理</a>。想检验自己学会了多少，试试 <a href="/topics/learning" class="internal internal-link alias" data-slug="topics/learning">学习与思考</a> 里的练习。关心应用为什么忘了用户的偏好，可以读 <a href="/topics/agents" class="internal internal-link alias" data-slug="topics/agents">Agent 与记忆</a>。</p></div>
+<div class="el-h2"><h2 id="如何读这里的实验" data-heading="如何读这里的实验"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>如何读这里的实验<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#如何读这里的实验" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>“模拟”表示按给定规则推演，适合检查实验设计。“实测”需要说明实际环境、输入和观察。文中的订单、账号与周报均为虚构。历史验证结果、设计稿和新编练习分别标注，便于你判断哪些结论可以复现。</p></div>
+<div class="el-h2"><h2 id="勘误" data-heading="勘误"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>勘误<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#勘误" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>可以复制下方模板，在<a href="https://github.com/guobang1998/guobang1998.github.io/issues">本站 GitHub 仓库的 Issues</a> 中反馈。请用虚构数据替换真实记录，避免公开个人信息。</p></div>
+<div class="el-blockquote"><blockquote>
+<p>文章与小节 / 原句 / 可复现的反例或公开出处 / 建议改法</p>
+</blockquote></div>
+<div class="el-p"><p><button class="copyNote" type="button">复制勘误模板</button></p></div>
+<div class="el-p"><p>影响判断的更正会写在对应文章末尾，保留日期、原结论和改动依据。</p></div></div>
+ <section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/posts/agent-memory">数字人为什么又忘了？用一份周报排查记忆链路 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+ <div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ </div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>

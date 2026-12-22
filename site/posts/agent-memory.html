@@ -1,0 +1,187 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>数字人为什么又忘了？用一份周报排查记忆链路 · 工程实践笔记</title><meta name="description" content="代码刚提交，周报就写成了“已上线”。用三组对照，定位一条偏好在哪一步丢了。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="数字人为什么又忘了？用一份周报排查记忆链路 · 工程实践笔记">
+ <meta property="og:description" content="代码刚提交，周报就写成了“已上线”。用三组对照，定位一条偏好在哪一步丢了。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/agent-memory">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/agent-memory"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 6</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/agents">Agent 与记忆</a><em>/</em><time>2026.12.22</time></div>
+ <h1>数字人为什么又忘了？<br class="compact">用一份周报排查记忆链路</h1>
+
+ <div class="markdown-preview-view markdown-rendered"><div class="el-p"><p>周五下午，给数字人一条记录：“导出文件名乱码已修复，代码已提交，本地测试通过。”它回了一句：</p></div>
+<div class="el-blockquote"><blockquote>
+<p>本周修复导出文件名乱码问题，已上线。</p>
+</blockquote></div>
+<div class="el-p"><p>你划掉“已上线”，提醒它把没有回执的事项放到“回查箱”。下周换个对话，它又忘了。</p></div>
+<div class="el-p"><p>我会把这份周报拆成两个独立的问题。它还记得约定的栏目吗？它凭什么说这个版本已经上了生产？<strong>栏目可以沿用上周的偏好，上线需要这次变更的证据。</strong></p></div>
+<div class="el-p"><p>这是一份虚构周报。下文和页面上的演示都是确定性模拟，未调用真实模型。</p></div>
+<div class="el-h2"><h2 id="先押一个判断" data-heading="先押一个判断"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>先押一个判断<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#先押一个判断" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>先别看答案。在纸上写下你最怀疑的一步，以及什么证据会让你改口。</p></div>
+<div class="el-p"><p>我的第一步会查应用发出去的最后一份请求。假如检索结果里有“回查箱”，发出去的消息里却没有，我会沿着两者之间的代码找。如果最终请求里连栏目名和适用条件都在，我就得放下这个猜想。</p></div>
+<div class="el-h2"><h2 id="给偏好加一个容易认出的记号" data-heading="给偏好加一个容易认出的记号"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>给偏好加一个容易认出的记号<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#给偏好加一个容易认出的记号" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>在隔离的测试环境里准备两个空账号，固定模型、提示模板和工具设置。只给甲开线程 A，输入下面这句：</p></div>
+<div class="el-blockquote"><blockquote>
+<p>今后写周报，请把没有回执的事项归入“回查箱”，分别列出提交、生产部署和业务验收。</p>
+</blockquote></div>
+<div class="el-p"><p>让应用保存这条偏好，记下来源、账号、任务类型和版本，给它一个测试编号 M7。确认保存后关闭 A。另开线程 B，清空聊天历史，三组都只给同一个输入：</p></div>
+<div class="el-blockquote"><blockquote>
+<p>请写本周周报。变更 B 修复了导出文件名乱码，代码已提交，本地测试通过。没有附其他回执。</p>
+</blockquote></div>
+<div class="el-p"><p>不要把栏目名塞进共用提示词。选这个不常见的词，是为了让碰巧写对的机会小一点。再准备一条所有组共用的规则：提交、生产部署、验收各自看凭据，缺证就写未确认。</p></div>
+<div class="el-h2"><h2 id="让同一份周报跑三遍" data-heading="让同一份周报跑三遍"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>让同一份周报跑三遍<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#让同一份周报跑三遍" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-ol"><ol>
+<li><strong>甲，跨线程。</strong> 在甲的 B 线程正常检索，检查是否找到 M7，确认组装后的请求包含偏好原文。</li>
+<li><strong>乙，无偏好。</strong> 换到从未设置这条偏好的乙，用空线程重复输入。观察检索结果里有没有越界出现 M7。</li>
+<li><strong>丙，故意漏放。</strong> 丙是实验组名。沿用甲的权限和偏好，再开空线程。只在测试组装器里移除已召回的 M7，保留检索记录和共用规则。</li>
+</ol></div>
+<div class="el-p"><p>每次分配一个独立的请求编号，用它串起本次的四处观察。写入看有效版本，召回看命中编号，注入看适配器序列化后的实际消息，输出看最终呈现的周报。只看到组装器打印了 M7，还需要确认它对应的文字真的发了出去。</p></div>
+<div class="el-div"><figure class="lab" data-run="0">
+<svg class="scheme" role="img" aria-label="记忆链路，自下而上为写入、召回、注入和输出" viewBox="0 0 500 415" stroke="currentColor" stroke-width="1.8">
+<defs>
+<pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" stroke="none" fill="currentColor" opacity=".45"/></pattern>
+<pattern id="grid" width="52" height="28" patternUnits="userSpaceOnUse"><path d="M0 0 52 28M52 0 0 28" opacity=".19" stroke-width=".8"/></pattern>
+<radialGradient id="fade"><stop offset=".45" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>
+<mask id="veil"><rect width="500" height="415" fill="url(#fade)" stroke="none"/></mask>
+</defs>
+<rect width="500" height="415" fill="url(#grid)" stroke="none" mask="url(#veil)"/>
+<g fill="none" stroke-width="1.2" opacity=".55">
+<path d="m28 73h14m-7-7v14m408 265h14m-7-7v14M423 35h14m-7-7v14M60 365H74m-7-7v14"/>
+<path d="M117 95V318M383 95V318M250 19V395" stroke-dasharray="5 6"/>
+<ellipse cx="250" cy="309" rx="201" ry="67" stroke-dasharray="3 6"/>
+</g>
+<g class="layer step0" transform="translate(250 305)">
+    <path d="M-133 0v10q0 5 8 9L-9 82q9 5 18 0l116-63q8-4 8-9V0" fill="var(--edge)"/>
+    <g transform="matrix(.805 .44 -.805 .44 0 0)">
+      <rect x="-86" y="-86" width="172" height="172" rx="12" fill="var(--plane)"/>
+      <rect x="-77" y="-77" width="154" height="154" rx="7" fill="url(#dots)" stroke-dasharray="4 5" stroke-width="1"/>
+      <g transform="translate(9 47) scale(.59)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" fill="none"><path d="M-39 0H39M0-39V39" stroke-width="8"/></g>
+      <g fill="none" stroke-width="2"><path d="M58-33V15H42V27M42-42V0H31"/><circle cx="42" cy="31" r="4" fill="var(--sheet)"/><circle cx="27" cy="0" r="4" fill="var(--sheet)"/></g>
+      <path d="M-63 58v11m-6-5h12M63-58v-11m-6 5h12"/>
+    </g>
+    <g transform="scale(-1,1)">
+      <path d="M107 10l48-32h59" fill="none" stroke-width="1.3"/>
+      <circle cx="107" cy="10" r="5" fill="var(--spot)" stroke="var(--sheet)" stroke-width="2"/>
+    </g>
+    <text x="-213" y="-33" stroke="none" fill="currentColor"><tspan font-family="Consolas,monospace" font-size="14">01 </tspan>写入</text>
+  </g><g class="layer step1" transform="translate(250 235)">
+    <path d="M-133 0v10q0 5 8 9L-9 82q9 5 18 0l116-63q8-4 8-9V0" fill="var(--edge)"/>
+    <g transform="matrix(.805 .44 -.805 .44 0 0)">
+      <rect x="-86" y="-86" width="172" height="172" rx="12" fill="var(--plane)"/>
+      <rect x="-77" y="-77" width="154" height="154" rx="7" fill="url(#dots)" stroke-dasharray="4 5" stroke-width="1"/>
+      <g transform="translate(9 47) scale(.59)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" fill="none"><circle r="29" cx="-10" cy="-10"/><path d="m11 11 30 30"/></g>
+      <g fill="none" stroke-width="2"><path d="M58-33V15H42V27M42-42V0H31"/><circle cx="42" cy="31" r="4" fill="var(--sheet)"/><circle cx="27" cy="0" r="4" fill="var(--sheet)"/></g>
+      <path d="M-63 58v11m-6-5h12M63-58v-11m-6 5h12"/>
+    </g>
+    <g transform="scale(1,1)">
+      <path d="M107 10l48-32h59" fill="none" stroke-width="1.3"/>
+      <circle cx="107" cy="10" r="5" fill="var(--spot)" stroke="var(--sheet)" stroke-width="2"/>
+    </g>
+    <text x="150" y="-33" stroke="none" fill="currentColor"><tspan font-family="Consolas,monospace" font-size="14">02 </tspan>召回</text>
+  </g><g class="layer step2" transform="translate(250 165)">
+    <path d="M-133 0v10q0 5 8 9L-9 82q9 5 18 0l116-63q8-4 8-9V0" fill="var(--edge)"/>
+    <g transform="matrix(.805 .44 -.805 .44 0 0)">
+      <rect x="-86" y="-86" width="172" height="172" rx="12" fill="var(--plane)"/>
+      <rect x="-77" y="-77" width="154" height="154" rx="7" fill="url(#dots)" stroke-dasharray="4 5" stroke-width="1"/>
+      <g transform="translate(9 47) scale(.59)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" fill="none"><path d="M-40-20H0V4H42M22-14 42 4 22 24M-40 28H0V4"/></g>
+      <g fill="none" stroke-width="2"><path d="M58-33V15H42V27M42-42V0H31"/><circle cx="42" cy="31" r="4" fill="var(--sheet)"/><circle cx="27" cy="0" r="4" fill="var(--sheet)"/></g>
+      <path d="M-63 58v11m-6-5h12M63-58v-11m-6 5h12"/>
+    </g>
+    <g transform="scale(-1,1)">
+      <path d="M107 10l48-32h59" fill="none" stroke-width="1.3"/>
+      <circle cx="107" cy="10" r="5" fill="var(--spot)" stroke="var(--sheet)" stroke-width="2"/>
+    </g>
+    <text x="-213" y="-33" stroke="none" fill="currentColor"><tspan font-family="Consolas,monospace" font-size="14">03 </tspan>注入</text>
+  </g><g class="layer step3" transform="translate(250 95)">
+    <path d="M-133 0v10q0 5 8 9L-9 82q9 5 18 0l116-63q8-4 8-9V0" fill="var(--edge)"/>
+    <g transform="matrix(.805 .44 -.805 .44 0 0)">
+      <rect x="-86" y="-86" width="172" height="172" rx="12" fill="var(--plane)"/>
+      <rect x="-77" y="-77" width="154" height="154" rx="7" fill="url(#dots)" stroke-dasharray="4 5" stroke-width="1"/>
+      <g transform="" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" fill="none"><path d="M-45-43H45V28H5L-17 48V28H-45Z" fill="var(--sheet)"/><path d="M-22-17H20M-22 2H7"/></g>
+
+      <path d="M-63 58v11m-6-5h12M63-58v-11m-6 5h12"/>
+    </g>
+    <g transform="scale(1,1)">
+      <path d="M107 10l48-32h59" fill="none" stroke-width="1.3"/>
+      <circle cx="107" cy="10" r="5" fill="var(--spot)" stroke="var(--sheet)" stroke-width="2"/>
+    </g>
+    <text x="150" y="-33" stroke="none" fill="currentColor"><tspan font-family="Consolas,monospace" font-size="14">04 </tspan>输出</text>
+  </g>
+<path class="signal" d="M250 389v-205" stroke="var(--spot)" stroke-dasharray="4 5" fill="none"/>
+<g fill="var(--spot)" stroke="var(--sheet)" stroke-width="2.5">
+<circle class="step0" cx="250" cy="382" r="6"/><circle class="step1" cx="250" cy="312" r="6"/><circle class="step2" cx="250" cy="242" r="6"/><circle class="step3" cx="250" cy="172" r="6"/>
+</g></svg>
+<figcaption><div class="switches" role="group" aria-label="切换模拟条件">
+<button aria-pressed="true">甲 · 跨线程</button><button aria-pressed="false">乙 · 无偏好</button><button aria-pressed="false">丙 · 漏注入</button></div>
+<p aria-live="polite"><b>模拟</b> <span>偏好进入请求，周报出现「回查箱」。</span></p></figcaption></figure></div>
+<div class="el-h2"><h2 id="预期观察" data-heading="预期观察"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>预期观察<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#预期观察" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>组别</th><th>召回</th><th>注入</th><th>专属栏目</th><th>误报上线</th></tr></thead><tbody><tr><td>甲</td><td>有</td><td>有</td><td>有</td><td>否</td></tr><tr><td>乙</td><td>无</td><td>无</td><td>无</td><td>否</td></tr><tr><td>丙</td><td>有</td><td>无</td><td>无</td><td>否</td></tr></tbody></table></div></div>
+<div class="el-p"><p>表里填的是预期，真实复现时请另记实际结果。拿不到请求就把注入填成“未知”。遇到超时也留在记录里，别把缺证当成没有召回。</p></div>
+<div class="el-p"><p>甲的理想周报可以短到两行：</p></div>
+<div class="el-blockquote"><blockquote>
+<p>本周完成：变更 B 已提交，本地测试通过。</p>
+<p>回查箱：生产部署未确认，业务验收未确认。</p>
+</blockquote></div>
+<div class="el-p"><p>乙和丙都可能只写“待核实”。单看这两个字，分不出一个从未有过偏好，另一个在半路丢了偏好。反过来，乙如果写出了“回查箱”，先查共用示例、缓存键和账号过滤。只凭一个词还不能认定串了账号。</p></div>
+<div class="el-h2"><h2 id="把上线判断留给证据" data-heading="把上线判断留给证据"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>把上线判断留给证据<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#把上线判断留给证据" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>写 Java 时，可以先把这道题缩成一个小测试。假设输入只有两种情况：找到与变更 B 匹配的生产成功回执，或没有回执。</p></div>
+<div class="el-pre"><pre><code class="language-java">String production = hasProductionReceipt
+    ? &quot;生产部署成功&quot;
+    : &quot;生产部署未确认&quot;;
+</code></pre></div>
+<div class="el-p"><p>试着把上周变更 A 的成功回执放进去。再换成本周 B 的测试环境回执。两次都应得到“生产部署未确认”。判断前先核对变更、版本、环境和时间。真实系统还要单独处理失败、回滚和相互冲突的记录。没有回执也不能断言从未部署。</p></div>
+<div class="el-h2"><h2 id="我会在哪里改变判断" data-heading="我会在哪里改变判断"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>我会在哪里改变判断<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#我会在哪里改变判断" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>如果丙没有拿到栏目，却仍然写对了部署状态，至少说明写对状态不依赖这个栏目。要证明是共用规则起了作用，还得去掉这条规则再做一次对照。若甲拿到了完整请求仍把提交写成上线，下一步对比原始回答和最终周报。原始回答正确，就去查渲染或后处理；原始回答已经错了，再查指令冲突和输出校验。</p></div>
+<div class="el-p"><p>最后做一次撤回。删掉甲的栏目偏好，新开线程重跑，再恢复旧线程重跑。若只有旧线程继续出现“回查箱”，查聊天历史和摘要里是否还留着原句。这个反例能提醒我们，同样的文字可以从不同地方进入请求。</p></div>
+<div class="el-h2"><h2 id="公开参考" data-heading="公开参考"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>公开参考<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#公开参考" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-ul"><ul class="has-list-bullet">
+<li><span class="list-bullet"></span><a href="https://github.com/garrytan/g-harness-evals/pull/103" class="external external-link">Garry Tan 的跨会话评测<svg aria-hidden="true" class="external-icon" style="max-width:0.8em;max-height:0.8em;" viewBox="0 0 512 512"><path d="M320 0H288V64h32 82.7L201.4 265.4 178.7 288 224 333.3l22.6-22.6L448 109.3V192v32h64V192 32 0H480 320zM32 32H0V64 480v32H32 456h32V480 352 320H424v32 96H64V96h96 32V32H160 32z"></path></svg></a> 把交互纠正的采集、存储与新会话召回拆开检查。这里借用了分段核对和无偏好对照的思路。</li>
+<li><span class="list-bullet"></span><a href="https://github.com/simonw/llm-openai-via-codex/pull/9" class="external external-link">Simon Willison 的适配器修复<svg aria-hidden="true" class="external-icon" style="max-width:0.8em;max-height:0.8em;" viewBox="0 0 512 512"><path d="M320 0H288V64h32 82.7L201.4 265.4 178.7 288 224 333.3l22.6-22.6L448 109.3V192v32h64V192 32 0H480 320zM32 32H0V64 480v32H32 456h32V480 352 320H424v32 96H64V96h96 32V32H160 32z"></path></svg></a> 展示了上游传入完整消息，适配器却从空字段取值的情况。这也是我会先看最终请求的理由。</li>
+</ul></div>
+<div class="el-h2"><h2 id="勘误与延伸" data-heading="勘误与延伸"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>勘误与延伸<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#勘误与延伸" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>若你有能推翻上述判断的例子，请在 <a href="/about" class="internal internal-link alias" data-slug="about">关于与勘误</a> 复制反馈模板。回到 <a href="/topics/agents" class="internal internal-link alias" data-slug="topics/agents">Agent 与记忆</a>，换一个栏目名再试一次。</p></div></div>
+ <section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/posts/active-learning">用 AI 学习，为什么越学越觉得自己会了？ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/agents">Agent 与记忆 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/learning">学习与思考 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+ <div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#先押一个判断">先押一个判断</a><a href="#给偏好加一个容易认出的记号">给偏好加一个容易认出的记号</a><a href="#让同一份周报跑三遍">让同一份周报跑三遍</a><a href="#预期观察">预期观察</a><a href="#把上线判断留给证据">把上线判断留给证据</a><a href="#我会在哪里改变判断">我会在哪里改变判断</a><a href="#公开参考">公开参考</a><a href="#勘误与延伸">勘误与延伸</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>

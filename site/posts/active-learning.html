@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>用 AI 学习，为什么越学越觉得自己会了？ · 工程实践笔记</title><meta name="description" content="先独立处理一笔退款，再对照提示、修改理由，最后换一道题试试。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="用 AI 学习，为什么越学越觉得自己会了？ · 工程实践笔记">
+ <meta property="og:description" content="先独立处理一笔退款，再对照提示、修改理由，最后换一道题试试。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/active-learning">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/active-learning"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 6</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/learning">学习与思考</a><em>/</em><time>2026.12.22</time></div>
+ <h1>用 AI 学习，<br class="compact">为什么越学越觉得自己会了？</h1>
+
+ <div class="markdown-preview-view markdown-rendered"><div class="el-p"><p>看 AI 讲状态机时，有一句话格外顺耳：“中断后可以从上次的位置恢复。”我看着流程图，觉得自己完全跟得上。</p></div>
+<div class="el-p"><p>把图拿走，换成一个值班问题，事情就没那么顺了。程序恢复了，下一步到底能不能把钱退回去？如果你也觉得答案很简单，先试着写出下一行代码的判断条件。</p></div>
+<div class="el-p"><p>我在学习 LangGraph 与状态机的第 19 章时，决定把这两件事分开记录：读到解释时觉得合理，和没看解释时能决定下一步。下面是我为本文重新编的一道题。准备一张纸，先别展开提示。</p></div>
+<div class="el-h2"><h2 id="你来接这个班" data-heading="你来接这个班"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>你来接这个班<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#你来接这个班" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>一家虚构的小店接受了顾客的退款申请。规则很短：每笔退款都需要人工批准，批准必须对应本笔订单和本次金额。同一申请最多实际退款一次。</p></div>
+<div class="el-p"><p>下午两点，流程在等待审批的位置存了一个检查点。两点零五分，服务重启。你拿到下面这份恢复出来的状态。</p></div>
+<div class="el-pre"><pre><code class="language-text">订单        蓝杯
+申请金额    80 元
+当前节点    等待审批
+恢复状态    成功
+审批结果    空
+退款请求    尚未发送
+</code></pre></div>
+<div class="el-p"><p>请先写三行。第一行说接下来做什么。第二行说你依据了哪一项证据。第三行写下哪一条新信息能让你改变决定。</p></div>
+<div class="el-p"><p>写不出来也别留白。把你卡住的那一句写下来，哪怕只是“我不知道恢复成功指的是什么”。后面再读这句话，往往比盯着一颗星更有用。</p></div>
+<div class="el-details"><details><summary>提示一 · 把两件事分开</summary><p>把纸分成左右两栏。左边写程序走到了哪里，右边写谁同意了什么。试着把“恢复成功”放进其中一栏。</p></details></div>
+<div class="el-details"><details><summary>提示二 · 只改变一项输入</summary><p>假设上面的数据全部相同，只有审批结果变成“拒绝”。你的代码能保证这一笔不会走到付款接口吗？再把“拒绝”换回空，看看它会走哪条边。</p></details></div>
+<div class="el-details"><details><summary>揭晓 · 核对你的三行回答</summary><p>继续等待或查询审批结果，不发退款请求。检查点只能证明程序恢复到等待位置。当前没有对应这笔申请的有效批准。若查到与本笔订单、金额和申请版本匹配的有效批准，且确认尚未执行，才可按同一申请的幂等约定发起退款。明确拒绝则结束这一申请。</p><p>如果只写了“不能退”，追问自己一次：现在是拒绝、待查，还是已经退款？三个状态都会让程序暂时不发钱，下一步却不同。</p></details></div>
+<div class="el-h2"><h2 id="把一条正确答案推到失效" data-heading="把一条正确答案推到失效"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>把一条正确答案推到失效<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#把一条正确答案推到失效" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>第二天再看第一题，你可能已经记住“等审批”这几个字。现在我把审批补上，顺便把付款接口的返回拿走。</p></div>
+<div class="el-p"><p>先按下面的顺序在纸上走一遍。每走一步，只写当时知道的事实，别偷看下一行来替上一行作决定。</p></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>时刻</th><th>新发生的事</th></tr></thead><tbody><tr><td>甲</td><td>收到匹配的批准</td></tr><tr><td>乙</td><td>发出退款请求</td></tr><tr><td>丙</td><td>等待响应超时</td></tr><tr><td>丁</td><td>重启后又收到同一批准</td></tr></tbody></table></div></div>
+<div class="el-p"><p>到丁时，能否换一个请求号再退一次？先给出两个都能解释“超时”的现场，想想同一个动作会分别带来什么后果。</p></div>
+<div class="el-details"><details><summary>核对推演 · 两个都说得通的现场</summary><p>一种情况是对方没收到请求。另一种情况是钱已经退回，成功响应在路上丢了。后者如果换号重试，可能再次退款。先用原申请标识查结果，查到成功就补记回执。结果不明时继续核对，只有在接口确实保证幂等且符合重试约定时才沿用原标识重试。没有这些条件就交给人工核实。</p></details></div>
+<div class="el-p"><p>我喜欢这道追问，因为它会拆穿一种背得很熟的回答：“已经批准，所以可以执行。”批准确实解决了授权问题，但第一次执行的结果还没有着落。现在纸上需要第三栏，专门放执行回执。</p></div>
+<div class="el-h2"><h2 id="我在第-19-章实际改了什么" data-heading="我在第 19 章实际改了什么"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>我在第 19 章实际改了什么<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#我在第-19-章实际改了什么" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>我把这一章单独放进一份本地副本，保留原来的阅读入口，旁边增加了可以主动尝试的练习。读到暂停和恢复，先用自己的话讲。切到事件推演，一次只看一个变化。遇到超时，先写可能原因，再选能区分原因的检查。回顾时把第一次回答、何时要了提示、后来的改写并排放。</p></div>
+<div class="el-p"><p>实现这个练习时，有两个小问题比进度条更让我警觉。只读最后一句补答，会丢掉前面已经讲对的部分。只查有没有“审批”这个词，又可能把“不需要审批”当成答对。于是要连着前文看，也要把否定说法放进测试。</p></div>
+<div class="el-p"><p>我用合成作答检查过提示顺序、刷新恢复、反馈中断和换题回顾。它们能说明练习页面如何记录一次尝试。<strong>我还没有真人隔次学习的对照结果，不能据此声称记忆更牢或学习更快。</strong> 上面的退款题也是纸面练习，没有执行付款代码。</p></div>
+<div class="el-p"><p>这篇文章里的折叠提示只负责遮住答案，页面不替你保存作答。把纸留下来。先看提示再写对，记成“提示后完成”。先独立作答再读解析，就保留原来那份答案，旁边再写修订。两种过程都值得留，混在一起才会看不出变化。</p></div>
+<div class="el-h2"><h2 id="下一次换成仓库发货" data-heading="下一次，换成仓库发货"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>下一次，换成仓库发货<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#下一次换成仓库发货" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>隔一天再做会更有意思。别先翻回上面的表。</p></div>
+<div class="el-p"><p>一批样书要寄给读者。系统记录显示打包完成，负责人批准寄出十本。后来编辑把数量改成十二本，任务从打包完成的位置恢复。快递系统里还查到一个旧运单号，暂时看不到揽收信息。</p></div>
+<div class="el-p"><p>请给接班同事写一条操作建议。能否按十二本发走？旧运单要查什么？如果只能再查一项记录，你会先查哪项，为什么？</p></div>
+<div class="el-details"><details><summary>做完再读 · 一种可行的交班方式</summary><p>先暂停发出十二本。十本的批准没有覆盖修改后的数量。先核对旧运单关联的批次、数量和是否已实际交运，防止重复寄送。再对变更后的清单取得有效批准，按已履行的部分决定还要发多少。如果有证据显示旧单已作废且未揽收，才可以排除那一次发货。</p><p>先查批准版本也说得通，前提是你能讲出它能消除哪个疑问，以及仍缺哪份执行证据。判断看的是理由。</p></details></div>
+<div class="el-h2"><h2 id="留下两份能比较的答案" data-heading="留下两份能比较的答案"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>留下两份能比较的答案<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#留下两份能比较的答案" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>把第一次和隔天那次都写成四格：原判断、主动索取的提示、改变判断的证据、仍然不确定的地方。先遮住参考答案，检查第二次有没有自己发现“数量变了”和“旧单可能已执行”。如果第一题答得流利，第二题仍然只看恢复状态，我就知道下次该练哪里。</p></div>
+<div class="el-p"><p>如果已经展开看过全部答案，请找朋友再换一个没见过的任务。也可以从 <a href="/posts/agent-memory" class="internal internal-link alias" data-slug="posts/agent-memory">数字人的周报</a> 里挑一个情境，试着解释为什么找到一条记录和真正使用了它之间还差一步。只要你还需要先看到那个提示，就把提示记下来。它恰好标出了下一次值得自己走的那一步。</p></div></div>
+ <section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/learning">学习与思考 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+ <div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#你来接这个班">你来接这个班</a><a href="#把一条正确答案推到失效">把一条正确答案推到失效</a><a href="#我在第-19-章实际改了什么">我在第 19 章实际改了什么</a><a href="#下一次换成仓库发货">下一次，换成仓库发货</a><a href="#留下两份能比较的答案">留下两份能比较的答案</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>

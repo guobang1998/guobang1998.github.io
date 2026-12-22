@@ -1,0 +1,170 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>900 多项测试通过了，为什么 SQL 还是错的？ · 工程实践笔记</title><meta name="description" content="用四笔订单检查 MySQL 三值逻辑，看看一条反向查询如何漏掉两行。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="900 多项测试通过了，为什么 SQL 还是错的？ · 工程实践笔记">
+ <meta property="og:description" content="用四笔订单检查 MySQL 三值逻辑，看看一条反向查询如何漏掉两行。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/sql-unknown">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/sql-unknown"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 6</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.22</time></div>
+ <h1>900 多项测试通过了，<br class="compact">为什么 SQL 还是错的？</h1>
+
+ <div class="markdown-preview-view markdown-rendered"><div class="el-p"><p>看见 908 项回归通过，我差一点就把注意力从那条查询上移开。它只负责找出不符合要求的记录。结果为空，听起来正是我们想要的。</p></div>
+<div class="el-p"><p>让我重新去读 <code>WHERE</code> 的，是另一组数字。同一个候选版本，放到隔离的 MySQL 里用实际映射执行，16 个场景只过了 11 个。偏偏漏掉的是那种最需要检查程序提醒人的情况：证明一条关系成立的记录压根不存在。</p></div>
+<div class="el-p"><p>我把当时的问题缩成四笔虚构订单。先猜一下，给“付款有效”套一层 <code>NOT</code>，能不能把所有缺少有效付款证明的订单找出来？</p></div>
+<div class="el-h2"><h2 id="先把两次绿灯放回原位" data-heading="先把两次绿灯放回原位"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>先把两次绿灯放回原位<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#先把两次绿灯放回原位" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>翻回当时的验证记录，我会把这件事分成四步读。</p></div>
+<div class="el-ol"><ol>
+<li>原候选通过了 908 项回归，Mapper 装配也通过。装配能说明映射可以被加载，还没有回答数据库会返回哪几行。</li>
+<li>在隔离 MySQL 中执行原候选的实际查询，只有 11/16 通过。部分关联行或必要字段缺失时，反查没有报出来。</li>
+<li>在验证过程中把外层判断换成 <code>IS NOT TRUE</code>，同一批场景变成 16/16。此时通过的是验证用改法，正式候选还没有这个补丁。</li>
+<li>后来才有正式补丁在两端各自复跑 16/16 的记录。</li>
+</ol></div>
+<div class="el-p"><p>前后验证回答了不同问题。把第三步的结果填到第一步，会让一个仍然能漏行的版本看起来已经修好。</p></div>
+<div class="el-p"><p>下面的表和 SQL 都为这篇文章重新设计，行号是手算预期。写作时没有连接业务库，也没有执行这份示例脚本。若要跟做，请在自己的一次性 MySQL 8.4 练习库里打开同一个新会话，按顺序执行。临时表只在本连接中使用。</p></div>
+<div class="el-h2"><h2 id="先点名再写查询" data-heading="先点名，再写查询"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>先点名，再写查询<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#先点名再写查询" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>假设每笔订单最多有一张付款证明。只有找到对应证明，且它的状态明确为 <code>PAID</code>，才能通过完整性检查。状态缺失需要核实。备注可以不填。</p></div>
+<div class="el-pre"><pre><code class="language-sql">CREATE TEMPORARY TABLE demo_orders (
+  id INT PRIMARY KEY,
+  note VARCHAR(40) NULL
+);
+
+CREATE TEMPORARY TABLE demo_receipts (
+  order_id INT PRIMARY KEY,
+  status VARCHAR(16) NULL
+);
+
+INSERT INTO demo_orders (id, note) VALUES
+  (1, NULL),
+  (2, 'blue'),
+  (3, 'green'),
+  (4, 'red');
+
+INSERT INTO demo_receipts (order_id, status) VALUES
+  (1, 'PAID'),
+  (2, 'VOID'),
+  (4, NULL);
+</code></pre></div>
+<div class="el-p"><p>一号有有效证明，备注为空无妨。二号证明已作废。三号根本没找到证明。四号有这行记录，但状态没填。按题意，应当送进核对清单的是 <strong>2、3、4</strong>。先把这三个数写下来，别让稍后跑出来的结果代替业务约定。</p></div>
+<div class="el-h2"><h2 id="让条件本身成为一列" data-heading="让条件本身成为一列"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>让条件本身成为一列<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#让条件本身成为一列" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>我排查这类问题时喜欢先拿掉过滤，把判断放进 <code>SELECT</code>。这样连被过滤掉的行也能开口。</p></div>
+<div class="el-pre"><pre><code class="language-sql">SELECT o.id,
+       r.order_id AS matched_id,
+       r.status,
+       (r.status = 'PAID') AS ok,
+       NOT (r.status = 'PAID') AS negated,
+       (r.status = 'PAID') IS NOT TRUE AS review
+FROM demo_orders AS o
+LEFT JOIN demo_receipts AS r
+  ON r.order_id = o.id
+ORDER BY o.id;
+</code></pre></div>
+<div class="el-p"><p>下面把 MySQL 返回的数字 1 和 0 原样写进预期表。<code>NULL</code> 表示这一次比较没有得到真或假。</p></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>订单</th><th>匹配号</th><th>ok</th><th>negated</th><th>review</th></tr></thead><tbody><tr><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr><tr><td>2</td><td>2</td><td>0</td><td>1</td><td>1</td></tr><tr><td>3</td><td>NULL</td><td>NULL</td><td>NULL</td><td>1</td></tr><tr><td>4</td><td>4</td><td>NULL</td><td>NULL</td><td>1</td></tr></tbody></table></div></div>
+<div class="el-p"><p>三号和四号是我会特意分开的两个样本。三号从左连接得到一排空值。四号的匹配号还在，只有状态缺失。假如只写 <code>r.order_id IS NULL</code>，能捞到三号，捞不到四号，更漏掉明确作废的二号。</p></div>
+<div class="el-h2"><h2 id="两条几乎一样的反查" data-heading="两条几乎一样的反查"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>两条几乎一样的反查<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#两条几乎一样的反查" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>先跑最自然的写法。</p></div>
+<div class="el-pre"><pre><code class="language-sql">SELECT o.id
+FROM demo_orders AS o
+LEFT JOIN demo_receipts AS r
+  ON r.order_id = o.id
+WHERE NOT (r.status = 'PAID')
+ORDER BY o.id;
+</code></pre></div>
+<div class="el-p"><p>预期只返回 <strong>2</strong>。即使删掉二号，只留下一个正常订单和两个缺证订单，这条反查也会返回空集。到这里，“没有查出坏行”的危险就很具体了。</p></div>
+<div class="el-p"><p>保留同样的连接和输入，只改变最外层的判断。</p></div>
+<div class="el-pre"><pre><code class="language-sql">SELECT o.id
+FROM demo_orders AS o
+LEFT JOIN demo_receipts AS r
+  ON r.order_id = o.id
+WHERE (r.status = 'PAID') IS NOT TRUE
+ORDER BY o.id;
+</code></pre></div>
+<div class="el-p"><p>这次预期是 <strong>2、3、4</strong>。把括号里的正向条件简写为 P，两次结果的差别都在最后一行。</p></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="el-table"><div class="table-container"><table><thead><tr><th>P</th><th>NOT P</th><th>P IS NOT TRUE</th></tr></thead><tbody><tr><td>TRUE</td><td>FALSE</td><td>FALSE</td></tr><tr><td>FALSE</td><td>TRUE</td><td>TRUE</td></tr><tr><td>UNKNOWN</td><td>UNKNOWN</td><td>TRUE</td></tr></tbody></table></div></div>
+<div class="el-p"><p><code>WHERE</code> 只留下判断为真的行。未知取反之后依然未知。业务如果要求“只有拿得出有效证明才放行”，检查程序就应当把假和未知一起交给核对人员。这里的“待核实”也别直接翻译成“顾客没付钱”。</p></div>
+<div class="el-h2"><h2 id="一种看似更严谨的错误修复" data-heading="一种看似更严谨的错误修复"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>一种看似更严谨的错误修复<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#一种看似更严谨的错误修复" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>把左连接换成内连接，再使用 <code>IS NOT TRUE</code>，会怎样？三号在连接阶段就没了，后面写什么条件都拉不回来。按这里的数据只能找到二号和四号。我会先验证过滤前四个订单号是否齐全，再去调整外层谓词。</p></div>
+<div class="el-p"><p>另一个常见陷阱是把可选备注也塞进正向条件。题目允许一号没有备注，不能因为它是空值就把一号拦下。普通列表若只要找“确认已作废”的记录，写 <code>status = 'VOID'</code> 就够了，把未知也当作作废会改变含义。</p></div>
+<div class="el-p"><p>还有一个前提藏在建表语句里。付款证明的订单号是主键。如果一笔订单能有多次尝试，一次作废、一次成功，逐行判断会把作废那行挑出来。若合同只要求至少一张成功证明，就应当在订单层面问“是否不存在成功证明”，再用这组一对多样本验证。</p></div>
+<div class="el-h2"><h2 id="以后我会留哪几条测试" data-heading="以后我会留哪几条测试"><span class="heading-collapse-indicator collapse-indicator collapse-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="svg-icon right-triangle"><path d="M3 8L12 17L21 8"></path></svg></span>以后我会留哪几条测试<a role="anchor" aria-hidden="true" tabindex="-1" data-no-popover href="#以后我会留哪几条测试" class="internal internal-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></a></h2></div>
+<div class="el-p"><p>我会把一号的合法空备注作为正常对照，连同另外三笔一起留下，再补一笔多条件同时出错的样本。遇到 JSON 字段，分别测缺键、显式空值和错误类型，先观察取值表达式究竟返回了什么。进入项目后再让真实映射带上绑定参数执行，断言具体主键集合。小表可以验证语义，查不出大表的执行计划和延迟。</p></div>
+<div class="el-p"><p>这和 <a href="/posts/bug-regression" class="internal internal-link alias" data-slug="posts/bug-regression">修完撤销后再下一单</a> 是同一个习惯。保留一条旧写法一定会漏掉的输入，再加一条新写法绝不能误伤的正常输入。下次有人拿着空结果来问能不能放心，我会先请他把第三号订单放进去。</p></div>
+<div class="el-p"><p>关于 <code>NULL</code> 比较、布尔判断和逻辑取反，可以对照 MySQL 8.4 手册的<a href="https://dev.mysql.com/doc/refman/8.4/en/comparison-operators.html" class="external external-link">比较运算符<svg aria-hidden="true" class="external-icon" style="max-width:0.8em;max-height:0.8em;" viewBox="0 0 512 512"><path d="M320 0H288V64h32 82.7L201.4 265.4 178.7 288 224 333.3l22.6-22.6L448 109.3V192v32h64V192 32 0H480 320zM32 32H0V64 480v32H32 456h32V480 352 320H424v32 96H64V96h96 32V32H160 32z"></path></svg></a>和<a href="https://dev.mysql.com/doc/refman/8.4/en/logical-operators.html" class="external external-link">逻辑运算符<svg aria-hidden="true" class="external-icon" style="max-width:0.8em;max-height:0.8em;" viewBox="0 0 512 512"><path d="M320 0H288V64h32 82.7L201.4 265.4 178.7 288 224 333.3l22.6-22.6L448 109.3V192v32h64V192 32 0H480 320zM32 32H0V64 480v32H32 456h32V480 352 320H424v32 96H64V96h96 32V32H160 32z"></path></svg></a>。</p></div></div>
+ <section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/posts/bug-regression">AI 说 Bug 修好了，为什么我又测出了三个 Bug？ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+ <div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#先把两次绿灯放回原位">先把两次绿灯放回原位</a><a href="#先点名再写查询">先点名，再写查询</a><a href="#让条件本身成为一列">让条件本身成为一列</a><a href="#两条几乎一样的反查">两条几乎一样的反查</a><a href="#一种看似更严谨的错误修复">一种看似更严谨的错误修复</a><a href="#以后我会留哪几条测试">以后我会留哪几条测试</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>
