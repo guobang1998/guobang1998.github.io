@@ -23,7 +23,7 @@ document.querySelectorAll('.copy,.copyNote').forEach(button=>{
     }catch{ window.prompt('请手动复制',value) }
   }
 })
-const modal=$('dialog'), field=$('input'), results=$('#results')
+const modal=$('dialog'), field=$('.find input'), results=$('#results')
 let pages
 function showResults(){
   const q=field.value.trim().toLowerCase()

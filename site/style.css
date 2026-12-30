@@ -156,3 +156,63 @@ footer{font-size:12px;align-items:flex-start}.paper{margin:38px auto}article{fon
 article h1{font-size:min(6.45vw,40px);margin:18px 0 24px}article h2{font-size:1.36em}
 table{font-size:clamp(12px,3.45vw,15px)}pre{font-size:14px;padding:10px}
 blockquote{padding:6px 14px}.end,.back a{font-size:14px}}
+
+.series-link{display:flex;gap:18px;align-items:center;border-bottom:1px solid var(--rule);padding:16px 0}
+.series-link span{display:flex;align-items:center;gap:8px;color:var(--blue);font-size:14px;font-weight:600}
+.series-link span:last-child{margin-left:auto}
+.series-link strong{font:800 19px var(--serif)}
+.series ul{list-style:none;padding:0}
+.series li{position:relative;padding:12px 48px 12px 0;line-height:1.75;border-bottom:1px solid var(--rule);margin:0}
+.series li small{position:absolute;right:0;top:1.25em;letter-spacing:.1em}
+.series p a[data-slug]{display:block;background:var(--plane);padding:14px 16px;border-left:3px solid var(--blue);font-weight:600}
+.evalhub{--sub:var(--muted);--judge:#06756b;--ai:#5a50a9;--warn:#b94328}
+[data-theme=dark] .evalhub{--judge:#70dbc8;--ai:#bfb6ff;--warn:#ffa58c}
+.evalhub section{margin-top:2em;padding-top:1.4em;border-top:1px solid var(--rule);scroll-margin-top:20px}
+.evalhub h2,.evalhub h3{margin:.5em 0;line-height:1.5}
+.evalhub small,.evalhub figcaption{display:block;color:var(--muted);font-family:inherit;font-size:14px;line-height:1.75}
+.evalhub nav{flex-wrap:wrap;gap:0 18px}
+.evalhub nav a{padding:9px 0;text-decoration:underline;text-underline-offset:4px}
+.evalhub .label{font-weight:600;color:var(--judge);font-size:14px;letter-spacing:.06em}
+.evalhub .lines p{display:flex;gap:10px;margin:8px 0}
+.evalhub .lines b{flex:none;width:3.55em;color:var(--ai)}
+.evalhub .lines p:nth-child(even) b,.evalhub .g{color:var(--judge)}
+.evalhub .a{color:var(--ai)}
+.evalhub :is(.w,.warn){color:var(--warn)}
+.evalhub figure{margin:28px 0;text-align:center}
+.evalhub .drawing{overflow:auto;overscroll-behavior-x:contain}
+.evalhub svg{display:block;margin:auto;width:min(100%,540px);height:auto;cursor:zoom-in}
+.evalhub .expanded svg{width:clamp(560px,180%,940px);cursor:zoom-out}
+.evalhub svg text{fill:currentColor;text-anchor:middle;font-size:18.5px}
+.evalhub svg .t{font-weight:700;font-size:20px}
+.evalhub svg .s{font-size:16.5px;fill:var(--sub)}
+.evalhub .box{fill:currentColor;fill-opacity:.055;stroke:currentColor;stroke-width:1.55}
+.evalhub :is(.wire,.arr){stroke:var(--sub);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.evalhub .arr{marker-end:url(#end)}
+.evalhub .dash{stroke-dasharray:5 5}
+.evalhub .map path{fill:none;stroke:currentColor;stroke-width:2}
+.evalhub .map .key text,.evalhub .map .leaf{text-anchor:start}
+.evalhub .map .key text{font-weight:bold}
+.evalhub .zoom{padding:8px 16px;min-height:44px;font-size:14px;background:var(--plane);border-radius:6px;margin:10px 0}
+.evalhub :is(.receipt,.sandbox){background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:clamp(14px,3vw,25px);margin:20px 0;font-variant-numeric:tabular-nums}
+.evalhub .receipt{max-width:460px;margin:22px auto}
+.evalhub .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0}
+.evalhub .tear{border-top:1px dashed var(--muted);margin:12px 0}
+.evalhub .num{font-size:21px}
+.evalhub .sandbox h3{margin-top:0}
+.evalhub .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.evalhub .choices button{min-height:48px;border:1px solid var(--rule);border-radius:6px;font-size:15px;color:var(--ink)}
+.evalhub .choices [aria-pressed=true]{background:var(--judge);color:var(--sheet)}
+.evalhub label,.evalhub output{display:block;padding:10px 0}
+.evalhub label{cursor:pointer;font-weight:600}
+.evalhub input{width:21px;height:21px;accent-color:var(--judge);vertical-align:middle}
+.evalhub .step p{padding:12px;background:var(--sheet);border-left:3px solid var(--rule)}
+.evalhub summary{padding:8px 0;min-height:44px}
+@media(max-width:760px){
+.story article:has(.evalhub) h1,.series h1{font-size:min(5.95vw,40px)}
+.series-link{display:grid;grid-template-columns:1fr auto;gap:6px;padding:10px 0}
+.series-link strong{grid-row:2;grid-column:1/-1;font-size:18px}
+.series-link span{font-size:13px}
+.evalhub figure{margin-inline:-3.5vw}
+.evalhub figcaption{padding:0 3.5vw}
+.evalhub .choices button{font-size:14px}
+}
