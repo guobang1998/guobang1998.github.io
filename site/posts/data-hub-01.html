@@ -1,0 +1,220 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？ · 工程实践笔记</title><meta name="description" content="同一批样本，同一个截止时刻，把 24 小时换成 48 小时，再回退。动手找出改判的两行，沿变更单追到签核、发布和明细。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？ · 工程实践笔记">
+ <meta property="og:description" content="同一批样本，同一个截止时刻，把 24 小时换成 48 小时，再回退。动手找出改判的两行，沿变更单追到签核、发布和明细。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-01">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-01"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 12</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　01 架构篇</p>
+<div class="data-hub">
+<p>“少了两笔，今天的催办名单可以划掉谁？”</p>
+<p>我先点开了还在处理中的那一笔。昨天它在超时栏，今天移到了未超时栏。进度仍写着 <code>processing</code>。如果给客服发一句“这笔退完了”，对方一查就会追问，完成时间在哪儿？</p>
+<p>把两张日报摊开，先看表头。取的是同一批订单，统计也停在同一刻。昨天用 24 小时画线，今天改成了 48 小时。<strong>一笔退款可以跨过昨天那条线，却还没跨过今天这条线。</strong>再把线移回去，能找回原来的三笔吗？</p>
+
+<div class="context"><strong>怎么读这笔账</strong><br>对白是演绎。“合成实测”引用本机合成黑盒核验，含两次 I48 明细和一次规则预览。“教学示例”用给定时长和自定判法复算。真实推理效果与生产运行尚待验证。</div>
+<nav aria-label="文内导航"><a href="#lab">找两笔</a><a href="#flow">追变更单</a><a href="#check">看签核</a><a href="#read">查明细</a><a href="#oral">练口述</a></nav>
+<section id="lab">
+<h2>先看 I48，再找第二笔</h2>
+<p><strong>合成实测。</strong>七个样本里，四个能判超时。还有一个不适用，一个缺少时间、结果未知，一个业务待决。三个例外单列，整批质量标为 <code>partial</code>。若拿 7 减去 1，报出“6 笔未超时”，就把三种例外全算进去了。</p>
+<p><strong>先看一笔明细。</strong>同一批、同一截止，两次打开 I48，读到下面这两组值。</p>
+<table aria-label="合成实测的两次明细"><thead><tr><th>规则</th><th>处理状态</th><th>超时标签</th></tr></thead>
+<tbody><tr><td>24h</td><td>processing</td><td>late</td></tr><tr><td>48h</td><td>processing</td><td>ok</td></tr></tbody></table>
+<p>读进度，两次都在处理。读催办标签，它从超时挪到了未超时。如果把后一个字段拿去回答“退完了吗”，就会把这笔仍在处理的退款误报成已完成。先想想另一笔应该落在两条线之间的什么位置。</p>
+<p><strong>教学示例。</strong>给每行一张时长卡。只在这道题里，严格大于阈值才算超时，“刚过”取多一秒。给 I48 的卡片写 48 小时，按题设超过旧线，恰好等于新线。计时起点、等号归属和是否按自然日要另查规则。样本名只用来认行。</p>
+<fieldset>
+<legend>教学复算 · 截止不动，切换发布</legend>
+<div class="choices">
+<button type="button" data-index="0" aria-pressed="true">甲 · 24h</button>
+<button type="button" data-index="1" aria-pressed="false">乙 · 48h</button>
+<button type="button" data-index="2" aria-pressed="false">丙 · 回退</button>
+</div>
+<p class="output" aria-live="polite" id="total">甲 · 24h ｜ 超时 3，未超时 1</p>
+<table aria-label="教学时长逐行比较">
+<thead><tr><th>样本</th><th>给定耗时</th><th>本次判定</th></tr></thead>
+<tbody id="rows">
+<tr data-seconds="86400"><td>I24</td><td>24 小时</td><td>未超时</td></tr>
+<tr data-seconds="86401"><td>I24P</td><td>24 小时零 1 秒</td><td class="late">超时</td></tr>
+<tr data-seconds="172800"><td>I48</td><td>48 小时</td><td class="late">超时</td></tr>
+<tr data-seconds="172801"><td>I48P</td><td>48 小时零 1 秒</td><td class="late">超时</td></tr>
+</tbody>
+</table>
+<p class="note" id="reason">I48 仍在处理中。48 小时 &gt; 24 小时。</p>
+<small>每次另列不适用、未知、待决各 1。四行展示按题设逐行算出的结果，可以和上方两次明细、下方预览名单及合计分别核对。</small>
+</fieldset>
+<details id="answer"><summary>揭晓 · 除了 I48，另一笔是谁？</summary>
+<p><strong>I24P。</strong>按练习条件，24 小时零 1 秒刚过旧线，距离新线还差 23 小时 59 分 59 秒。I48 从超时（<code>late</code>）切到未超时（<code>ok</code>）时仍在处理。恰好 24 小时的那行始终在线内，越过 48 小时的那行一直在线外。回退后中间两行再度超时。</p>
+</details>
+<p><strong>独立预期。</strong>核验者在运行前写下七行答案。下面把两份预期并排放，方便随后对照。四个短名对应四个可判样本，另外三行写出业务含义。</p>
+<table aria-label="执行前独立冻结的标签预期"><thead><tr><th>行</th><th>24h 预期</th><th>48h 预期</th></tr></thead><tbody>
+<tr><td>I24</td><td>ok</td><td>ok</td></tr>
+<tr><td>I24P</td><td>late</td><td>ok</td></tr>
+<tr><td>I48</td><td>late</td><td>ok</td></tr>
+<tr><td>I48P</td><td>late</td><td>late</td></tr>
+<tr><td>缺时间</td><td>unknown</td><td>unknown</td></tr>
+<tr><td>不适用</td><td>na</td><td>na</td></tr>
+<tr><td>业务待决</td><td>pending</td><td>pending</td></tr>
+</tbody></table>
+<p>这份表能给黑盒测试当答案。直接点开 I48 看到的两行值、预览里出现的两个样本名，才是上面这道题要核对的观测。回退丙切到逐行显示时，页面也只做教学复算。</p>
+<h3>把两行变化与三次合计对上</h3>
+<p><strong>合成实测。</strong>在规则草稿里预览 24 小时改为 48 小时，变动名单只有 <strong>I24P、I48</strong>。预览回答“按这个候选算，谁会动”。要回答“今天真的按哪版算”，还得看发布记录。预览规则时看到的改判，与值班人写在页内的学习笔记分属两件事。</p>
+<p><strong>合成实测。</strong>三次发布的汇总如下。甲乙丙是本文给发布记录取的别名。</p>
+<table aria-label="合成汇总的三次观测">
+<thead><tr><th>发布</th><th>阈值</th><th>超时</th><th>未超时</th></tr></thead>
+<tbody><tr><td>甲</td><td>24h</td><td>3</td><td>1</td></tr><tr><td>乙</td><td>48h</td><td>1</td><td>3</td></tr><tr><td>丙</td><td>24h</td><td>3</td><td>1</td></tr></tbody>
+</table>
+<p>三次都能对上另一笔总账。支付 23600 分，经营额 6700 分。按本题的减法倒推，有效撤销合计为 16900 分。它能帮忙检查这次改阈值有没有带动金额汇总。要回答 I48 退了多少钱，还得另取逐单金额证据。</p>
+<p>所以给客服的答复可以写得很具体。“按新阈值，超时栏少了两笔。请继续看处理状态决定要不要跟进。”要证明退款真的变快，还得在同一口径下比较实际完成耗时。</p>
+</section>
+<section id="flow">
+<h2>谁有本事让日报里的 3 变成 1？</h2>
+<p>假设面试官把白板笔递过来，“给我画一遍，运营填完 48，明天的日报怎么拿到这个数？”</p>
+<p>我会先画一张变更单。让运营写清想改什么，让审核人看到改动后会少催哪两笔，让验证者拿自己的预期逐行验，最后由人决定是否发布。日报和排障页只取已经发布的结果。沿这张单走一遍，就能看出每一步可以决定什么。</p>
+<p><strong>图一是教学设计。</strong>看主线从规则提案走到发布。值班人可在旁边练习 I48，工作台把学习笔记留在本页。是否保存练习不会替发布人作决定。图底的撤权和回退各走一条路。</p>
+<figure>
+<div class="figure-tools"><span>放大后左右滑动 ↔</span><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/request.svg">看原图</a></div>
+<div class="frame" tabindex="0" role="region" aria-label="教学变更主线经过审核、独验、发布和读取，撤权与回退并列，学习单列，可横向滑动"><img src="/static/data-hub/request.svg" alt="教学变更主线经过审核、独验、发布和读取，撤权与回退并列，学习单列"></div>
+<figcaption>图一 · 同一张变更单里，值班人练习与发布人签发各有去处。读到撤权、回退时分开走。</figcaption></figure>
+<h3>学习计划里，第一道题该出给谁？</h3>
+<p>我会给值班人一道题。“这笔还在处理中，为什么可以从超时栏挪走？”答题人得找出处理状态、截止时刻、适用阈值，再指给我看依据。第二题换成缺时间的样本。把缺失时长填成 0，值班人会看见一笔凭空出现的未超时。</p>
+<p><strong>教学设计。</strong>变更模块交出新旧规则和受影响的判断。计划负责人把差异写成练习，附需要核对的依据，交审核人检查。答题记录可以说明哪里还没学会。能否让规则生效，交给下一步独验和发布。</p>
+<div class="context"><strong>两次合成验证</strong><br>这组七单所在的工作台里，学习笔记只留作本页草稿。值班人即使把 48 写进笔记，日报仍按当时的发布计算。另一次离线候选核过变更发现、计划保存、合成问答和引证。图一把学习安排在变更途中，是否提交练习与发布资格各自判断。真实模型回答的质量仍待验证。</div>
+</section>
+<section id="check">
+<h2>把 1 算对了，为什么签核还过不去？</h2>
+<p>试算得到 1，审核人却问：“这一笔到底是哪一笔？”假设有人把 I48 错划回超时，再把原本超时的那行划掉。总数仍是 1，客服已经催错了人。只拿报表上的那个 1 去复核自己的 1，这种错可以一直藏下去。</p>
+<h3>把答案先写在纸上</h3>
+<p><strong>合成实测 · 独验操作。</strong>独验者先根据已确认的规则和固定样本冻结预期标签与金额，再取待验结果逐项核对。比如核乙时，既要查 I48 的判定，也要对支付 23600 分、经营额 6700 分。若直接把待验服务的返回抄进预期表，服务算错一行，预期表就跟着错一行。</p>
+<p>交签核时，还要证明自己验的是哪份内容。独验记录绑定<strong>完整版本号</strong>，按核验协议约定排序，把约定内容写成紧凑 JSON，编码成 UTF-8 字节，再计算 SHA-256 摘要。只写“48 小时”就可能把两份同阈值的稿子认成一份。给错误答案走完同样的步骤，也能得到一份摘要。判断业务对错，靠的是最先冻结的独立预期。</p>
+<p class="note">协议规定排序和紧凑表示。<a href="https://www.rfc-editor.org/rfc/rfc8259.html#section-2">RFC 8259 §2</a> 允许结构符号周围出现空白。同一组字段多打一个空格，交给摘要函数的字节就变了。核算时要按双方约定的写法复现。</p>
+<figure>
+<div class="figure-tools"><span>放大后左右滑动 ↔</span><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/approval.svg">看原图</a></div>
+<div class="frame" tabindex="0" role="region" aria-label="提案、审核、独验和发布的输入与输出，可横向滑动"><img src="/static/data-hub/approval.svg" alt="提案、审核、独验和发布的输入与输出"></div>
+<figcaption>图二 · 按独验、冲突、人工发布的顺序看乙的发布。独验决定能否签，最后一步决定何时切换。</figcaption></figure>
+<h3>签核前后，生效的是哪版？</h3>
+<p><strong>合成实测。</strong>单项试算无法签核。两次错摘要请求都得到 HTTP 409。初次发布甲之前，错摘要被拒时还没有生效版本，纠正并独验成功后也没有，直到人工发布甲。轮到第二次发布，现场已经有一份甲在用。</p>
+<table aria-label="准备发布乙时的生效记录与推算"><thead><tr><th>操作</th><th>生效版<br>实测</th><th>按当前版对应的超时数<br>推算</th></tr></thead><tbody>
+<tr><td>错摘要，409</td><td>甲 · 24h</td><td>3</td></tr>
+<tr><td>纠正后独验通过</td><td>甲 · 24h</td><td>3</td></tr>
+<tr><td>人工发布乙</td><td>乙 · 48h</td><td>1</td></tr></tbody></table>
+<p>错摘要被拒，甲仍生效。纠正后独验成功，依然是甲。人工发布才换到乙。这里观测的是生效版本。甲、乙各自的日报实测超时 3 笔、1 笔，表中按步骤列的数字由对应版本推算。后来要回到原判法，发布人又给旧规则版本安排了新发布号丙。</p>
+<p><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.10">RFC 9110 §15.5.10</a> 解释了请求与资源当前状态相冲突时的 409。这次人为提交错误摘要就能触发拒绝。仅凭该响应，推不出还有谁同时改过稿。</p>
+<h3>如果另一位审核人此时改了稿呢？</h3>
+<p><strong>教学推演。</strong>另设一个并发场景。你核完候选 B，签核前草稿换成 C。简化请求可让客户端带上看过的完整版本号和摘要，留给服务端检查。</p>
+<pre aria-label="教学签核请求">POST /changes/demo/verify
+{
+  "reviewedVersion": "demo-48-rev-2",
+  "reviewedDigest": "示意占位，提交时填约定摘要"
+}</pre>
+<p>教学服务从当前登录身份核对独验资格，保存时要求当前候选仍等于所验版本，摘要与依据也匹配。若已到 C，就保留 B 的核验记录，退回重验 C。若仍为 B 且独验通过，留给发布人确认。这个例子需要额外安排两人交错操作，才能核实是否真的挡住旧页面。</p>
+
+<details><summary>反例 · 两边都用同一个计算函数，会漏掉什么？</summary>
+<p>假设题目要求严格大于，两个页面都调用了写成大于等于的函数。24 小时那一行会被双方一起判错。先按确认过的文字在纸上列出恰好等于、刚刚越过两行的预期，再跑系统，才有机会抓住它。</p></details>
+</section>
+<section id="read">
+<h2>排障页去查“最新”，会把人带回哪一天？</h2>
+<p>把乙日报留在屏幕上。刚才它说只有 1 笔超时。此时人工回退完成，最新的丙用了旧规则。点开那份乙日报，如果明细直接挑最新发布，就会跳出 3 笔。客服看到的同一页上，标题和清单已经在回答两个问题。</p>
+<p><strong>合成实测。</strong>日报与排障明细对齐了规则版本、发布号、提交和截止。回退时新增发布号指回旧规则版本，原有发布历史得以保留。</p>
+<table aria-label="发布号与规则版本教学别名">
+<thead><tr><th>发布号</th><th>规则版本</th><th>超时</th></tr></thead>
+<tbody><tr><td>甲</td><td>旧版 · 24h</td><td>3</td></tr><tr><td>乙</td><td>新版 · 48h</td><td>1</td></tr><tr><td>丙</td><td>旧版 · 24h</td><td>3</td></tr></tbody>
+</table>
+<p>只存阈值，甲和丙就分不清。只存截止，三张表都能匹配。发布号回答哪一次决定生效，规则版本回答用了哪套判法，提交定位计算所依据的提交记录，截止限定看到什么时候。还要先匹配同一批输入。</p>
+<figure>
+<div class="figure-tools"><span>放大后左右滑动 ↔</span><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/read.svg">看原图</a></div>
+<div class="frame" tabindex="0" role="region" aria-label="每次读取都要先确认当前资格，再定位日报依据并返回明细，可横向滑动"><img src="/static/data-hub/read.svg" alt="每次读取都要先确认当前资格，再定位日报依据并返回明细"></div>
+<figcaption>图三 · 输入一份历史引用，先判断今天能否读取，再定位当时的计算依据。</figcaption></figure>
+<p><strong>教学接口。</strong>让明细页提交从哪张表点进来、选了哪行。把定位工作留给服务端，可以避免调用方同时拼四个字段，却拼出了互相矛盾的组合。</p>
+<pre aria-label="教学明细接口">GET /reports/B/rows/I48
+
+{
+  "release": "B",
+  "ruleVersion": "v2",
+  "commit": "sample-change",
+  "cutoff": "2026-12-01T12:00:00Z",
+  "processingState": "processing",
+  "timeoutLabel": "ok"
+}</pre>
+<p>示例里的 B 代表乙，时间和提交都为虚构。页面读 processingState 展示退款进度，读 timeoutLabel 决定是否进超时栏。把 ok 映射到“已退款”，就会重演开头的误报。若取不到乙的对应明细，就停在“该次明细待核对”。这样会多一次定位查询，代价换来一个直接的好处，客服可以解释当时为何看到那一行。</p>
+<h3>旧规则还能找回，旧日报就一定能看吗？</h3>
+<p><strong>合成实测。</strong>撤销读者权限，再重新授权，原来的日报仍无法直接打开。另做撤源测试，受保护的后续读取遭到拒绝。最初在本机跑通的合成流程也单独核过撤源后的拒读。</p>
+<p>回退要回答“今后按哪版算”。撤权要回答“这个人现在能看吗”。撤源还要检查“这份依据还能用于本次读取吗”。保留旧发布可以解释数字来历，同时，读者每次打开明细都要满足当前读取条件。</p>
+<p>把这件事讲给业务同事，最短的说法是“规则能往回调，权限得按今天查”。</p>
+</section>
+<section id="oral">
+<h2>把这张单讲给面试官听</h2>
+<p>我会在白板上留下 I48 那一行。按题设给定的 48 小时，它超过了甲的 24 小时，刚好碰到乙的 48 小时。处理仍在继续。发布丙重新使用甲的规则，按练习复算，它又算超时。乙那天的解释还得留给来查旧账的人，所以丙要有自己的发布号。</p>
+<figure>
+<div class="figure-tools"><span>放大后左右滑动 ↔</span><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/map.svg">看原图</a></div>
+<div class="frame" tabindex="0" role="region" aria-label="从对照条件、判定边界、生效条件、复查路径和读取资格复盘口述，可横向滑动"><img src="/static/data-hub/map.svg" alt="从对照条件、判定边界、生效条件、复查路径和读取资格复盘口述"></div>
+<figcaption>图四 · 先说 I48，再按五个分支讲清证据。</figcaption></figure>
+<details><summary>追问一 · 只给你 30 秒，你会先查什么？</summary>
+<p>先确认两张报表的样本和截止。再拿发布号找阈值，筛出旧线以上、新线以内的记录。按练习，这两条改判就解释了差额。补一句质量仍为部分可判，想知道退款进度还要查处理状态。</p></details>
+<details><summary>追问二 · 如果统计时刻也向后推了一天呢？</summary>
+<p>先冻结原时刻重算两版。假设 I48 继续处理且练习计时连续，再过一天它会到 72 小时，连 48 小时的线也过了。把这两个变化混到一起，就很难说清阈值单独贡献了多少。</p></details>
+<details><summary>追问三 · 为什么要保留人工发布？</summary>
+<p>即使独验通过，运营还要确认何时更换催办口径。独验记录说明复算过哪份候选，发布记录说明哪一份何时生效。两次判断都能追到依据，才解释得了“乙已验过，为什么生效版仍是甲”。</p></details>
+<details><summary>追问四 · 待决、缺时间、模型调用结果未知能放一列吗？</summary>
+<p>待决描述业务阶段，要等业务给结论。缺时间要补观测依据。若一次模型请求在传输中失去响应，只能说那次调用结果尚不确定，要另查执行凭据。把它写成待决，会给退款批次凭空多添一个样本。最后一种是教学反例。</p></details>
+</section>
+<section id="compare">
+<h2>换张单子，试着把证据交出去</h2>
+<p>看 <a href="/posts/evalhub-01">EvalHub 首篇的合并退款题</a>。另一个合成订单支付两笔 100 元、60 元，一次退清 160 元。若为这道题设计交接，中台先按读取人当下获准的范围给出约定时点、版本和可追溯的成功流水。EvalHub 另从已确认的全额规则算出应退值，核对本次动作后的退款和账务净收。库存缺证就把库存项留待补证。</p>
+<p>这是一道跨系统教学题，两边的实际联通仍待验证。那笔 160 元只属于联读题。<a href="/evalhub">查看 EvalHub 已上线篇目</a>。</p>
+<p class="note">下一篇预告 · 七个样本只有四个能判，日报该怎么写？</p>
+</section>
+</div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#lab">找两笔</a><a href="#flow">追变更单</a><a href="#check">看签核</a><a href="#read">查明细</a><a href="#oral">练口述</a><a href="#compare">联读金额题</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const releases = [
+  {name:'甲', hours:24},
+  {name:'乙', hours:48},
+  {name:'丙', hours:24}
+]
+const choices = document.querySelectorAll('[data-index]')
+const rows = document.querySelectorAll('#rows tr')
+function compare(index) {
+  const release = releases[index]
+  let count = 0
+  choices.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)))
+  rows.forEach(row => {
+    const late = Number(row.dataset.seconds) > release.hours * 3600
+    if (late) count += 1
+    const result = row.cells[2]
+    result.classList.toggle('late',late)
+    result.textContent = late ? '超时' : '未超时'
+  })
+  document.getElementById('total').textContent =
+    release.name + ' · ' + release.hours + 'h ｜ 超时 ' + count + '，未超时 ' + (rows.length - count)
+  document.getElementById('reason').textContent = 'I48 仍在处理中。' +
+    (release.hours === 48 ? '48 小时等于新阈值，按题设未超时。' : '48 小时 > 24 小时。')
+}
+choices.forEach(button => button.addEventListener('click', () => compare(Number(button.dataset.index))))
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = button.getAttribute('aria-pressed') === 'false'
+    box.classList.toggle('large',enlarge)
+    box.scrollTop = 0
+    button.closest('figure').scrollIntoView({block:'start'})
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>

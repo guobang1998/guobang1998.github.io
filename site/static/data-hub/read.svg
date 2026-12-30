@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="517" viewBox="0 0 384 517" role="img" aria-labelledby="t">
+<title id="t">怎么查到乙当天的 I48？</title>
+<rect width="384" height="517" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">怎么查到乙当天的 I48？</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">读者 · 选乙的 I48</text>
+<text x="44" y="110" font-size="17">提交报表引用与样本标识</text>
+<text x="44" y="133" font-size="17">从会话取访问者身份，进入受保护读取</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="196" font-weight="bold" fill="#963e23" font-size="18">授权服务 · 先判今日读权</text>
+<text x="44" y="221" font-size="17">重授后旧报仍拒绝，撤源后也拒读</text>
+<text x="44" y="244" font-size="17">任一受限则停在这里，不返回明细</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">报表服务 · 查乙的依据</text>
+<text x="44" y="332" font-size="17">同批核规则版本、发布号、提交和截止</text>
+<text x="44" y="355" font-size="17">若引用错配，退回查乙，禁止改查丙</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">排障页 · 分开显示两个字段</text>
+<text x="44" y="443" font-size="17">processing 仍在处理，ok 表示未超时</text>
+<text x="44" y="466" font-size="17">人工回退另发丙，乙的解释仍保留</text>
+</g></svg>

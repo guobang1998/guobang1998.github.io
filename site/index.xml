@@ -6,6 +6,13 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-01</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-01</guid>
+    <description><![CDATA[ 同一批样本，同一个截止时刻，把 24 小时换成 48 小时，再回退。动手找出改判的两行，沿变更单追到签核、发布和明细。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>天天说 Harness，它到底管哪一步？</title>
     <link>https://guobang1998.github.io/posts/evalhub-05</link>
     <guid>https://guobang1998.github.io/posts/evalhub-05</guid>

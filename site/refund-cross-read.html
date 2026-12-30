@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>同一张退款单，两份工作 · 工程实践笔记</title><meta name="description" content="沿着同一笔合并退款，看数据中台能提供哪些账务证据，EvalHub 怎样独立判定金额和库存。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="同一张退款单，两份工作 · 工程实践笔记">
+ <meta property="og:description" content="沿着同一笔合并退款，看数据中台能提供哪些账务证据，EvalHub 怎样独立判定金额和库存。"><meta property="og:type" content="website">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/refund-cross-read">
+ <meta property="og:url" content="https://guobang1998.github.io/refund-cross-read"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 12</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper ">
+ <article class="series"><div class="eyebrow"><i></i>同样本联读<em>/</em><time>2026.12.30</time></div>
+ <h1>同一张退款单，两份工作</h1>
+<p class="summary">沿着同一笔合并退款，看数据中台能提供哪些账务证据，EvalHub 怎样独立判定金额和库存。</p>
+<div class="markdown-preview-view markdown-rendered"><p>从 <a href="/posts/evalhub-01">EvalHub 01</a> 的合成题开始。普通取消，成功支付 100 元和 60 元，此前没有退款。到约定观察点，一笔成功退回 160 元，账务净收 0 元。题设只要求全额退回。以下取证流程为教学设计，两边各自保留决定权。</p>
+<h2>数据中台交哪一份</h2>
+<p>假设本次任务约定取取消后的观察点 T、快照 S、发布 P 下的金额定义 V。先核对读取人当下是否可为本次用途读取该订单的支付、成功退款和净收，核对来源是否仍可用。按已授权范围返回同一订单的分值、单位、观测时刻、清单完整性及能定位原记录的引用。示意值为支付 [10000, 6000] 分，成功退款 [16000] 分，账务观测净收 0 分。净收另取账务记录。拿别轮的 0 填空，时间和来源就对不上。</p>
+<p>这份材料只覆盖金额。若只有金额读取权，库存证据留空。读取前撤权则拒交受保护材料，重授后重新确认本次范围。保留历史引用也要重新核权。数据中台不能给自己签出这轮测试通过的结论。</p>
+<h2>EvalHub 怎样另判</h2>
+<p>把本次运行、动作、已确认的全额规则和观察点对准。评测方按需求计算应退 10000 + 6000 = 16000 分，另查成功退款之和及账务净收。证据完整且符合约定，金额项通过。若只退 10000 分、净收 6000 分，金额项失败。若缺净收观测，净收项缺证。若执行取消的必要前提被拒，依赖取消的后续项受阻。库存另取本次回补证据。模型提出的分笔要求要回到需求方核对。</p>
+<h2>换一张卷子</h2>
+<p><a href="/posts/data-hub-01">数据中台 01 的超时批次</a>另算。假设任务固定 48 小时，收到的是回退后 24 小时的发布，即使总数又变成 3，也应先找回获准的对应版本。中台给同批同截止的时长与例外，评测方拿独立确认的阈值逐行比较。两题之间只复用取证方法，各自保留样本和金额。</p>
+<p><a href="/evalhub">EvalHub 索引</a> 中的 22 仍为规划，对应数据中台 07 的接收方。读者现在可在<a href="/posts/evalhub-01#part-4">EvalHub 首篇的判定沙盘</a>切换合并退款与库存缺证。</p><p><a href="/data-hub" data-slug="data-hub">数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/posts/evalhub-01">带你设计 EvalHub：退款一分没少，AI 却想给它判错 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/posts/data-hub-01">同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？ <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ </div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ </body></html>

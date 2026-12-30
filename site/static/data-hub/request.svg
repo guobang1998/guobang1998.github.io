@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="930" viewBox="0 0 384 930" role="img" aria-labelledby="t">
+<title id="t">从变更单到日报 · 教学全图</title>
+<rect width="384" height="930" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">从变更单到日报 · 教学全图</text><rect x="20" y="60" width="344" height="89" rx="9" stroke="#12635d" fill="white"/><text x="34" y="86" font-size="18" fill="#12635d" font-weight="bold">运营 · 同一截止做规则预览</text>
+<text x="34" y="112" font-size="17" fill="#123e38" font-weight="normal">24h 改成 48h，I24P 和 I48 改判</text>
+<text x="34" y="138" font-size="17" fill="#123e38" font-weight="normal">变更单记下规则差异，交业务审核</text>
+<path d="M192 149v17h-5l5 7 5-7h-5" stroke="#12635d" stroke-width="2" fill="#12635d"/><rect x="20" y="176" width="344" height="89" rx="9" stroke="#12635d" fill="white"/><text x="34" y="202" font-size="18" fill="#12635d" font-weight="bold">审核人 · 核范围与判法</text>
+<text x="34" y="228" font-size="17" fill="#123e38" font-weight="normal">教学约定：严格大于才超时</text>
+<text x="34" y="254" font-size="17" fill="#123e38" font-weight="normal">题中 I48 卡在等号，先核业务口径</text>
+<path d="M192 265v17h-5l5 7 5-7h-5" stroke="#12635d" stroke-width="2" fill="#12635d"/><rect x="20" y="292" width="344" height="89" rx="9" stroke="#963e23" fill="white"/><text x="34" y="318" font-size="18" fill="#963e23" font-weight="bold">独验人 · 冻结预期再比对</text>
+<text x="34" y="344" font-size="17" fill="#123e38" font-weight="normal">先留标签和金额，绑定完整版本号</text>
+<text x="34" y="370" font-size="17" fill="#123e38" font-weight="normal">摘要冲突退回，保持原生效状态</text>
+<path d="M192 381v17h-5l5 7 5-7h-5" stroke="#12635d" stroke-width="2" fill="#12635d"/><rect x="20" y="408" width="344" height="89" rx="9" stroke="#12635d" fill="white"/><text x="34" y="434" font-size="18" fill="#12635d" font-weight="bold">发布人 · 人工决定切换</text>
+<text x="34" y="460" font-size="17" fill="#123e38" font-weight="normal">乙独验通过仍用甲，人发才换乙</text>
+<text x="34" y="486" font-size="17" fill="#123e38" font-weight="normal">发布服务记下发布号与规则版本</text>
+<path d="M192 497v17h-5l5 7 5-7h-5" stroke="#12635d" stroke-width="2" fill="#12635d"/><rect x="20" y="524" width="344" height="89" rx="9" stroke="#12635d" fill="white"/><text x="34" y="550" font-size="18" fill="#12635d" font-weight="bold">报表服务 · 按发布读取</text>
+<text x="34" y="576" font-size="17" fill="#123e38" font-weight="normal">核读权再取同次提交、截止和明细</text>
+<text x="34" y="602" font-size="17" fill="#123e38" font-weight="normal">I48 仍在处理，乙下标签为 ok</text>
+<path d="M192 613V634H98V651M192 634H284V651" fill="none" stroke="#12635d" stroke-width="2"/><path fill="#12635d" d="M91 649h14l-7 8zM277 649h14l-7 8z"/><rect x="12" y="658" width="175" height="110" rx="9" stroke="#963e23" fill="white"/><text x="19" y="684" font-size="16" fill="#963e23" font-weight="bold">撤权 · 查今天的读权</text>
+<text x="19" y="715" font-size="16" fill="#123e38" font-weight="normal">重授仍拒读旧报</text>
+<text x="19" y="746" font-size="16" fill="#123e38" font-weight="normal">规则版本留存</text>
+<rect x="197" y="658" width="175" height="110" rx="9" stroke="#12635d" fill="white"/><text x="204" y="684" font-size="16" fill="#12635d" font-weight="bold">回退 · 改日后口径</text>
+<text x="204" y="715" font-size="16" fill="#123e38" font-weight="normal">发布丙指回旧规则</text>
+<text x="204" y="746" font-size="16" fill="#123e38" font-weight="normal">保留乙的发布历史</text>
+<path d="M16 789H368" stroke="#12635d" stroke-dasharray="5,5"/><rect x="20" y="818" width="344" height="89" rx="9" stroke="#12635d" fill="white"/><text x="34" y="844" font-size="18" fill="#12635d" font-weight="bold">学习旁注 · 无发布权</text>
+<text x="34" y="870" font-size="17" fill="#123e38" font-weight="normal">值班人用本页草稿练习解释 I48</text>
+<text x="34" y="896" font-size="17" fill="#123e38" font-weight="normal">保存练习独立于签核和发布</text>
+</g></svg>

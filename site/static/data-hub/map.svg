@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">从 I48 讲完一张日报</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">从 I48 讲完一张日报</text><path d="M14 45V102H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">看证据 · 哪笔动了？</text>
+<text x="44" y="110" font-size="17">I48 进度相同，late 改判为 ok</text>
+<text x="44" y="133" font-size="17">草稿预览只动 I24P 和 I48</text>
+<path d="M14 102V213H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">看分母 · 谁能判？</text>
+<text x="44" y="221" font-size="17">七笔里四笔可判，三类例外各一</text>
+<text x="44" y="244" font-size="17">例外独列，金额按整批另核</text>
+<path d="M14 213V324H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">看签核 · 期待值从哪里来？</text>
+<text x="44" y="332" font-size="17">预期先封存，完整版本与摘要相配</text>
+<text x="44" y="355" font-size="17">409 留甲，验对待发，人发才换乙</text>
+<path d="M14 324V435H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">看历史 · 回退写哪一行？</text>
+<text x="44" y="443" font-size="17">发布丙指回旧规则，保留乙的解释</text>
+<text x="44" y="466" font-size="17">日报与排障用同次发布和截止</text>
+<path d="M14 435V546H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">看读取 · 现在能查吗？</text>
+<text x="44" y="554" font-size="17">重授无法直接打开旧报</text>
+<text x="44" y="577" font-size="17">撤源后受保护读取也被挡住</text>
+</g></svg>

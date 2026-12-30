@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">谁核答案，谁让乙生效？</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">谁核答案，谁让乙生效？</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">提案人 · 交候选的完整版本号</text>
+<text x="44" y="110" font-size="17">先固定样本、截止和业务规则</text>
+<text x="44" y="133" font-size="17">单项试算只能预览，无法签核</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">独验人 · 先封存答案</text>
+<text x="44" y="221" font-size="17">用确认过的口径冻结标签和金额</text>
+<text x="44" y="244" font-size="17">另取待验结果，逐项不符便退回</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">独验人 · 绑定这份内容</text>
+<text x="44" y="332" font-size="17">完整版本号入约定材料，按协议排序</text>
+<text x="44" y="355" font-size="17">紧凑 JSON → UTF-8 → SHA-256</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="418" font-weight="bold" fill="#963e23" font-size="18">签核服务 · 比对提交依据</text>
+<text x="44" y="443" font-size="17">乙的错误摘要返回 409，继续用甲</text>
+<text x="44" y="466" font-size="17">纠正后独验成功，仍然用甲</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">发布人 · 确认生效</text>
+<text x="44" y="554" font-size="17">人工发布才换乙，乙日报实测 1 笔</text>
+<text x="44" y="577" font-size="17">要回退就另发丙，指向旧规则版本</text>
+</g></svg>
