@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">教学定位 · 如何解释一张原报</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">教学定位 · 如何解释一张原报</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">值班人 · 从原报进入</text>
+<text x="44" y="110" font-size="17">提交原报引用和 I48</text>
+<text x="44" y="133" font-size="17">同名报告有多份，先请对方选定</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="196" font-weight="bold" fill="#963e23" font-size="18">读取服务 · 核今日授权</text>
+<text x="44" y="221" font-size="17">识别读者，确认范围、来源与用途</text>
+<text x="44" y="244" font-size="17">若当前不可读，到此停止</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">日报服务 · 查生成依据</text>
+<text x="44" y="332" font-size="17">按原报取发布、提交、截止、输入</text>
+<text x="44" y="355" font-size="17">缺依据就停，不能借最新记录来补</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">规则服务 · 展开当次规则</text>
+<text x="44" y="443" font-size="17">核发布号指向哪一个规则版本</text>
+<text x="44" y="466" font-size="17">旧规则多次采用，仍保留发布号</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="529" font-weight="bold" fill="#963e23" font-size="18">排障页 · 展开同次明细</text>
+<text x="44" y="554" font-size="17">核对四项及样本，再解释 I48</text>
+<text x="44" y="577" font-size="17">错配退回核对，不把空白写成零</text>
+</g></svg>

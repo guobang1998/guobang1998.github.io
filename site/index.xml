@@ -6,6 +6,27 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>一笔合并退款，中台能给评测人什么？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-07</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-07</guid>
+    <description><![CDATA[ 同一笔 160 元退款，换八组观测，看看退款清单、账务净收和库存各能支持什么判断。这是一道合成样本联读题。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>权限重新开了，为什么昨天的日报还打不开？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-06</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-06</guid>
+    <description><![CDATA[ 撤权后再授予同样的权限，旧报仍然打不开。把读者的许可和材料的来源分开，沿时间线检查读取条件。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>两份报告都写 24 小时，怎样找回当时那一份？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-05</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-05</guid>
+    <description><![CDATA[ 回退前后都报超时三笔，连规则版本都一样。试着逐项补齐定位信息，找到第一次发布时的依据。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>规划、执行、复核，要请几个 Agent？</title>
     <link>https://guobang1998.github.io/posts/evalhub-16</link>
     <guid>https://guobang1998.github.io/posts/evalhub-16</guid>

@@ -1,0 +1,105 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>两份报告都写 24 小时，怎样找回当时那一份？ · 工程实践笔记</title><meta name="description" content="回退前后都报超时三笔，连规则版本都一样。试着逐项补齐定位信息，找到第一次发布时的依据。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="两份报告都写 24 小时，怎样找回当时那一份？ · 工程实践笔记">
+ <meta property="og:description" content="回退前后都报超时三笔，连规则版本都一样。试着逐项补齐定位信息，找到第一次发布时的依据。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><link rel="stylesheet" href="/chapters.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-05">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-05"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 29</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>两份报告都写 24 小时，怎样找回当时那一份？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　05 历史定位篇</p>
+<div class="data-hub hub-chapter">
+<nav aria-label="本文速览"><a href="#part-1">回退对照</a><a href="#part-2">逐项定位</a><a href="#part-3">错配排查</a><a href="#part-4">留存与重算</a><a href="#part-5">沿图复述</a></nav>
+<p>先定这道题的范围。三份日报取同一批七单，统计停在同一截止时点。为考一考怎么认出原报，题里另设甲、丙的提交相同。这一项是设题条件。</p>
+<p>同事拿着一张剪掉表头的截图来找我。可见的部分写着“24 小时，超时 3 笔”。他想知道，这张图能不能证明运营回退过一次。</p>
+<p>我把回退前最早发的那份放到旁边。它也写着“24 小时，超时 3 笔”。再把两张表各自的规则版本翻出来，连版本都一样。</p>
+<p>现在轮到你了。如果只给这几格，怎么挑出回退那次？</p>
+<blockquote>还挑不出来。甲、丙按同一套 24 小时规则都报 3 笔。要找同事手里那张，拿原报引用查当次发布号。甲是第一次采用旧版，丙是回退时新发的号，指回同一份旧规则。</blockquote>
+<p class="note">截图为演绎。三个发布号用甲、乙、丙作别名。下面先看本机七个合成样本的核验，再设计一条能从报表钻到旧明细的查询路径。</p>
+<h2 id="part-1">做一次回退，再把“最新”遮住</h2>
+<p><strong>合成实测。</strong>固定同一批七单和统计截止，先人工发布 24 小时规则，接着发布 48 小时规则，再让旧规则重新生效。最后这一步有个小动作，创建新的发布号，指向先前那份规则版本。</p>
+<table><caption>把三次记录按发生次序排开</caption><thead><tr><th>发布</th><th>引用规则</th><th>超时</th><th>未超时</th></tr></thead>
+<tbody><tr><td>甲</td><td>旧版 24h</td><td>3</td><td>1</td></tr><tr><td>乙</td><td>新版 48h</td><td>1</td><td>3</td></tr><tr><td>丙</td><td>旧版 24h</td><td>3</td><td>1</td></tr></tbody></table>
+<p>一共两份规则版本，发生过三次发布。每次还有不适用、缺时间未知、业务待决各一。加上表内四行能判的，样本数刚好七。若只拿当前的 24 和这七行重算，能解释此刻按何口径得出 3。至于当中有没有用过 48，需要把乙那次决定留在历史里。</p>
+<p>把表头再揭开一点。<strong>同批核验</strong>把日报与排障明细放在一起，比较规则版本、发布号、提交和截止，检查各自对应的依据一致。点 I48，24 小时那次进度为 <code>processing</code>，标签为 <code>late</code>。48 小时那次进度还是 <code>processing</code>，标签为 <code>ok</code>。规则草稿预览也单独列出只改判 I24P、I48 两行。丙复用了旧规则且恢复旧汇总。下面的错配练习仅借这些数值出题。</p>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="两个规则版本如何对应三次发布"><img alt="两个规则版本如何对应三次发布" src="/static/data-hub/05-history.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/05-history.svg">单看原图</a><br>图一 · 沿发布顺序看，丙引用旧版。甲、乙、丙各保留一次决定。</figcaption></figure>
+<h2 id="part-2">每多问一个字段，能少查几张报表？</h2>
+<p>先给同事一个简单的查找框，输入 24。系统返回甲、丙。把输入改成旧规则版本，两个结果还在。他问：“把提交和截止也加进去呢？”</p>
+<p><strong>教学对照。</strong>让题目难一点。给甲丙同样的样本快照 S、同一个提交 K 和同一截止 T。我们要找最早那份，试一次选一个条件。这里故意让 K 相同，便于检查哪些线索有区分力。</p>
+<fieldset><legend>找甲 · 按按钮增加线索，最后试一次取最新</legend><div class="choices"><button type="button" aria-pressed="true">只看阈值</button><button type="button" aria-pressed="false">加版本</button><button type="button" aria-pressed="false">加提交和截止</button><button type="button" aria-pressed="false">带发布号</button><button type="button" aria-pressed="false">误取最新</button></div><output aria-live="polite">只看 24 小时。甲和丙都符合，得到了两个候选。</output></fieldset>
+<p>这个例子里，快照、提交和截止都重复。为什么仍要留它们？因为它们管的是另外三个常见的误会。</p>
+<p>要解释一行超时，先核输入。若补了一条缺失记录，今天的同批名单可能长得和昨天不同。再核截止。还在处理的一笔，继续往后计时可能跨过原来的线。然后看提交，把解释对准当次计算依据，避免用另一份改动来讲旧结果。这里把提交当作可以比对的依据标识，例子里的 K 是虚构代号。</p>
+<p>发布号能区分“第几次采用”，规则版本能复原“当时怎样判”。若凭一个报表引用就能在服务端取回这套上下文，按钮只需带那一个引用。让前端把五项逐一传回去，用户多填错一项，客服就多一次错配。</p>
+<h2 id="part-3">让排障页犯一次有说服力的错</h2>
+<p>先打开乙。标题写超时 1 笔，此时丙恰好发布。排障页收到一个样本标识，顺手把它和当前规则拼在一起。点开 I48，能读到处理中的状态，还会按旧规则把它划入超时。再点全量，眼前有 3 笔。这个错比较显眼。</p>
+<p>再换一次，打开的是甲，最新仍是丙。两边都算出 3。查“一共多少笔”的测试通过了，点开“谁决定当时开始采用 24 小时”的记录，却跑到了回退那一次。<strong>用乙测，能抓住错数。再用甲测，才能抓住数字碰巧相同的错配。</strong></p>
+<p>以上两次错配为故意设计的反例。真正值得留给接班人的检查有两句。第一句问“标题和明细能否对到同一发布”。第二句问“这份发布是否解释了用户手里的那张日报”。只做第一句，标题和明细也可能一起挑错。</p>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="拿着旧引用找当次结果，依据错配则停下"><img alt="拿着旧引用找当次结果，依据错配则停下" src="/static/data-hub/05-lookup.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/05-lookup.svg">单看原图</a><br>图二 · 教学实现。当前读取资格不满足时止步，定位失败与指标为零分开处理。</figcaption></figure>
+<h3>把字段交给真正留存它的人</h3>
+<p><strong>教学接口。</strong>报表入口最初发给客服一个容易保留的报表引用。历史读取把该引用和所选样本交给服务端。用户身份从会话识别，授权当次判断。这样即使日报后来换了版本，客服仍可以表明自己想解释哪一张表。</p>
+<pre>GET /reports/example-old/rows/I48
+{
+  "reportRef": "example-old",
+  "ruleVersion": "old",
+  "releaseRef": "A",
+  "commitRef": "K",
+  "cutoff": "T",
+  "inputRef": "S"
+}</pre>
+<p>这里给的是教学返回的定位部分。报表服务按报告找当时的生成记录，读取输入引用、发布、提交和截止。发布服务按那次发布找到当时的规则版本。明细服务拿同一组依据反查那一行。若明细写着丙、报表却挂甲，就停住并提示核对这次引用。若原输入已不允许读取，先按当前政策拒读。两种分支都不该冒出空的成功清单。</p>
+<p>上面的思路也能用 <a href="https://www.w3.org/TR/2013/REC-prov-dm-20130430/#concept-generation">W3C PROV-DM §5.1.3</a> 的生成关系来讲。把那张日报当作一次活动生成的结果，沿生成关系回找这一次，再看这次使用了哪份规则与输入。本文的字段是为这道题挑的。</p>
+<h2 id="part-4">留原件还是现算一次？</h2>
+<p>报表很小，又常有人来问当时看到了什么，我会先留发出时的汇总和能定位获准明细的依据。这样纠正一条迟到事件，也还能解释值班人当初看过的数字。保留越多，来源退出、访问范围改变时就有越多副本要管。</p>
+<p>如果明细很大，留定位信息、按需再算可以减少重复保存。这个方案多背一道题，给定旧输入、旧规则、当次提交和固定截止，今天还能拿齐当时所用的东西吗？若只剩旧汇总 3，逐行原件已不可用，我会展示获准可读的原汇总，并把逐行解释标为“依据暂缺”。若允许补证重算，另留更正记录，写明与原报的关联。</p>
+<div class="context"><strong>交给同事的定位卡</strong><br>先找原报引用。再核当次发布、规则版本、提交和截止，匹配输入。题里 24 小时只能缩小范围。若只剩裁过的截图，找当时发报记录补定位；两次都能匹配时保留两个候选。</div>
+<p>白板推演中的接口、引用、快照、保存办法和两次查错不属于工作台观测。历史指向找对后，还得查今天这名读者有无资格打开。这个问题留给那位刚刚重新拿到权限，却仍看不到昨天日报的同事。</p>
+<h2 id="part-5">合上笔记，沿图复述</h2>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="复述脑图"><img alt="复述脑图" src="/static/data-hub/05-map.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/05-map.svg">单看原图</a><br>顺着左侧的一根线，任选一枝说出原因和反例。</figcaption></figure>
+<details><summary>只存阈值和规则版本，为什么甲丙还会撞上？</summary><p>两次都是旧版 24 小时。甲对应首次决定，丙对应一次新的回退决定。定位发布动作需要另一个可区分的引用。</p></details>
+<details><summary>我已经看到了 3，怎样证明排障页读错了？</summary><p>先核日报自身的发布，再核明细所属发布。题中原报甲、最新丙，两边都是 3。仅凭合计无法识别这次错配。</p></details>
+<details><summary>审计要问当时看到什么，旧输入已经失去读取资格呢？</summary><p>先核原报自身是否仍可依法依规读取。能读的范围内按当时记录说明，不能展开的部分交代读取受限。禁止拿当前明细代填。</p></details>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/data-hub-04"><span>上一篇 04</span>试算对了，为什么还拒绝签核？</a><a href="/posts/data-hub-06"><span>下一篇 06</span>权限重新开了，为什么昨天的日报还打不开？</a></div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#part-1">回退对照</a><a href="#part-2">逐项定位</a><a href="#part-3">错配排查</a><a href="#part-4">留存与重算</a><a href="#part-5">沿图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const outcomes = [
+  "只看 24 小时。甲和丙都符合，得到了两个候选。",
+  "再加规则版本。甲和丙都指向旧规则，仍有两个候选。",
+  "再加同一提交和截止。故意把两项也固定住，这道题仍有甲、丙两条。",
+  "拿到首份日报对应的发布号甲。核齐另外三项，打开甲的排障依据，清单应对上 3 笔。",
+  "按最新取丙，合计也是 3。它能解释回退后，拿来回答第一次发布就错了场次。"
+]
+const buttons = document.querySelectorAll('fieldset button')
+buttons.forEach((button, position) => {
+  button.addEventListener('click', () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    document.querySelector('output').textContent = outcomes[position]
+  })
+})
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = box.querySelector('img').classList.toggle('big')
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>

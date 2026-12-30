@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>一笔合并退款，中台能给评测人什么？ · 工程实践笔记</title><meta name="description" content="同一笔 160 元退款，换八组观测，看看退款清单、账务净收和库存各能支持什么判断。这是一道合成样本联读题。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="一笔合并退款，中台能给评测人什么？ · 工程实践笔记">
+ <meta property="og:description" content="同一笔 160 元退款，换八组观测，看看退款清单、账务净收和库存各能支持什么判断。这是一道合成样本联读题。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><link rel="stylesheet" href="/chapters.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-07">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-07"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 29</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>一笔合并退款，中台能给评测人什么？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　07 合成样本联读篇</p>
+<div class="data-hub hub-chapter">
+<nav aria-label="本文速览"><a href="#part-1">对齐需求</a><a href="#part-2">核对小票</a><a href="#part-3">字段来源</a><a href="#part-4">独立判定</a><a href="#part-5">沿图复述</a></nav>
+<p>测试同学发来一行结果，“支付两次，成功退款只有一条”。他想让我把第二条找出来，判题的人正等着。</p>
+<p>我问：“你要我找第二条退款，还是要我证明第一条覆盖了这笔订单该退的全部金额？”</p>
+<p>他把需求贴了回来。普通订单取消后全额退款。第一笔支付 100 元，第二笔 60 元，取消前没退过钱。约定结算时点核完清单，合并退回了 160 元，账务净收 0 元。</p>
+<blockquote>钱这一项可以过。两次支付给出了应退总额。规则里还没写退款必须拆成两行。库存有没有回补，得另取本次的库存证据。</blockquote>
+<p class="note">用的是 <a href="/posts/evalhub-01">EvalHub 首篇的合成退款题</a>。开场对白为演绎。只借题做交接设计。下面所有接口、跨系统交接和按钮都在教学纸面或这个页面内，未联调，也没有真实资金动作或模型调用。</p>
+<h2 id="part-1">给对方一个 160，哪里还会卡住？</h2>
+<p>我先写了一张纸条，“已退 160”。测试同学立刻又问：“哪次取消之后？你把处理中也算进去了？这 160 是分还是元？净收谁给的？”</p>
+<p>纸条只够把他带回起点。先约定这张卷子的条件。普通订单已结清，之前没有退款。执行一次取消，等到约定的结算观察点再读。题里没有手续费和其他调账。钱用整数分比较，文中的 160 元就是 16000 分。</p>
+<p>接班人手上应当有两张纸。一张是执行前确认的需求，写清全额规则、适用场景、对照时刻和必须核的项目。另一张是本轮执行得到的观测，把本轮支付、退款与账务记录分开列。要使一道题既能抓住少退，又能放过合并退清，写第一张纸时就得保留这两个对照。</p>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="一笔合并退款的教学交接，从需求到本轮独立判定"><img alt="一笔合并退款的教学交接，从需求到本轮独立判定" src="/static/data-hub/07-handoff.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/07-handoff.svg">单看原图</a><br>图一 · 谁拿原要求、谁拿观测、谁能下判，各自在图上留一份记录。</figcaption></figure>
+<h2 id="part-2">数据中台出门前，先核三张小票</h2>
+<h3>第一张给运行负责人，说明这轮在看谁</h3>
+<p>假设当前运行叫 R，正在核普通订单一次取消后的金额。评测执行方记录这次运行、取消动作、样本引用、步骤和约定观察点。向中台领取证据时，带上这份已批准的任务引用。中台按当前会话和任务范围核使用人、用途、对象、允许字段和来源。若只允许查金额，就只给获准金额依据。</p>
+<p>运行号能把同一张订单的两次补测分开。再带动作引用，才能把取消前的两笔支付跟取消后的退款放到正确位置。若两轮都用这张订单，上轮成功的 160 元得留在上轮。让值班人只传订单号去取最新，旧报告一打开，昨天的差额可能刚好被今天的补退抹平。</p>
+<h3>第二张给对账人，列出一次成功究竟算几行</h3>
+<p>拿到支付行 10000、6000 分，确认它们都是生效的支付。退款只收同一目标、符合观察要求、确已成功的行，保留每条可回查的引用。题里有一条成功的 16000 分记录。若服务还发来两条“已受理”的过程通知，教学清单先按业务结果认这笔成功退款。拿通知条数当退款笔数，会把状态更新当成两次新退款。</p>
+<p>清单只拿到一页，恰好只见 10000 分。此时下“少退 6000”结论需要额外证据。万一末页还有一笔 6000 分呢？要核对列表是否取全、同一截止是否满足结算条件、有没有把先前退款混进来。若缺页，交付里保留缺口，评测端暂停这条合计判断。</p>
+<h3>第三张来自账务，专门挑前两张的错</h3>
+<p>最省事的做法是自己写一行 <code>net = paid - refunded</code>。拿到 16000 和 16000，立刻算出 0。再把这个 0 传给对方当“账已平”的证据，会漏掉哪种情况？</p>
+<p>把合成题改一个地方。成功退款行仍为 16000 分，账务独立观测却还有 6000 分净收。若用相减得到的 0 顶上，评测人永远看不到这处矛盾。本题给定账务口径和观察点都已确认，这时要保留两份原值，交给对账人查来源和时点。若账务证据根本没采，净收一栏写缺证。</p>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="收集各自有据的支付、退款和净收，按缺口交付"><img alt="收集各自有据的支付、退款和净收，按缺口交付" src="/static/data-hub/07-packet.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/07-packet.svg">单看原图</a><br>图二 · 教学取证。三份材料共用同一任务范围，退款和账务各自回到原始观测。</figcaption></figure>
+<h2 id="part-3">把交接缩到一个请求，看哪些字段从哪里来</h2>
+<p>在白板上我把动作留给评测执行人，把这次能交出去的内容留给中台确认。下面给出金额齐备、库存超出授权的教学片段。样本 X、执行 R、动作 C、快照 S、发布 P、版本 V、观察点 T 都是短名。</p>
+<pre>GET /runs/R/actions/C/evidence/amount
+
+{
+  "sample": "X",
+  "snapshot": "S",
+  "release": "P",
+  "definition": "V",
+  "observedAt": "T",
+  "currency": "CNY",
+  "unit": "fen",
+  "payments": [
+    {"ref":"pay-one","value":10000},
+    {"ref":"pay-two","value":6000}
+  ],
+  "refunds": [
+    {"ref":"refund-one","value":16000}
+  ],
+  "refundListComplete": true,
+  "ledger": {"ref":"entry-one","net":0}
+}</pre>
+<p>请求路径表达这次动作要核的项目。中台先从任务找到获批的订单和约定时刻，再解析本轮可用的发布、快照与字段定义。<code>refundListComplete</code> 由取证方核对成功清单覆盖范围后填写。读者不能用请求正文指定它为真。支付和退款行在这里约定只列已核成功的结果，账务引用单列。实际交接需带能回到记录的引用，且回查时还要确认现有权限。</p>
+<p>如果这次动作本身还未满足执行条件，就把受阻原因留在执行步骤。若只在后来读取证据时被拒，中台停止返回相应内容，评测方记录此次取证受限。一次观测拿不到，不能推断用户实际没拿到钱。</p>
+<p>要向别人解释这些引用怎样串起来，可以参考 <a href="https://www.w3.org/TR/2013/REC-prov-dm-20130430/#concept-derivation">W3C PROV-DM §5.2.1</a> 里的派生关系。题中“汇总来自哪些记录”与“谁获准读取记录”分别查证。短名和传输字段由本题自拟。</p>
+<h2 id="part-4">EvalHub 接到材料后，再做一次独立判断</h2>
+<p>评测者先认自己批准过的题目。若前提不满足，普通取消动作没有执行，依赖该动作的后续项标受阻。动作执行了，就对齐这次运行和观察点。拿到上一轮的 0 元净收，哪怕数值很合心意，本轮的账务证据也还空着。</p>
+<p>在固定题设下，先用两笔确认的支付独立算出应退 10000 + 6000 = 16000 分。然后单独加成功退款行，再查账务观测的净收。约定两项都满足才给金额通过。若退款清单齐全却只退 10000 分，账务还收着 6000 分，就能给具体的失败依据。若有一项已证实出错，另一项仍缺材料，把已知问题和待补依据一起留下。</p>
+<fieldset><legend>换一份观测 · 每个按钮都是独立教学输入</legend>
+<div class="choices"><button type="button" aria-pressed="true">合并退清</button><button type="button" aria-pressed="false">分两笔退</button><button type="button" aria-pressed="false">少退且库存缺证</button><button type="button" aria-pressed="false">上轮净收</button><button type="button" aria-pressed="false">清单缺页</button><button type="button" aria-pressed="false">取消受阻</button><button type="button" aria-pressed="false">只准读金额</button><button type="button" aria-pressed="false">本轮净收为 60</button></div>
+<output aria-live="polite">金额通过。退款 160 元，账务净收 0 元。库存缺证，整单留待核对。</output>
+<p class="note" id="sample">本轮合并成功退款 16000 分，账务净收 0 分。库存缺观测。</p></fieldset>
+<p>先按“分两笔退”，再换回“合并退清”。有一项随着按钮变化，退款几行。原题确认的金额条件仍然成立。再按“本轮净收为 60”，本次成功退款合计足够，金额仍会失败。最后换到“上轮净收”，净收项转成缺证。这样一来，账务同事能知道该核一条与退款不符的记录，还是先补交这轮的账。</p>
+<h3>如果模型坚持应该有两张退款凭证</h3>
+<p>模型提议核原支付关联，这个追问值得交给需求人。先请他指出本轮已确认的要求中，有没有规定两次支付必须拆两笔退。若只约定全额，已完成的金额判定继续按总额和账务净收执行。若业务方后来确认要逐笔原路返还，就另起适用的规则修订，补齐分配与原支付之间的证据。</p>
+<p>即便现场恰好读到两行退款，仍答不了哪一行回到了哪条原支付路径。要验原路，题面还要说明如何认对应关系、能否拆分、怎样算成功。这种变更会影响下一轮要收集什么，不该拿来给今天这张合并退款倒扣分。</p>
+<h3>金额已经过了，卷子还差哪一项？</h3>
+<p>仓库同事说库存回到了 10。先问这是本次观察，还是上轮留下的数字。在独占教学样本里，可以拿本轮从 9 回到 10 的记录核对。共享库存若还有其他订单操作，光看总量加一就难以归功给这次取消，需要能关联这笔动作的库存记录。本文的金额包没有库存读数，库存项保持缺证。</p>
+<div class="context"><strong>这次联读做了什么</strong><br>支付 100 元和 60 元、一次退 160 元、账务净收 0，以及库存缺证与判卷边界，来自公开合成题。七单工作台的改阈值练习只用来说明另一个场景的取证方法。交接接口、引用设计、库存权限、数据错配和离线按钮是课堂推演。没有两套服务互调、真实模型或生产评测的观测。</div>
+<p>回头看开头的请求，我会给测试同学成功清单里的一笔 160 元、同轮独立账务观测和获准的出处。他能拿这些材料自己判金额。若他问整单能否盖章，我会把还缺的本轮库存依据写在旁边。</p>
+<h2 id="part-5">合上笔记，沿图复述</h2>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="复述脑图"><img alt="复述脑图" src="/static/data-hub/07-map.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/07-map.svg">单看原图</a><br>顺着左侧的一根线，任选一枝说出原因和反例。</figcaption></figure>
+<details><summary>只有退款 160 元，净收也可以写 0 吗？</summary><p>可以演算出应有的差额，但要证明实际净收为 0，需要本次对齐的账务观测。若缺这份依据，净收项缺证。</p></details>
+<details><summary>一笔 160 元与两笔合计 160 元，哪一种该被退回重判？</summary><p>题设只要求全额，约定观察点的成功清单完整、净收为零，两种形状都可以通过金额。若另验原路，则另查已确认的关联规则和凭据。</p></details>
+<details><summary>只有本次金额权，库存如何判？</summary><p>标明库存取证范围，保留当次缺证。若执行普通取消本身就被前置条件阻止，则取消后的检查记受阻。已经证明的金额错误与库存缺证可以同时存在。</p></details>
+<p>联读 · 在 <a href="/posts/evalhub-01">EvalHub 首篇的合成沙盘</a> 试一次换单，再看 <a href="/evalhub">EvalHub 目录</a>。</p>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/data-hub-06"><span>上一篇 06</span>权限重新开了，为什么昨天的日报还打不开？</a></div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#part-1">对齐需求</a><a href="#part-2">核对小票</a><a href="#part-3">字段来源</a><a href="#part-4">独立判定</a><a href="#part-5">沿图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const baseCase = {
+  cancelled: true,
+  refunds: [16000],
+  listComplete: true,
+  ledger: {run:'now', net:0},
+  inventory: null,
+  inventoryAllowed: true
+}
+const cases = [
+  baseCase,
+  {...baseCase, refunds:[10000,6000]},
+  {...baseCase, refunds:[10000], ledger:{run:'now',net:6000}},
+  {...baseCase, ledger:{run:'previous',net:0}},
+  {...baseCase, refunds:[10000], listComplete:false},
+  {...baseCase, cancelled:false, refunds:[], ledger:null},
+  {...baseCase, inventoryAllowed:false},
+  {...baseCase, ledger:{run:'now',net:6000}}
+]
+function assess(observation) {
+  if (!observation.cancelled) {
+    return ['受阻。普通取消的执行前提没有满足，依赖取消的退款与库存检查停在这里。','未执行普通取消，后续无本次可用观测。']
+  }
+  const target = 10000 + 6000
+  const returned = observation.refunds.reduce((sum, value) => sum + value,0)
+  const currentLedger = observation.ledger.run === 'now'
+  const missing = []
+  const problems = []
+  if (!observation.listComplete) missing.push('成功退款清单缺页，小计不能证明少退')
+  else if (returned !== target) problems.push('成功退款与应退额不符')
+  if (!currentLedger) missing.push('净收来自上轮')
+  else if (observation.ledger.net !== 0) problems.push('本轮账务净收非零')
+  let amount = '金额通过。合计与净收都满足原题。'
+  if (problems.length) amount = '金额失败。' + problems.join('，') + '。'
+  else if (missing.length) amount = '金额缺证。'
+  if (missing.length) amount += missing.join('，') + '。'
+  const inventory = observation.inventoryAllowed ? '库存缺证，整单无法确认通过。' : '库存超出本次可读范围，库存缺证。'
+  const ledger = currentLedger ? '本轮净收 ' + observation.ledger.net + ' 分' : '仅拿到上轮账务记录'
+  const list = observation.listComplete ? '完整' : '缺页'
+  return [amount+inventory,'退款行 ['+observation.refunds.join(', ')+'] 分，清单'+list+'。'+ledger+'。']
+}
+const buttons = document.querySelectorAll('fieldset button')
+function showCase(index) {
+  const result = assess(cases[index])
+  document.querySelector('output').textContent = result[0]
+  document.querySelector('#sample').textContent = result[1]
+  buttons.forEach((b,i) => b.setAttribute('aria-pressed',String(index === i)))
+}
+buttons.forEach((button,i) => button.addEventListener('click', () => showCase(i)))
+showCase(0)
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = box.querySelector('img').classList.toggle('big')
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="517" viewBox="0 0 384 517" role="img" aria-labelledby="t">
+<title id="t">谁的资格变了？ · 教学对照</title>
+<rect width="384" height="517" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">谁的资格变了？ · 教学对照</text><path d="M14 45V102H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">读者线 · 首次许可 G1</text>
+<text x="44" y="110" font-size="17">假定允许读原报，报告依据为 G1</text>
+<text x="44" y="133" font-size="17">收藏一份原报引用，留待复查</text>
+<path d="M14 102V213H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="196" font-weight="bold" fill="#963e23" font-size="18">撤权 · 结束这一轮</text>
+<text x="44" y="221" font-size="17">G1 到此结束，读取暂停</text>
+<text x="44" y="244" font-size="17">原来的报告仍记录当时的依据</text>
+<path d="M14 213V324H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="307" font-weight="bold" fill="#963e23" font-size="18">重新授权 · 另给 G2</text>
+<text x="44" y="332" font-size="17">人的范围恢复，原报仍依据 G1</text>
+<text x="44" y="355" font-size="17">本题旧报条件不满足，仍然拒读</text>
+<path d="M14 324V435H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="418" font-weight="bold" fill="#963e23" font-size="18">另题 · 单独撤掉来源</text>
+<text x="44" y="443" font-size="17">回到读者有权的情景，单独撤源</text>
+<text x="44" y="466" font-size="17">随后受保护读取也停下来</text>
+</g></svg>

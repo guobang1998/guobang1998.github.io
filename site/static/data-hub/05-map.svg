@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="517" viewBox="0 0 384 517" role="img" aria-labelledby="t">
+<title id="t">两张 24 小时日报 · 如何追问</title>
+<rect width="384" height="517" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">两张 24 小时日报 · 如何追问</text><path d="M14 45V102H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">问动作 · 何时采用</text>
+<text x="44" y="110" font-size="17">甲首次使用，丙重新指回旧规则</text>
+<text x="44" y="133" font-size="17">同阈值、同规则，也能发生两次</text>
+<path d="M14 102V213H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">问依据 · 四项怎么对齐</text>
+<text x="44" y="221" font-size="17">核规则版本、发布号、提交和截止</text>
+<text x="44" y="244" font-size="17">同批输入再选样本看明细</text>
+<path d="M14 213V324H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="307" font-weight="bold" fill="#963e23" font-size="18">问反例 · 查最新会怎样</text>
+<text x="44" y="332" font-size="17">用丙解释乙，行数从 1 跑到 3</text>
+<text x="44" y="355" font-size="17">用丙解释甲，数没变，历史却错了</text>
+<path d="M14 324V435H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">问权限 · 原报还能开吗</text>
+<text x="44" y="443" font-size="17">定位留在历史里，每次读取重新核权</text>
+<text x="44" y="466" font-size="17">不能展开时，按证据边界作答</text>
+</g></svg>

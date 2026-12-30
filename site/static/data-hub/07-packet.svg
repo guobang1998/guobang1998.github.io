@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">三张小票 · 数据交付教学题</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">三张小票 · 数据交付教学题</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">样本负责人 · 固定本轮</text>
+<text x="44" y="110" font-size="17">R 这次运行，C 这次动作，X 这张单</text>
+<text x="44" y="133" font-size="17">约定结算点 T，再看每份证据</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">支付依据 · 核目标与有效性</text>
+<text x="44" y="221" font-size="17">成功两次，10000 分和 6000 分</text>
+<text x="44" y="244" font-size="17">此前无退款，适用本题全额约定</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="307" font-weight="bold" fill="#963e23" font-size="18">退款清单 · 核成功与覆盖</text>
+<text x="44" y="332" font-size="17">合并退回 16000 分，清单完整</text>
+<text x="44" y="355" font-size="17">任何缺页先标缺口，暂停合计判断</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="418" font-weight="bold" fill="#963e23" font-size="18">账务观测 · 核同轮净收</text>
+<text x="44" y="443" font-size="17">另读本轮账的净收记录为 0 分</text>
+<text x="44" y="466" font-size="17">若旧轮才有 0，本次净收仍缺证</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">交付端 · 带单位和引用</text>
+<text x="44" y="554" font-size="17">给评测端观测、可查依据和缺项</text>
+<text x="44" y="577" font-size="17">原单回查需有权，库存另取当轮证据</text>
+</g></svg>

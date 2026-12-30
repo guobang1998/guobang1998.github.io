@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>权限重新开了，为什么昨天的日报还打不开？ · 工程实践笔记</title><meta name="description" content="撤权后再授予同样的权限，旧报仍然打不开。把读者的许可和材料的来源分开，沿时间线检查读取条件。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="权限重新开了，为什么昨天的日报还打不开？ · 工程实践笔记">
+ <meta property="og:description" content="撤权后再授予同样的权限，旧报仍然打不开。把读者的许可和材料的来源分开，沿时间线检查读取条件。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><link rel="stylesheet" href="/chapters.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-06">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-06"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 29</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>权限重新开了，为什么昨天的日报还打不开？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　06 历史读取篇</p>
+<div class="data-hub hub-chapter">
+<nav aria-label="本文速览"><a href="#part-1">撤权与撤源</a><a href="#part-2">读取情境</a><a href="#part-3">核对许可</a><a href="#part-4">时点与缓存</a><a href="#part-5">重新授权</a><a href="#part-6">沿图复述</a></nav>
+<p>同事把旧日报发回给我。“刚才你说权限已经恢复了。我刷新了一下，还是打不开。你开的到底是哪一个权限？”</p>
+<p>我先问他点了哪里。他说还是昨天收藏的那条链接。授权管理员给我看的是今天刚办完的授权记录。两个人都能举证。那两份证据中间，隔了一次撤权。</p>
+<blockquote>重授后，旧日报仍然拒读。这是本机合成核验实际看到的结果。接下来要追问的是，今天允许做的事情，能不能覆盖昨天生成的那份材料。</blockquote>
+<p class="note">对白为演绎。文中的“昨天”和“今天”帮助认先后。教学策略用两个授权轮次解释这次现象。已有脱敏观察只够确定拒读结果，底层如何记账要另取实现证据。</p>
+<h2 id="part-1">先动人的权限，再单独动一次来源</h2>
+<p><strong>合成实测 · 取旧报。</strong>在七单工作台，保留先前那份日报的引用，撤销读者权限，再给这名读者重新授权。回到原引用取日报，旧报仍拒绝打开。有人建议把“重授成功”提示换成“已能查看所有历史”，那张打不开的日报就足以推翻这句文案。</p>
+<p><strong>合成实测 · 撤源。</strong>另一次动作换了对象。把依据所在的来源撤掉，随后再读受保护内容，读取遭拒。更早的一轮本机合成闭环也单独核过撤源后拒读。两轮都支持这条窄结论。重授后重读旧日报的案例只取自前面那轮工作台。</p>
+<table><caption>取证时，先抄下这三列</caption><thead><tr><th>动了谁</th><th>随后读什么</th><th>观察</th></tr></thead>
+<tbody><tr><td>读者</td><td>重授后读原日报</td><td>拒读</td></tr><tr><td>来源</td><td>撤掉后受保护读取</td><td>拒读</td></tr></tbody></table>
+<p>由此能给客服一句准话。“我查到你今天已重新获准，也确认这张旧报仍打不开。现在要核的是这张报能否按本次授权再交付。”如果后台只给一个“不可见”，还需要另取判定依据才能说出具体拦在哪个检查。</p>
+<h2 id="part-2">先让一个开关跑通</h2>
+<p><strong>教学设计。</strong>从最小需求开始。只给在班人看当前催办屏，退出值班名单后停用。给定某人、某屏、某项读取动作，每次打开去问“这会儿能看吗”。第一次能看，撤权时不能看，重授后又能看。对一个只呈现此刻信息的屏幕，这个办法很容易向人解释。</p>
+<p>加入第一张可以收藏的日报，麻烦就来了。假设上一轮为排障允许看单笔明细，这一次只为交接开放汇总。单看“值班人”三个字，读者没有变，岗位没变，旧内容却带着上次的明细。再把题设收紧，今天连范围也开成一样，但业务要求撤销前发出的日报保持关闭。一个开关能记下现在是开，已说不清中间关过一次。</p>
+<p>给两次许可各编一个号。昨天那次叫 G1，今天新给的叫 G2。旧日报记下当时依据 G1 生成。本例给旧报加一条明确的使用条件，要求其依据的那次许可今天仍有效。G2 能说明今天重新有了工作资格，却无法让已经结束的 G1 延续。这个约定能重现开头的现象，别的业务若明确允许重新审批历史材料，就要另走那条明确的路径。</p>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="第一次授权、撤销、重授和撤源的独立对照"><img alt="第一次授权、撤销、重授和撤源的独立对照" src="/static/data-hub/06-timeline.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/06-timeline.svg">单看原图</a><br>图一 · 教学时间线。最后一栏从来源另开一题，G1 与 G2 都是示意叫法。</figcaption></figure>
+<fieldset><legend>教学对照 · 选择一种读取情境</legend><div class="choices"><button type="button" aria-pressed="true">最初读旧报</button><button type="button" aria-pressed="false">已经撤权</button><button type="button" aria-pressed="false">重授看旧报</button><button type="button" aria-pressed="false">重授出新报</button><button type="button" aria-pressed="false">单独撤源</button></div><output aria-live="polite">首轮许可仍有效，来源可用，报表出自本轮，教学条件下可以读取旧报。</output></fieldset>
+<h2 id="part-3">到底是谁记住了昨天那次许可？</h2>
+<p><strong>教学示例 · 从这里开始假设要读一行。</strong>前面两次拒读核到的是旧日报和撤源后的受保护读取。单独请求 I48 明细是接下来的练习。G1、G2 用来解释一种可能的策略，实际拒读原因仍需另查。</p>
+<p>读者从昨天那份报表点 I48。页面只带上目标引用和选中的行。报表服务从登录上下文识别用户，从服务端保留的记录中拿到来源、生成时所依据的许可及报表范围。</p>
+<pre>GET /reports/example-old/rows/I48
+
+报表侧示意记录
+{
+  "reportRef": "example-old",
+  "basisGrant": "G1",
+  "sourceRef": "demo-source",
+  "scope": "refund-detail"
+}</pre>
+<p><code>basisGrant</code> 由生成端记录。把 G1 从页面改成 G2 会抹掉历史依据，因此读取请求只选择要开的报告。授权服务再看当前读者可做的动作、范围以及旧报使用条件。来源服务给出该来源现在是否还可用于这次读取。返回之前，报表服务以这两处判定决定能给哪些内容。</p>
+<p>写在纸面上，我会把“今天能看什么”和“这份材料允许怎么用”分成两列。美国国家标准与技术研究院的 <a href="https://csrc.nist.gov/pubs/sp/800/162/upd2/final">NIST SP 800-162</a> 定义了按主体、对象、操作及必要环境条件结合策略作判断的方法。这里如何处理历史材料、是否分轮次，仍取决于各自的业务约定。</p>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="读者、报表服务、授权与依据对每次读取的决定"><img alt="读者、报表服务、授权与依据对每次读取的决定" src="/static/data-hub/06-gate.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/06-gate.svg">单看原图</a><br>图二 · 教学读取路径。上一步允许才向下走，任一条件缺证就暂停返回受保护材料。</figcaption></figure>
+<h3>把拒绝写给谁看</h3>
+<p>如果给读者回一句“你没有权限”，他会把那个重新授权的开关再拨一遍。练习里我把提示写成“这份历史日报当前不可读”。给有排障资格的人留这次判定的引用，核对请求的动作、范围和停下的环节。在具体权限允许前，提示里也不展开旧订单和受限来源的内容。</p>
+<p>排障人拿到这次引用后，先核今天的操作是否被允许。当前就不允许，交权限负责人。今天允许但旧依据已经结束，交报表负责人判断能否申请重新出具。来源已经退出，就由来源负责人按现有政策处理。某一次查权暂时收不到回答，先记录“资格尚未核实”。它和已经作出的明确拒读，后续处理不同。</p>
+<h2 id="part-4">把撤权的时刻往后推两秒</h2>
+<p>同样一份旧报，同样一次移出值班名单。先在打开前撤，服务重新判定时就能停住。再换到明细已经开始查询，操作人恰在返回前失去资格。最后换成文件已送到对方设备。把三个时刻写在一起，就能看到一个按钮到底管得多远。</p>
+<p><strong>教学故障。</strong>假设约定在发送结果前还要核一次。对明细导出这类长操作，可以把申请、生成、领取拆开。生成时查一次，领取前取最新授权再查来源。若期间撤权，领取停住。这个设计多花一次检查，也增加等待时间。若最后的检查与发出之间还能发生变化，就得先约定哪次判定作为交付界线，才能说清已经在途的那一段怎么算。</p>
+<p>到了文件已交给对方这一步，后续拒读只管下一次受保护读取。这轮合成事实能支持的结论也止于此。要讨论之前保存的副本，还需单看留存条件、设备和接收方处理。说“撤完以后对方手里一行都没有了”，证据走不到那里。</p>
+<h3>手机返回键带我看见了什么？</h3>
+<p>假如同事从会话切回旧页面，先看他看到的是上次渲染的内容，还是刚完成了一次读取。教学页面可以在切换用户时清掉上次的结果，再带着旧引用重新判断。若不用 HTTP 缓存保存这类响应，可考虑以下响应头。</p>
+<pre>Cache-Control: no-store</pre>
+<p><a href="https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2.2.5">RFC 9111 §5.2.2.5</a> 规定了缓存对这次响应的存储和复用限制。它管的是缓存处理。读者已经看过的一页、手上保存的截图，还有服务端当下能否交出原文，这三件事分别取证。要验证旧报能否重新读取，需要一次能确认发到了服务端的读取结果。</p>
+<h2 id="part-5">明天再给权限时，给哪一份？</h2>
+<p>题里的交接人只想知道今天要跟进谁。若现有范围允许读取当前资料，给他当前发布下获准的那一份，保留生成时间。如果他在复核昨天一次投诉，就先保留旧报告引用，按允许的历史流程确认今天还能读到哪一级。若只能重新出摘要，就把它标为今天按获准范围出具，列明覆盖范围。</p>
+<p>你也可以把规则换回 24 小时，另取新发布号。那能让催办判法回到旧口径。旧日报能否打开，仍由本次读取的资格和可用依据决定。发布人、授权人和来源负责人各有一件事要签字确认。</p>
+<div class="context"><strong>实测到哪里</strong><br>合成观测覆盖重授后拒读旧报、撤源后受保护读取拒绝。许可轮次、暂停原因、接口、缓存头、跨时导出与补发摘要都是本篇推演。授权撤销传播时长、断线后的设备留存和生产环境处理尚无结论。</div>
+<h2 id="part-6">合上笔记，沿图复述</h2>
+<figure><p class="note">图内支持横滑。需要大字时先点图下方的“放大图”。</p><div class="frame" tabindex="0" role="region" aria-label="复述脑图"><img alt="复述脑图" src="/static/data-hub/06-map.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button><a href="/static/data-hub/06-map.svg">单看原图</a><br>顺着左侧的一根线，任选一枝说出原因和反例。</figcaption></figure>
+<details><summary>人、岗位、能看的字段全一样，怎么解释旧链接失效？</summary><p>在本题策略下先确认今天是否能读，再查旧报要求的许可是否仍有效。重授产生 G2，旧报所依赖的 G1 已结束。项目只核过最终拒读，具体内部机制需再查。</p></details>
+<details><summary>为什么不把历史报表的授权编号全换成 G2？</summary><p>这会改掉历史生成依据，且无法说明新许可是否覆盖旧材料。确有重新交付需求时，保留原引用，再按今天获准的流程产生新的交付记录。</p></details>
+<details><summary>拒绝、资格暂时查不清、成功空清单，页面应该怎么区分？</summary><p>前两种都暂停返回受保护内容。面对明确拒绝查范围，资格未知则查判定服务。只有实际获准、查询完成且没有匹配行的情形，才能说清单为空。</p></details>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/data-hub-05"><span>上一篇 05</span>两份报告都写 24 小时，怎样找回当时那一份？</a><a href="/posts/data-hub-07"><span>下一篇 07</span>一笔合并退款，中台能给评测人什么？</a></div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#part-1">撤权与撤源</a><a href="#part-2">读取情境</a><a href="#part-3">核对许可</a><a href="#part-4">时点与缓存</a><a href="#part-5">重新授权</a><a href="#part-6">沿图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const outcomes = [
+  "首轮许可仍有效，来源可用，报表出自本轮，教学条件下可以读取旧报。",
+  "撤权后，今天的读取资格不满足。保留定位，停止交付。",
+  "重授后有了新一轮许可。旧报沿用首轮依据，按本题策略拒读旧报。",
+  "教学对照。用新许可重新取证并生成新报，各项匹配后可读新报。旧报仍按原条件拒读。",
+  "单独撤源。即使读者资格还在，受保护读取也在来源检查处停止。"
+]
+const buttons = document.querySelectorAll('fieldset button')
+buttons.forEach((button, position) => {
+  button.addEventListener('click', () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    document.querySelector('output').textContent = outcomes[position]
+  })
+})
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = box.querySelector('img').classList.toggle('big')
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>

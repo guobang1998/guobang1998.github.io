@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">一笔合并退款 · 教学交接</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">一笔合并退款 · 教学交接</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">需求负责人 · 批准题目</text>
+<text x="44" y="110" font-size="17">普通取消后退全额，确认观察点</text>
+<text x="44" y="133" font-size="17">未约定逐笔，额外要求先另行确认</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="196" font-weight="bold" fill="#963e23" font-size="18">评测执行方 · 留本轮引用</text>
+<text x="44" y="221" font-size="17">支付 100 和 60 元，取消前无退款</text>
+<text x="44" y="244" font-size="17">若必要前提受阻，暂停依赖步骤</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">中台读取 · 核范围再交观测</text>
+<text x="44" y="332" font-size="17">核任务、订单、动作与当前读取范围</text>
+<text x="44" y="355" font-size="17">只给可读字段，受限部分保留缺口</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="418" font-weight="bold" fill="#963e23" font-size="18">评测方 · 先验关联和完整性</text>
+<text x="44" y="443" font-size="17">同轮同单，检查时点、单位和出处</text>
+<text x="44" y="466" font-size="17">别轮净收不能放进这轮，退回补证</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">判定人 · 分项落笔</text>
+<text x="44" y="554" font-size="17">金额按全额规则核，库存另查本次</text>
+<text x="44" y="577" font-size="17">模型能提新问题，规则变更另行确认</text>
+</g></svg>
