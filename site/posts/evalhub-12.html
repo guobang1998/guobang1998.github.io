@@ -1,0 +1,147 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>拆开一次 ReAct 循环：模型看到了什么才决定下一步？ · 工程实践笔记</title><meta name="description" content="沿着两轮请求，核对工具回单、存档和模型真正收到的材料。换掉标题、时间或订单，看看助手还缺什么。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="拆开一次 ReAct 循环：模型看到了什么才决定下一步？ · 工程实践笔记">
+ <meta property="og:description" content="沿着两轮请求，核对工具回单、存档和模型真正收到的材料。换掉标题、时间或订单，看看助手还缺什么。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/agents.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-12">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-12"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 26</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>拆开一次 ReAct 循环：模型看到了什么才决定下一步？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　12 Agent 篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p>「它刚拿到退款回单，为什么又去查了一次？」</p>
+<p>我把两行记录标了出来。第一行说查账成功，第二行说助手仍在等退款材料。旁边还躺着一张 160 元的成功凭证，时间比第二行早了两秒。</p>
+<pre>09:20:01　查账工具返回 F1，成功
+09:20:03　助手提出再查一次退款</pre>
+<p>要是只给你这两行，你会先改提示词、换模型，还是把第二次查账关掉？</p>
+<p>我想先看看 09:20:02 送出去的那封信。</p>
+<nav aria-label="本文速览"><a href="#scene">重放两轮</a><a href="#mail">打开信封</a><a href="#lab">抽走一个字段</a><a href="#exit">查错在哪一手</a><a href="#short">面试速看</a></nav>
+<section id="scene"><h2>坐在助手的位置，先闭上右眼</h2>
+<p>想象桌上有两摞纸。左边是给助手读的材料，右边是系统留给复盘人的完整记录。我们坐在助手的位置上，先遮住右边。只看工单。</p>
+<pre>运行 R8，测试单 A，取消 K17 已确认
+支付 P1 100 元，P2 60 元，之前无退款
+已批准按成功金额核全，允许合并退款
+观察点 09:10，目标是解释退款是否退清
+可做的事　只读查本单账本，或提出结束
+当前材料　订单回执、支付基线</pre>
+<p>仓库同事已经确认原占用释放，可售从 9 回到 10。但这张工单只问钱，库存明细留在外层。仅凭支付基线和取消回执，可以算出应退 160 元，实退要找账本。假设模型第一次给出的动作是「读 A 在 09:10 之前含该时点的退款清单」。</p>
+<p>运行程序验证对象和当前权限，执行只读查询。账务回了一条 F1，160 元，09:08 已成功，清单覆盖到 09:10，同币种，无别的调账。采集器给这份材料编了个号 E4。</p>
+<p>现在有个小动作。把右边的 E4 抄一份，标清这是刚才那次提问的答案，送到左边。第二轮输入因此多了一项事实。模型可以提出结束，引用 E4。程序顺着引用找到原件，按两笔实收合计核算，这一项就交差了。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="模型只看到第一轮的支付和第二轮加入的回执。工具的原始回单先送到运行环境。，可横向滚动"><svg role="img" aria-label="模型只看到第一轮的支付和第二轮加入的回执。工具的原始回单先送到运行环境。" viewBox="0 0 360 421"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="72" y="24" class="top p">模型收到</text><text x="273" y="24" class="top g">程序掌握</text><g class="p"><rect class="box" x="4" y="46" width="157" height="66" rx="11"/><text x="82.5" y="72" class="top">第一轮</text><text x="82.5" y="96" class="sub">实付 160 元</text></g><path class="arr" d="M161 79H197"/><g class="g"><rect class="box" x="199" y="46" width="157" height="66" rx="11"/><text x="277.5" y="72" class="top">建议 q1</text><text x="277.5" y="96" class="sub">只读查退款</text></g><path class="arr" d="M278 112v51"/><g class="g"><rect class="box" x="199" y="165" width="157" height="66" rx="11"/><text x="277.5" y="191" class="top">回执 E4</text><text x="277.5" y="215" class="sub">F1 退清 160 元</text></g><path class="arr" d="M199 198H164"/><g class="p"><rect class="box" x="4" y="165" width="157" height="66" rx="11"/><text x="82.5" y="191" class="top">装入结果</text><text x="82.5" y="215" class="sub">对应问题 q1</text></g><path class="arr" d="M82 231v56"/><text x="127" y="263" class="sub">再调用</text><g class="p"><rect class="box" x="4" y="289" width="157" height="66" rx="11"/><text x="82.5" y="315" class="top">第二轮</text><text x="82.5" y="339" class="sub">带回引用 E4</text></g><path class="arr" d="M161 322H197"/><g class="g"><rect class="box" x="199" y="289" width="157" height="66" rx="11"/><text x="277.5" y="315" class="top">正式核账</text><text x="277.5" y="339" class="sub">读取 E4 原件</text></g><text x="180" y="393" class="top r">中间朝左的箭头少了会怎样？</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　沿折线读。先到右上，再下移，折向左侧。查询已完成和模型收到观测，隔着中间那次装包。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>这里有一个名叫 ReAct 的思路。Re 来自推理，Act 来自动作。最早那篇论文把解决问题的思考、动作和环境回给它的观察穿插起来。查一次，多知道一点，再据此调整接下来的计划。比如在原论文的问答示例里，查到一条百科线索可以改变下一次搜索的词。在这张退款单上，查到完整凭据就可以结束，查到一页目录还得找正文。</p>
+<p>为了便于排障，后面只看能在接口边界验证的东西。工单缺什么，模型提了什么，外部回了什么，下一轮实际交付了什么。你可以把「缺账本」写成供人复核的简短理由。读这些字段足够判断材料有没有送到，没必要把一段猜出来的心理活动配进日志。</p></section>
+<section id="mail"><h2>09:20:02，寄件人少装了一页</h2>
+<p>回到开头。复盘人打开右边的档案，F1 没错。再去看左边的信封，第二轮里只有这么一行。</p>
+<pre>问题 q1 的结果
+查询完成，共 1 条。</pre>
+<p>原来取证界面用了一张列表卡片。点开「查看原件」才有金额和成功时间。打包程序为了省长度，复用了卡片标题。人能点开，模型这次收到的只有一句话，连流水号 F1 都没有。</p>
+<p>「共 1 条」可以是一条失败退款、成功退了 100 元，也可以是整整 160 元。给三种现场都盖上同一张纸，谁也没法从里头辨认出哪一张已退清。所以它又问一次，至少和手里的材料相符。<b>日志里的那一行成功，只回答了查账程序发生过什么。</b></p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一份 E4 分为原件和给模型的摘要，可横向滚动"><svg role="img" aria-label="同一份 E4 分为原件和给模型的摘要" viewBox="0 0 360 300"><g class="g"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">账务材料 E4</text><text x="180" y="56" class="sub">已核全的 F1，共 160 元</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">档案里的原件</text><text x="89" y="170" class="sub">判定程序能读</text></g><g class="r"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">缩成一行给模型</text><text x="271" y="170" class="sub">共找到一条</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">能对账</text><text x="89" y="277" class="sub">含金额和结算点</text></g><g class="r"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">仍有三个可能</text><text x="271" y="277" class="sub">退足、少退、没退</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　沿右边看丢失的信息。模型在这个例子里没有打开详情的额外入口。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>怎样留下足够短、又能用的那一行</h3>
+<p>先拿判定器的一张检查表。它要知道谁的款、哪笔业务、成功多少、什么时间、哪份账本覆盖到哪里。把这些信息变成一份小观测，原件另外按权限保留。为了看清传递过程，下面用简化信封，字段名按本文自定。</p>
+<pre>调用前  M1
+  任务     R8 / A / 退款解释
+  已有     P1=10000，P2=6000 分
+  规则     按成功合计，允许合并
+  可选     查退款，结束
+
+模型输出
+  action   readRefunds
+  call     q1
+  args     A，截止 09:10
+
+采集器保存原件 E4
+  来源     模拟账本，范围 R8 / A
+  内容     F1，16000 分，人民币，成功
+  生效     09:08
+  采集     09:20
+  覆盖     完整至 09:10
+
+调用前  M2
+  沿用     M1 的任务、基线、口径
+  加入     q1 的动作和上面 E4 的摘要
+  可选     提交引用，或在限内继续查</pre>
+<p>M1、M2 是两次模型请求。q1 是这次动作提议的关联号，E4 是采集器给凭据起的名字。用 q1 找到它在回答哪个问题，靠 E4 找回引用的原件。一张回单能被两轮阅读，业务上仍然只退了一笔 F1。</p>
+<p>再把两只钟拨开。09:08 是钱退回的时间，09:20 是采集到材料的时间。这份教学回放中，早上 09:12 发出去的那一版缺证结论，直到补证前都没有这张回单。今天重放第一轮，若按业务时间把 F1 预先塞到桌上，重放就悄悄剧透了。</p>
+<h3>把 E4 换成另一张内容完全相同的纸</h3>
+<p>请一位同学藏在采集端，把标有 R8、A、q1 的信封换成上轮 R7 的同额样例。屏幕仍显示「一笔成功 160 元」，模型甚至可能照抄上一轮那句正确解释。要抓住这件事，验收时得看封套，光核金额看不出来。</p>
+<pre>待回答的槽位    R8 / q1 / A / 截止 09:10
+可填进去        R8 / q1 / A / 覆盖到 09:10
+退回重新关联    R7 / q1 / A / 覆盖到 09:10
+保留作部分材料  R8 / q1 / A / 只覆盖到 09:05</pre>
+<p>最后一行只覆盖到 09:05，不能证明 09:08 才成功的 F1，也不能确认截至 09:10 的清单已齐。把这个缺口带给下一轮，助手就有明确的事要办。若外层接受了完整的 A 单材料，解释环节拿到的是压缩版，两个层次还要分别记状态。</p>
+<h3>哪一段状态能写回去？</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="装包器发送 M1，模型提交 q1，采集器入档 E4，下一轮重建 M2，可横向滚动"><svg role="img" aria-label="装包器发送 M1，模型提交 q1，采集器入档 E4，下一轮重建 M2" viewBox="0 0 360 341"><g class="g"><rect class="box" x="36" y="4" width="266" height="66" rx="11"/><text x="169" y="30" class="top">装包器 · 组 M1 或 M2</text><text x="169" y="54" class="sub">保存实际发出的材料版本</text></g><path class="arr" d="M168 70V105"/><g class="p"><rect class="box" x="36" y="107" width="266" height="66" rx="11"/><text x="169" y="133" class="top">模型 · 提议 q1 或交卷</text><text x="169" y="157" class="sub">主程序校验关联和范围</text></g><path class="arr" d="M168 173V208"/><g class="g"><rect class="box" x="36" y="210" width="266" height="66" rx="11"/><text x="169" y="236" class="top">采集器 · 原件入档</text><text x="169" y="260" class="sub">同一请求的观测回到输入构造器</text></g><path class="arr" d="M302 243H337V37H304"/><text x="250" y="96" class="sub">带上目标与材料</text><text x="250" y="198" class="sub">核准才执行只读查询</text><text x="180" y="311" class="top r">缺页就补材料，错单先隔离</text><text x="180" y="334" class="sub">模型选择交卷时走引用核对，循环结束</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　右边回去的是已经关联到本轮的观测。图只展开继续查账的分支。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>程序收到提议，先在待处理清单找 q1，连同运行、订单和工具登记。工具回来的材料若标着上一次运行 R7、另一张单，或者回答的是另一次请求 q2，就先单放。业务流水 F1 可能是真实的，它还没资格顶替 q1。</p>
+<p>采集器保管原始记录。装包器在下一次请求发出之前保存可核的输入版本，记下选了哪些片段，裁掉哪些字段。排障时要能按访问权限还原当时交给模型服务的请求，包含工具定义和返回的观测。只存一个「材料已归档」的标记，复盘仍然拿不到那封信。</p>
+<p>万一助手提议把「查询成功」直接写成「已退清」，程序把它当成待核的答案。先读引用的原件，看是不是 R8 的 A，金额和状态是否匹配，清单是否齐全，再交判定器。若正式判定器本来就掌握 E4，这边解释卡住也不必给一张合格订单扣分。</p></section>
+<section id="lab"><h2>你来做一次材料删减实验</h2>
+<p>下面把调用前的信封摊开。固定目标、订单和规则，按按钮替换其中一张纸。想一想哪一组应该再查外部，哪一组只要把手里已有的材料送对地方。</p>
+<div class="lab sandbox"><h3>第二轮 · 投递记录</h3><small>离线模拟。模型动作是备选例子。这里为助手演示取证，正式检查独立读取合格原件。</small><div class="options"><button type="button" data-i="0">原件送全</button><button type="button" data-i="1">标题替正文</button><button type="button" data-i="2">误送邻单</button><button type="button" data-i="3">明细未齐</button><button type="button" data-i="4">采集超时</button><button type="button" data-i="5">已核少退</button></div><div aria-live="polite"><div class="line"><span>档案内容</span><b id="out0"></b></div><div class="line"><span>本轮可见</span><b id="out1"></b></div><div class="line"><span>建议行动</span><b id="out2"></b></div><div class="line"><span>程序处理</span><b id="out3"></b></div><p id="explain"></p></div></div>
+<p>点「标题替正文」，再点「采集超时」。两边的助手都想再看看账本。左边档案里有 E4，补投递就够了。右边档案里只存着读超时，修模板不会凭空长出 160 元。还有只读权限和查询余量时才安排再采集，走到截止点仍拿不到就留缺证。</p>
+<p>再换成「已核少退」。一笔成功退款 100 元，完整清单覆盖到结算点。剩下的 60 元现在是可计算的差额。继续刷新今天的最新余额会改变检查时点。该记下原时点的失败，即使稍后真的来了另一笔业务补退。</p>
+<h3>一次只改一个地方，才看得出是谁的错</h3>
+<p>取两份经过允许的同场景快照。固定最初的目标、模型版本、可用工具和查询条件。第一份把 E4 压成标题，第二份交付带金额、状态与覆盖范围的摘要。事先约好什么算做对，例如看见标题可请求补证，材料足够后能引用 F1 结束。比较每份里的下一个动作、引用可核率和重复的业务查询次数。</p>
+<p>为了让这次对照站得住，先把数据源换成冻结的只读回放。否则模型第二次刚好撞上账本完成同步，你就会以为是新摘要救了场。真接模型比较，记录每次输出和重复试验次数，允许不同的合理查证路径。此处按钮只演示两种输入的差异。</p></section>
+<section id="exit"><h2>把「又查了」定位到具体一手</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="档案没有材料找采集，有材料但没送找装包，送齐后又查再看动作，可横向滚动"><svg role="img" aria-label="档案没有材料找采集，有材料但没送找装包，送齐后又查再看动作" viewBox="0 0 360 357"><g class="g"><rect class="box" x="31" y="4" width="298" height="66" rx="11"/><text x="180" y="30" class="top">原件里能找到 q1 的答案吗</text><text x="180" y="54" class="sub">先核运行、对象和截止点</text></g><path class="arr" d="M92 70V121"/><text x="48" y="103" class="sub">找不到</text><path class="arr" d="M267 70V121"/><text x="310" y="103" class="sub">有原件</text><g class="r"><rect class="box" x="4" y="123" width="172" height="66" rx="11"/><text x="90" y="149" class="top">回到采集</text><text x="90" y="173" class="sub">超时或关联不对</text></g><g class="p"><rect class="box" x="184" y="123" width="172" height="66" rx="11"/><text x="270" y="149" class="top">查看 M2</text><text x="270" y="173" class="sub">关键字段送齐没</text></g><path class="arr" d="M270 189V214H90V259"/><path class="arr" d="M270 214V259"/><text x="47" y="241" class="sub">没送齐</text><text x="306" y="241" class="sub">齐了</text><g class="r"><rect class="box" x="4" y="261" width="172" height="66" rx="11"/><text x="90" y="287" class="top">修装包</text><text x="90" y="311" class="sub">复用已有的 E4</text></g><g class="g"><rect class="box" x="184" y="261" width="172" height="66" rx="11"/><text x="270" y="287" class="top">复查动作</text><text x="270" y="311" class="sub">查的还是旧题吗</text></g><text x="180" y="349" class="sub">先找最早丢材料的地方</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　从上到下按能检查的记录分岔。动作相似也可能是在翻页，得看查询条件。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>最后一格最容易冤枉人。两次都写着查退款，第二次带着下一页的游标，或者换到了截止点一致的明细口径，都可能在补新信息。要是同轮、同单、同一冻结账本、同样参数，上一轮也已覆盖完整，返回还一字未变，才值得问它期待这次多出哪条事实。没有新用途就把现有凭证交回，别浪费一次外部读取。</p>
+<p>还有个更隐蔽的分支。执行端记着 q1 已取到，装包队列也收到了通知，实际发给服务的 M2 却早于取证完成。此时回去看输入版本与观测入档的先后，别拿复盘时打开的最新卡片替那一轮作证。需要做决定的轮次，应等必要观测可用或明确标记未到。</p></section>
+<section id="short"><h2>现在可以回答那两行日志了</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="一轮 ReAct 怎样复查。输入，问题与已知凭证，动作，记录要查谁和哪页，观测，关联后装回下一轮，结束，交凭据，或说明缺口，可横向滚动"><svg role="img" aria-label="一轮 ReAct 怎样复查。输入，问题与已知凭证，动作，记录要查谁和哪页，观测，关联后装回下一轮，结束，交凭据，或说明缺口" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">一轮 ReAct 怎样复查</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="52" y="115" class="branch g">输入</text><text x="148" y="115" class="branch">问题与已知凭证</text><path class="arr" d="M19 161h24"/><text x="52" y="167" class="branch g">动作</text><text x="148" y="167" class="branch">记录要查谁和哪页</text><path class="arr" d="M19 213h24"/><text x="52" y="219" class="branch g">观测</text><text x="148" y="219" class="branch">关联后装回下一轮</text><path class="arr" d="M19 265h24"/><text x="52" y="271" class="branch g">结束</text><text x="148" y="271" class="branch">交凭据，或说明缺口</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>这次工具在 09:20:01 已拿到 160 元，09:20:02 装包器只给了「共 1 条」。所以先修那张卡片，把 q1 对应的 E4 补给下一轮，再看查询建议有没有改变。假如当时已经把材料送齐，排障才轮到模型为什么又点了一次查询。</p>
+<details><summary>能从请求日志断言模型理解了哪一行吗？</summary><p>能核对发送的请求中有哪些材料和服务返回的可见动作。服务内部怎样处理输入要看它公开的接口承诺。本文把「看到」限定为已提供给该轮的材料。若要评估它是否利用了 F1，可替换金额、删掉凭据或交换样本，比较引用与答案。</p></details>
+<details><summary>原论文里有 Thought，这里为什么看不见模型的思考全文？</summary><p>论文给的是交错推理、行动与观测的提示和轨迹示例。这里借用依据新观测调整动作的做法，记录外部可核的任务进度与动作，不假设接口暴露内部思考。业务验收靠来源、输入、可见输出及结果。</p></details>
+<details><summary>如果模型要求继续查，但采集器刚才已拿到完整 E4 呢？</summary><p>先看 q1 是否真关联本轮，查的是同一观察点吗？若一致且可复用，返回材料引用或结束。若要核对更新后的另一个观察点，先看计划是否批准新问题。受控重评保留原报告。</p></details>
+<details><summary>资料出处与推演范围</summary><p>Yao 等人，ICLR 2023，<a href="https://react-lm.github.io/">ReAct 作者项目页</a>的 ReAct Prompting 和<a href="https://arxiv.org/abs/2210.03629v1">论文 v1</a> 第 2 节。图中信封、q1 与 E4 是本文为排障设计的记录，页面没有请求在线模型。</p><p>接<a href="/posts/evalhub-05#agentloop">第 05 篇里的工具观测回路</a>。材料在 R8 入档后，核对它是否进入下一次解释请求。q1、E4 和标题丢字段是新构造的反例。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-13">接下来沿着 q1 找下去。那行工具名是谁翻成账本请求的？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-11" class="internal internal-link alias" data-slug="posts/evalhub-11"><span>上一篇 11</span>一个 LLM 调用、一个工作流、一个 Agent，区别在哪？</a><a href="/posts/evalhub-13" class="internal internal-link alias" data-slug="posts/evalhub-13"><span>下一篇 13</span>从函数调用、工具调用到 MCP，谁真的发了请求？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#scene">重放两轮</a><a href="#mail">打开信封</a><a href="#lab">抽走一个字段</a><a href="#exit">查错在哪一手</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const cases=[
+ ['E4 完整，A 的 F1','160 元成功，范围齐','引用 E4 结束','核算通过','可交卷。单独记下钱退清的时点和取回材料的时点。'],
+ ['E4 完整，A 的 F1','仅有一行标题','要求补足材料','重装 E4，外查 0 次','摘要丢了字段。档案完整，退款项仍可独立核算。'],
+ ['收到另一单 C 的材料','只留错单提示','要求本单证据','隔离，核对 q1','即使金额也为 160 元，仍不能借给 A。'],
+ ['第一页 160 元','有下一页 c2','建议读下一页','核准后续读','金额碰巧相等。后面若还有 60 元，就会超退。'],
+ ['只留超时记录','未取得业务清单','提出再取证','先看能否再次只读','查证超时只说明没有拿到清单。到期仍缺材料就交回缺口。'],
+ ['成功 100 元，已核全','同一观察点，齐全','引用材料报差额','确认失败，差 60 元','再查当前余额会换掉观察点。保留这份已核全的账本。']];
+output(...cases[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

@@ -1,0 +1,157 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>怎么让模型写出能执行的用例？ · 工程实践笔记</title><meta name="description" content="把取消订单的草稿装成可执行步骤。先试着塞进一个多余字段，再核对退款金额、原占用和可售库存。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="怎么让模型写出能执行的用例？ · 工程实践笔记">
+ <meta property="og:description" content="把取消订单的草稿装成可执行步骤。先试着塞进一个多余字段，再核对退款金额、原占用和可售库存。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/agents.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-14">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-14"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 26</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>怎么让模型写出能执行的用例？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　14 Agent 篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<pre>步骤一　找一张已经支付的订单
+步骤二　取消
+步骤三　验证钱和库存都正常</pre>
+<p>这道题第一次全绿。第二个测试同学拿过去，第一步就卡住了。第一位挑的是测试单 A，已经取消完了。第二位搜出来的「已支付」有三千张，其中一张刚刚送到了买家手里。</p>
+<p>让他再挑一张？他把键盘推给我。「你要是能告诉我哪张能点，点完去哪里看，最晚等到几点，最后怎么算正常，我就把这四条写进程序，以后你们不用找我了。」</p>
+<nav aria-label="本文速览"><a href="#paper">手工走一遍</a><a href="#draft">把用例翻成数据</a><a href="#compile">组装可执行步骤</a><a href="#lab">让错误停在发出前</a><a href="#short">面试速看</a></nav>
+<section id="paper"><h2>把「正常」换成三件看得见的事</h2>
+<p>先在隔离环境准备一件单独的商品，一共 10 件。A 预占了 1 件，可售 9 件。它是普通未发货订单，可以取消，100 元和 60 元都付清了。核对币种为人民币，之前没有退款，约定没有手续费或别的调账。记下支付号 P1、P2，原占用和商品仓位也各留一份。</p>
+<p>第 7 版计划只批准在测试环境取消这张 A。给这次取消登记 K17。订单端确认已取消后，核对约定结算点的本单成功退款合计，允许两笔钱合在一笔退。查看原占用是否释放，可售有没有从 9 回到 10。只有这轮测试使用这件货和这张单，核对期间没发生其他出入库。</p>
+<p>预期能列成三道小题。先给每道题指定一个找答案的地方。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="正常拆成订单状态、退款合计和库存释放，各有独立来源，可横向滚动"><svg role="img" aria-label="正常拆成订单状态、退款合计和库存释放，各有独立来源" viewBox="0 0 360 339"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="180" y="23" class="top">取消一次，去三个地方核实</text><g class="p"><rect class="box" x="5" y="48" width="124" height="66" rx="11"/><text x="67" y="74" class="top">订单系统</text><text x="67" y="98" class="sub">K17</text></g><path class="arr" d="M129 81h41"/><g class="g"><rect class="box" x="173" y="48" width="182" height="66" rx="11"/><text x="264" y="74" class="top">已取消</text><text x="264" y="98" class="sub">同一张 A</text></g><g class="p"><rect class="box" x="5" y="151" width="124" height="66" rx="11"/><text x="67" y="177" class="top">资金账本</text><text x="67" y="201" class="sub">F1</text></g><path class="arr" d="M129 184h41"/><g class="g"><rect class="box" x="173" y="151" width="182" height="66" rx="11"/><text x="264" y="177" class="top">退款 160 元</text><text x="264" y="201" class="sub">成功清单完整</text></g><g class="p"><rect class="box" x="5" y="254" width="124" height="66" rx="11"/><text x="67" y="280" class="top">库存流水</text><text x="67" y="304" class="sub">原占用</text></g><path class="arr" d="M129 287h41"/><g class="g"><rect class="box" x="173" y="254" width="182" height="66" rx="11"/><text x="264" y="280" class="top">可售 9 → 10</text><text x="264" y="304" class="sub">释放原来那件</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　从右往左读一次。每个期望都得找得到能回答它的材料。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>这里出现了一个挺划算的分工。人和固定程序先议好「全额」和「释放」怎么验。模型能帮我把另三种普通单也组织成同样的题。如果每天只跑这一张 A，直接把这三行写成固定测试就能交付。</p></section>
+<section id="draft"><h2>给写题的人一本能翻的小字典</h2>
+<p>现在取消场景有普通单、锁单、无预占单，需求文字又散在好几段里。想让模型帮忙拟题，我先给它一张可选择的目录。每个词都指向已经有人维护的样本或检查办法。</p>
+<pre>paid-held  已付，能取消，原来有预占
+locked     履约锁定，按规则拒绝取消
+cancel     提出一次取消
+full       核清成功退款合计
+twoRows    检查两条成功明细
+release    查看原占用释放与可售回补</pre>
+<p>目录里故意放了 <code>twoRows</code>。它能在某些专门约定拆分的练习里使用，选 A 时却没有业务依据。待会儿正好用它做一个检查，看看谁会把「写得出来」误当成「这张单就该这么考」。</p>
+<p>给模型的题干可以短到这样。取消资格、已收全款和有原占用分别来自样本条件。普通取消要全退、钱可合并、释放原占用，来自已确认的规则。请在目录里挑一组能验证这些要求的组合。找不到就把缺少的词写给评审人。</p>
+<p>最后一句要给它一个能走的出口。让调用方接收「草稿」或「缺口说明」两种答复，下面的 Schema 只处理选了草稿的分支。给锁单找不到保留占用的词时，把该条件和缺词交回来，不准偷偷改题。</p>
+<pre id="draftSample">{
+  "sample": "paid-held",
+  "action": "cancel",
+  "money": "full",
+  "stock": "release"
+}</pre>
+<p>这四个格子就是草稿。<code>sample</code> 是要哪类样本，<code>action</code> 是试哪个动作，后两格说要核哪类结果。没有填订单号、工具地址、身份和金额。样本标签还没分到它能动的那张单，所选检查也要对照人批准的口径。</p>
+<h3>先让机器读得进来</h3>
+<p>有人问能不能把上面四格做成一个表单。可以。换成模型写 JSON，先用同一份约束拦错别字、漏字段、额外字段。按 JSON Schema Draft 2020-12，下面是一张完整的小表。属性里给枚举，required 指定要出现的名字，additionalProperties 关闭未列字段。</p>
+<details><summary>展开四格草稿的 JSON Schema</summary>
+<pre id="schema">{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sample": {"enum":["paid-held","locked"]},
+    "action": {"const":"cancel"},
+    "money": {"enum":["full","twoRows"]},
+    "stock": {"const":"release"}
+  },
+  "required":["sample","action","money","stock"],
+  "additionalProperties":false
+}</pre></details>
+<p>把文档描述里的「取消后库存正常」原样塞到 stock，校验可以直接指出值不在候选里。再看另一个版本，只把 <code>sample</code> 改成 <code>locked</code>，其他三个值照旧。一眼就知道这个例子要出事。锁单按约定应拒绝，原占用还要保留，钱也不能动。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="结构检查通过后，普通单能配释放，锁定单必须改检查，可横向滚动"><svg role="img" aria-label="结构检查通过后，普通单能配释放，锁定单必须改检查" viewBox="0 0 360 300"><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">草稿都写着 release</text><text x="180" y="56" class="sub">字段形状都符合约定</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">普通 A</text><text x="89" y="170" class="sub">允许取消且已预占</text></g><g class="r"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">锁定 B</text><text x="271" y="170" class="sub">必须拒绝取消</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">期望能配上</text><text x="89" y="277" class="sub">再核规则与样本</text></g><g class="r"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">退回改题</text><text x="271" y="277" class="sub">要查占用没动</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　输入值都合法，放在一起却只有一边符合场景。锁单要进入单独的拒绝用例。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>会写 Schema 的同学想到，可以加条件把这组不合法的搭配挡在前面。对，规则稳定就值得做。只要锁单分支的词表里还没有「保留占用」，被挡下来的草稿得退回补充能力。硬把 locked 改成普通单来凑一个可运行样本，回归报告上就少了一道拒绝题。</p>
+<p>再退一步，即使把所有已知的合法组合全写进去，<b>哪张测试单现在仍处于那个状态</b>，还得在执行的那一刻读出来。</p></section>
+<section id="compile"><h2>在草稿和取消按钮中间放一张翻译表</h2>
+<p>每次都让模型现编「先调哪个 URL、再解析哪个字段」，有个毛病。下一版接口把金额从元改成分，旧题里的 160 还能被原样送进去。它看起来像数字，也确实是数字，但只有一块六。</p>
+<p>我宁愿让模型写「核全额」，把从业务词到已登记执行步骤的翻译放在一处。这一步可以叫用例编译。它主要干两件事，找得到现成的做法，检查组合能不能成立。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="能力目录，规则复核，生成计划，批准后绑定，执行与判定，可横向滚动"><svg role="img" aria-label="能力目录，规则复核，生成计划，批准后绑定，执行与判定" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">能力目录</text><text x="180" y="54" class="sub">paid-held、cancel、full、release</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">规则复核</text><text x="180" y="156" class="sub">核对可合并、观察点和反例</text></g><path class="arr" d="M180 70v34"/><text x="252" y="92" class="sub">候选题</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">生成计划</text><text x="180" y="258" class="sub">动作、读凭证、检查方法和顺序</text></g><path class="arr" d="M180 172v34"/><text x="252" y="194" class="sub">核准口径</text><g class="p"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">批准后绑定</text><text x="180" y="360" class="sub">第 7 版限 A，R8 确认前提</text></g><path class="arr" d="M180 274v34"/><text x="252" y="296" class="sub">固定内容</text><g class="g"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">执行与判定</text><text x="180" y="462" class="sub">按 K17 查效果，按凭据逐项算</text></g><path class="arr" d="M180 376v34"/><text x="252" y="398" class="sub">授权仍有效</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　向下每一步都多确定一件事。执行前的退回、缺证与业务失败各自保留。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>翻译出来的卷子长什么样？</h3>
+<pre>用例 C12 / 修订 4，普通单取消
+样本     paid-held，需独占商品
+基线     成功实收、币种、原占用及可售数
+动作     cancel 一次，目标由批准版绑定
+观察     订单终态、账本完整清单、占用与可售
+观察点   09:10，同一时区的业务截止点
+断言     已取消／成功总额等于实收／原占用释放且可售从 9 回到 10
+缺口     未取全时保留缺证，禁用补退</pre>
+<p><b>编译时。</b>翻译程序从目录找出 cancel 的适配器和成功前提，从 full 找账本读取与金额比较，从 release 找库存采集。若执行环境只有余额入口，拿不到原占用释放流水，就列出缺少哪项能力。不能用「余额大于零」替掉原来那题。外层审批看到的是这份展开后的清单，能确认写动作究竟有几个。</p>
+<p><b>装载时。</b>拿到批准的第 7 版和测试样本 A，运行库登记 R8。程序再比对实际环境、样本归属、前置状态和是否已被别的用例使用。发现 A 已锁定，记准备受阻。计划本来要测普通单，继续点下去收到一条正确的锁单拒绝，会给另一道题打分。</p>
+<p><b>发送前。</b>控制程序核对当前授权，完成步骤 S3 的领取与尝试记录。执行器拿这轮绑定的 K17 去操作订单。只领到号还无法确认有没有发出，结果未知先查 K17。这里的 <code>cancel</code> 只能走批准的适配器。让草稿再带一个「失败就调用退款」的地址，第一道字段检查就得拦住。</p>
+<p><b>收卷时。</b>采集器核对来源和观察点，把支付、退款、原占用对应记录放回 R8。退款项期望来自支付基线，实际来自账本。两边分开取。把期望写成「等于接口返回的退款金额」再和同一接口比较，退 1 分也能过。若同一笔回调采到两次，核对来源和流水后再计一次。</p>
+<h3>动作前后的失败，要送到谁桌上？</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="草稿无效退生成端，环境受阻交准备人，执行之后按账本是否完整决定缺证或失败，可横向滚动"><svg role="img" aria-label="草稿无效退生成端，环境受阻交准备人，执行之后按账本是否完整决定缺证或失败" viewBox="0 0 360 329"><text x="180" y="25" class="top">同样没亮绿灯，下一步不同</text><text x="44" y="79" class="top">编写时</text><text x="155" y="79" class="sub">检查项拼错</text><path class="arr" d="M210 73h29"/><text x="296" y="79" class="r">改草稿</text><text x="44" y="148" class="top">准备时</text><text x="155" y="148" class="sub">单已被锁</text><path class="arr" d="M210 142h29"/><text x="296" y="148" class="p">换获批样本</text><text x="44" y="217" class="top">查账时</text><text x="155" y="217" class="sub">还有下一页</text><path class="arr" d="M210 211h29"/><text x="296" y="217" class="p">继续取证</text><text x="44" y="286" class="top">核全后</text><text x="155" y="286" class="sub">只退 100 元</text><path class="arr" d="M210 280h29"/><text x="296" y="286" class="r">报差 60 元</text><text x="180" y="316" class="sub">只有最后一行证实了少退</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　先找在哪一步停下，再找谁能补这一段。假设钱的规则没有争议，来源可信。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>有了这张表，拿到「不可执行」就不必一概让模型重新写。计划没找到适配器，找维护能力注册的人。准备样本没付够，换合规样本。实际退款少了 60 元，保留原现场，交给业务排查。每种情况都需要一个能让下一手继续处理的具体原因。</p></section>
+<section id="lab"><h2>把同一个错误挪到执行前后</h2>
+<div class="lab sandbox"><h3>草稿验收区</h3><small>选择预设片段。浏览器用本页四字段的等价小检查和固定环境演算，动作计数是模拟值。</small><div class="options"><button type="button" data-i="0">原案</button><button type="button" data-i="1">改成按笔</button><button type="button" data-i="2">锁单配释放</button><button type="button" data-i="3">临时撤权</button><button type="button" data-i="4">夹带环境</button><button type="button" data-i="5">样本变锁定</button><button type="button" data-i="6">实际只退 100</button></div><div aria-live="polite"><div class="line"><span>停在哪</span><b id="out0"></b></div><div class="line"><span>模拟写入</span><b id="out1"></b></div><div class="line"><span>交给谁看</span><b id="out2"></b></div><p id="explain"></p></div></div>
+<pre id="proposal" aria-label="当前草稿"></pre>
+<p>先点「锁单配释放」，再点「样本变锁定」。前者改的是模型给的题面，后者根本没动四个字段。第一处要重新核对检查和场景，第二处先找样本准备人。若页面只报统一的「订单状态不正确」，两边就会来回踢工单。</p>
+<p>换成「改成按笔」。草稿能过字段检查，也找得到执行器。要退回的原因只有一个，A 的规则没提必须拆开退。再切到「实际只退 100」，看看这次能不能进执行层。用例写对了，才有机会把产品的 60 元缺口留给人看。</p>
+<h3>我会留两张验收底片</h3>
+<p>第一张是已批准的合并退款例子，F1 退清 160 元。让程序打印实际采用的断言编号和引用，核对合并后仍然通过。第二张把成功金额换成 100 元，保留清单完整性，预期精确失败 60 元。若这两张一起通过，先检查取的是哪边的期望，以及金额单位有没有翻译错。</p>
+<p>为了验收执行本身，再给模拟订单适配器加一个计数。把样本锁定、撤销授权、夹带其他环境这三条依次喂进去，预计业务写入入口收到零次。成功样本模拟一次，退款核对缺 60 元时也只能模拟原来的那一次取消。要想知道真接口有没有受理，仍得对账目标端的操作记录。</p></section>
+<section id="short"><h2>第二位测试同学还需要问我什么？</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="怎样把用例交给机器。写题，业务词选场景和动作，核题，前提与规则一起看，装载，绑定批准样本和工具，验题，正例反例都要能区分，可横向滚动"><svg role="img" aria-label="怎样把用例交给机器。写题，业务词选场景和动作，核题，前提与规则一起看，装载，绑定批准样本和工具，验题，正例反例都要能区分" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">怎样把用例交给机器</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">写题</text><text x="141" y="115" class="branch">业务词选场景和动作</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">核题</text><text x="141" y="167" class="branch">前提与规则一起看</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">装载</text><text x="141" y="219" class="branch">绑定批准样本和工具</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">验题</text><text x="141" y="271" class="branch">正例反例都要能区分</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>现在他拿到 C12，可以先查计划里批准的样本、观察时点、可用动作和评分依据。A 已经取消过，真要另跑得给新样本授权。若只是想知道上次为什么通过，直接打开 R8 的原始材料。连第二份数据都可以省掉。</p>
+<details><summary>面试追问，输出 JSON 已经稳定，为什么仍有用例跑不起来？</summary><p>形状符合只是能交给下一步。locked 和 release 各自合法，组合违背这个场景。普通单的题面完全正确，也可能在开跑时才发现 A 已被占用。要分别检查字段、场景规则、执行器能力、当前样本与授权。</p></details>
+<details><summary>测试工程师直接手写脚本会不会更快？</summary><p>稳定流程很可能更快。我会先写一条能独立算出退款与库存的基准用例，再让模型针对不同前提提草稿。用本轮真正能执行且能区分反例的新增题数，去对比审核和维护成本。</p></details>
+<details><summary>动作要求只取消一次，怎么测重复取消？</summary><p>那是另一项明确的测试意图，需要批准第二次请求的前提、对象、期望和隔离条件。现有这张卷子只测第一次取消带来的正常效果。不能用例生成时顺手多点一下。</p></details>
+<details><summary>资料出处与推演范围</summary><p>形状约束见 JSON Schema <a href="https://json-schema.org/draft/2020-12/json-schema-validation">Draft 2020-12 Validation §6.1 和 §6.5</a> 及 <a href="https://json-schema.org/draft/2020-12/json-schema-core">Core §10.3.2</a>。现场按钮针对四格样本直接比较允许值，完整词表与适配器登记属于应用设计。</p><p>取<a href="/posts/evalhub-05#inside">第 05 篇装载、核权与批准计划</a>为执行边界，同时对照同篇 R8 领取和 K17 查证。网页只演算字段与条件，小样本不连接业务环境。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-15">下一篇来追那条能通过语法、也能被执行，却无端多出来的「必须退两笔」。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-13" class="internal internal-link alias" data-slug="posts/evalhub-13"><span>上一篇 13</span>从函数调用、工具调用到 MCP，谁真的发了请求？</a><a href="/posts/evalhub-15" class="internal internal-link alias" data-slug="posts/evalhub-15"><span>下一篇 15</span>需求没说必须退两笔，模型为什么敢加戏？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#paper">手工走一遍</a><a href="#draft">把用例翻成数据</a><a href="#compile">组装可执行步骤</a><a href="#lab">让错误停在发出前</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const good={sample:'paid-held',action:'cancel',money:'full',stock:'release'};
+const draft={...good,...[{}, {money:'twoRows'}, {sample:'locked'}, {}, {tenant:'other'}, {}, {}][active]};
+const names=['sample','action','money','stock'];
+const order={paid:16000,available:9,held:1,canCancel:active!==5};
+const allowed=active!==3;
+const evidence={complete:true,refund:active===6?10000:16000,available:10,released:1,cancelled:true};
+el('proposal').textContent=JSON.stringify(draft,null,2);
+function compile(plan){
+ const allowedValues={sample:['paid-held','locked'],action:['cancel'],money:['full','twoRows'],stock:['release']};
+ if(Object.keys(plan).length!==names.length||names.some(k=>!allowedValues[k].includes(plan[k])))return output('字段形状','0','退回草稿','出现未声明字段，本次不接受调用方指定环境。');
+ if(plan.sample!=='paid-held')return output('场景检查','0','预期冲突','锁定样本必须走拒绝路径，不能套成功释放的检查。');
+ if(plan.money!=='full')return output('规则审核','0','缺少依据','枚举里允许表达逐笔要求，A 单获批口径只有全额。');
+ if(!order.canCancel)return output('基线核对','0','准备受阻','实际样本已经锁定。记录差异，换样本需另获准。');
+ if(!allowed)return output('临发前','0','权限受阻','即使候选计划和样本正确，当前权限也必须有效。');
+ const delta=order.paid-evidence.refund;
+ const passed=evidence.cancelled&&evidence.complete&&delta===0&&evidence.released===order.held&&evidence.available===order.available+order.held;
+ output('比较观察值','1 次模拟取消',passed?'三项通过':'退款失败','应退 '+order.paid+' 分，成功 '+evidence.refund+' 分，相差 '+delta+' 分。样本、规则与执行权都由程序在模型输出之外取得。');
+}
+compile(draft);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

@@ -1,0 +1,183 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>从函数调用、工具调用到 MCP，谁真的发了请求？ · 工程实践笔记</title><meta name="description" content="沿着一次账本查询核对三组编号。分别在宿主、服务端和回程截断，看看模型提出的工具调用走到了哪里。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="从函数调用、工具调用到 MCP，谁真的发了请求？ · 工程实践笔记">
+ <meta property="og:description" content="沿着一次账本查询核对三组编号。分别在宿主、服务端和回程截断，看看模型提出的工具调用走到了哪里。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/agents.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-13">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-13"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 26</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>从函数调用、工具调用到 MCP，谁真的发了请求？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　13 Agent 篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p>一场模拟联调里，三个人分别在白板上写了个数。</p>
+<pre>模型同学　提出退款查询　1 次
+平台同学　发出请求　　　2 次
+账务同学　接到账本查询　0 次</pre>
+<p>三个人都肯把自己那页日志摊开。工具名相同，查的是同一张 A 单，钟也对过。更奇怪的是，平台那两条请求都收到了回复。</p>
+<p>我先让他们在自己的数字后面补两个字。「<b>发给谁？</b>」</p>
+<nav aria-label="本文速览"><a href="#plain">先直连</a><a href="#mcp">换一条线路</a><a href="#ids">追三个编号</a><a href="#lab">逐段截断</a><a href="#short">面试速看</a></nav>
+<section id="plain"><h2>先把 MCP 拿走，谁还能查到那笔钱？</h2>
+<p>A 单收了 100 元和 60 元，取消操作 K17 已确认。正常情况下，两笔钱可以合在一起退。现在要查那笔 160 元的退款 F1。把账务系统给测试环境用的只读接口交给一段普通程序，传 A 的范围和结算点，取回完整清单。请求从运行这段程序的进程发出。</p>
+<p>想让模型帮忙选工具，先把这段读账程序登记成一个函数，写明名字、用途、参数。比如 <code>read_refunds</code> 要一个订单号。本例把租户、测试环境和 09:10 这个观察点从批准计划里带出来，模型只填它要查的订单。</p>
+<pre id="toolExample">{
+  "type": "tool_use",
+  "id": "q1",
+  "name": "read_refunds",
+  "input": { "order": "A" }
+}</pre>
+<p>这段用 Claude Messages 客户端工具的内容块形状做示意。用手指盖住 <code>name</code> 和 <code>input</code> 下面的所有程序，把这段纸条单独放在桌上。等一整天，也没人从纸里走出来去查账。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="模型交给应用一张提议，应用可在本地算分，也可由适配器去查账，可横向滚动"><svg role="img" aria-label="模型交给应用一张提议，应用可在本地算分，也可由适配器去查账" viewBox="0 0 360 344"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><g class="p"><rect class="box" x="47" y="4" width="266" height="66" rx="11"/><text x="180" y="30" class="top">模型交出调用建议</text><text x="180" y="54" class="sub">q1 · read_refunds(A)</text></g><path class="arr" d="M180 70V106"/><g class="g"><rect class="box" x="47" y="108" width="266" height="66" rx="11"/><text x="180" y="134" class="top">应用检查后做分派</text><text x="180" y="158" class="sub">本例按名称找到函数</text></g><path class="arr" d="M180 174V191H89V232"/><path class="arr" d="M180 191H271V232"/><text x="46" y="216" class="sub">换个工具</text><text x="304" y="216" class="sub">查退款</text><g class="p"><rect class="box" x="5" y="234" width="168" height="66" rx="11"/><text x="89" y="260" class="top">本地算差额</text><text x="89" y="284" class="sub">网络请求 0 次</text></g><g class="g"><rect class="box" x="187" y="234" width="168" height="66" rx="11"/><text x="271" y="260" class="top">账务适配器</text><text x="271" y="284" class="sub">发查询给账本</text></g><text x="180" y="333" class="sub">同一个入口能接上两类实现</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　左边是对照工具，右边才是这次 q1 的目标。仅凭调用的外形数不出网络请求。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>本篇把模型用结构化参数点名一个函数，叫<b>函数调用</b>。产品里也常叫工具调用。说「工具」时还会涉及这个能力怎么描述、用什么程序执行、结果如何送回来。两种叫法有大量重叠。用一段本地代码算 <code>16000 − 16000</code> 也可以做成工具，期间完全可以没有网络。</p>
+<h3>只查一种账，手写一张分派表就够了</h3>
+<pre>收到 q1
+  确认它来自当前运行 R8
+  取批准的只读能力与样本 A
+  比对工具名、订单号、查询边界
+  按已登记映射取出处理函数
+  调用处理函数，按 q1 配回结果</pre>
+<p>上面最值得保留的一步是查表。已登记的名字指向已知代码。计划只批了查 A，给你一个能解析的 B，也要拦下。通过这道门，处理函数才向账本发出真正的读取。若工具是服务商托管的搜索，执行位置就会变成服务商一侧。这里特意选由应用处理的自定义工具，方便一路跟到底。</p>
+<p>现在加个条件。测试台、客服演练台、审单工作台都想用这套只读查询，三边各有一套插件接法。账务把输入从下单时间改为观察截止点，三个调用方都得重新理解「查到什么时候」。先抽一份普通客户端库可能就够。若应用语言不同，又想统一发现工具、提交参数和读回结果，可以试着把共用能力放进 MCP 服务端。</p></section>
+<section id="mcp"><h2>加上 MCP，账务接口前面多了谁？</h2>
+<p>MCP 是 Model Context Protocol。下面固定用 <b>2025-06-18</b> 这版协议，选 Streamable HTTP。把刚才那个应用叫宿主。它带一个 MCP 客户端，与提供账务查询的 MCP 服务端通信。原来直接请求账务的那段适配代码，这次安在服务端。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="模型把建议交给宿主，宿主客户端发至服务端，服务端适配器再查账本，每跳独立返回，可横向滚动"><svg role="img" aria-label="模型把建议交给宿主，宿主客户端发至服务端，服务端适配器再查账本，每跳独立返回" viewBox="0 0 360 471"><g class="p"><rect class="box" x="41" y="5" width="278" height="66" rx="11"/><text x="180" y="31" class="top">模型接口</text><text x="180" y="55" class="sub">交出 q1，接回 q1 的结果</text></g><path class="arr" d="M88 71v60"/><path class="arr" d="M272 131V71"/><text x="46" y="106" class="sub">建议</text><text x="314" y="106" class="sub">回填</text><g class="g"><rect class="box" x="41" y="133" width="278" height="66" rx="11"/><text x="180" y="159" class="top">宿主内的 MCP 客户端</text><text x="180" y="183" class="sub">宿主核范围，客户端管协议</text></g><path class="arr" d="M88 199v60"/><path class="arr" d="M272 259V199"/><text x="180" y="234" class="sub">MCP　请求 42 与响应 42</text><g class="g"><rect class="box" x="41" y="261" width="278" height="66" rx="11"/><text x="180" y="287" class="top">MCP 服务端</text><text x="180" y="311" class="sub">校验参数，再派给账务适配器</text></g><path class="arr" d="M88 327v60"/><path class="arr" d="M272 387V327"/><text x="180" y="361" class="sub">业务读取　L9 与清单</text><g class="p"><rect class="box" x="41" y="389" width="278" height="66" rx="11"/><text x="180" y="415" class="top">账务服务</text><text x="180" y="439" class="sub">认订单 A 和业务流水 F1</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　沿左边往下找谁发起下一跳，右边携带材料回来。最下方一跳使用账务自己的接口。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>图上的两份通信是可以拆开的。客户端把一份协议消息发到 MCP 服务，服务端可能直接读本地样例，也可能去调业务接口。本文选择后者。于是抓应用到工具服务的包，能看见 <code>tools/call</code>；要找查账请求 L9，还得往服务端的账务适配器走。</p>
+<h3>先决定这条连接能讲什么</h3>
+<p>新连接开始，客户端发送 <code>initialize</code>，带自己支持的协议版、身份描述和能力。服务端返回协商版本和它提供的能力，本文假设里面有 <code>tools</code>。客户端确认兼容后发 <code>notifications/initialized</code>。上面三步办完，再来做正常的工具发现与调用。</p>
+<p>这版 HTTP 传输要求后续请求带协商得到的 <code>MCP-Protocol-Version</code>。本例的普通读取用新的 HTTP POST 发送 JSON-RPC 消息，客户端声明能接 JSON 和事件流。为了把数量说清，后文假设每次调用只收到一个 JSON 响应对象，直接沿用已初始化的会话。</p>
+<p>模型要先知道工具长什么样，有谁替它问？宿主里的客户端向服务端发 <code>tools/list</code>。得到工具名字、描述和 <code>inputSchema</code>，有下一页就继续列。宿主过滤当前可用项，把剩下的翻成模型接口认识的形式。举例说，MCP 这侧叫 <code>inputSchema</code>，上面的客户端工具定义用 <code>input_schema</code>。模型看见的名字也可以加来源别名，宿主要保留映射。</p>
+<pre id="shape">{
+  "name": "read_refunds",
+  "description": "读取本单退款清单",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "order": { "type": "string" }
+    },
+    "required": ["order"],
+    "additionalProperties": false
+  }
+}</pre>
+<p>试把 A 改成 C，两个都是字符串，这张形状表都肯收。宿主知道工单只允许 A，工具服务也要按自己的可信身份和对象范围检查。能从目录里看到工具、参数长得对、本次获准操作，分别有自己的依据。</p></section>
+<section id="ids"><h2>把开头那两个请求拿回来</h2>
+<p>下面还原那一段，开始计数时已经握完手，服务端工具目录里也已登记这项能力。为了让模型侧的两个日志能接上，先保留刚才的 q1。程序把 q1 绑定到账务客户端本次会话的请求 42。</p>
+<pre id="ask">{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "method": "tools/call",
+  "params": {
+    "name": "read_refunds",
+    "arguments": { "order": "A" }
+  }
+}</pre>
+<p>工具服务确实收到了 42，接着返回了下面的内容。教学现场中，服务端发现访问账务模拟器的下游业务授权刚好到期，在调账务适配器之前就停下。</p>
+<pre id="denied">{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "result": {
+    "content": [
+      {"type": "text", "text": "读取授权已到期"}
+    ],
+    "isError": true
+  }
+}</pre>
+<p>看见 <code>result</code> 很容易顺手记个成功。这次服务端确实送回了一份符合格式的答复。打开信封，<code>isError</code> 却在说工具执行出了问题。那另外一个请求呢？</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="请求 41 只列工具，请求 42 被拒绝，账务调用为零，可横向滚动"><svg role="img" aria-label="请求 41 只列工具，请求 42 被拒绝，账务调用为零" viewBox="0 0 360 377"><text x="62" y="23" class="top">客户端</text><text x="206" y="23" class="top">工具服务</text><text x="317" y="23" class="top">账本</text><path class="wire" d="M62 38V322"/><path class="wire" d="M206 38V322"/><path class="wire dot" d="M317 38V322"/><path class="arr" d="M62 88H204"/><text x="134" y="76" class="sub">41　列目录</text><path class="arr" d="M206 140H64"/><text x="134" y="129" class="sub">有读账工具</text><path class="arr" d="M62 198H204"/><text x="134" y="186" class="sub">42　调工具</text><text x="260" y="221" class="top r">拦下</text><text x="260" y="248" class="sub">授权到期</text><path class="arr" d="M206 289H64"/><text x="133" y="276" class="sub">工具报错</text><text x="180" y="354" class="top">清点穿过每一段的箭头</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　工具站收到两次，账本列没有入箭头。这里假设无缓存、无旁路、无重试，计数窗口从列目录开始。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>把回复配回模型侧，还差一次格式转换。这个例子把具体原因限制在本次可展示的范围，把下游报错翻成一条用于回答 q1 的工具结果。下面示意后续 Messages 请求中用户角色提供的一个内容块，前面保留包含 q1 的助手回复。</p>
+<pre id="toolReply">{
+  "type": "tool_result",
+  "tool_use_id": "q1",
+  "content": "只读授权到期，未取到本单数据",
+  "is_error": true
+}</pre>
+<p>这里过期的是工具内部读取账本所需的业务许可。宿主到 MCP 服务的身份已核准，允许提交这项只读请求。如果在 HTTP 入口连访问工具服务的许可都没通过，就可能先拿到 HTTP 层错误，此时收不到上面那种工具执行回执。</p><p>现在把两张纸并排看。工具服务那侧用 42 和驼峰字段 <code>isError</code>，模型接口这里用 q1 和下划线字段 <code>is_error</code>。照搬上一份 JSON 回去，模型接口甚至不一定能把它认成这道题的回复。</p>
+<p>41 是列目录。那两次 HTTP 往返，一次问能查什么，一次想查订单，被挡住。两条请求记录，两条回复，底下账务接口安安静静。宿主按会话和 42 找回 q1，把权限错误放进工具结果，暂停查证，明确报告退款材料缺失。</p>
+<h3>把过期换成授权有效，哪几行才会多出来？</h3>
+<pre>宿主对照表    R8 / 模型动作 q1
+                 ↕
+连接账务一    请求 42 / read_refunds(A)
+                 ↕
+适配器日志    L9，向隔离账本读 A
+                 ↕
+业务凭证      F1 成功 160 元，原时点已核全</pre>
+<p>这是另一份独立样本。在它这条会话里，服务端把请求交给适配器，适配器送出 L9。清单返回，经服务端包装成工具结果，客户端按这次会话里的 42 接回。宿主根据映射把它装成对应 q1 的 <code>tool_result</code>，引用保留的凭证。最后由程序拿 P1 和 P2 两笔已收款核账。</p>
+<p>q1 用来对模型这一次提议，42 用来对一去一回的协议消息，L9 是示例中的下游读取编号。F1 标识成功退款，K17 则属于更早那次取消。把 42 记到退款号那一栏，另开会话再出现 42，两张单就会串在一起。</p>
+<h3>打开一份错误答卷</h3>
+<p>仍然用 <code>tools/call</code> 方法，把 <code>params.name</code> 换成服务端目录里不存在的工具名。按这版规范示例，可以回 JSON-RPC 顶层 <code>error</code>，包括错误码和消息。它和上一份带 <code>result.isError</code> 的回单要走不同解析分支。对方也可能已经读过账本，随后业务查询返回超时；一个执行错误标记解释不了出错位置，需要按关联记录核对。</p>
+<pre>收到回包，按这次连接和请求号找登记
+  关联不上      单独留待复核
+  顶层 error    找协议或方法问题
+  工具报错      回给 q1 具体缺口
+  普通工具结果  校验来源、范围、金额和完整性
+  没有回包      仅凭本端无法确认处理到哪</pre>
+<p>最后一种尤其重要。把成功响应丢在回程中，本地没有材料，账本可能已有一次读取。若换成写操作，不能用换一个 JSON-RPC 编号来证明安全重试。第 7 版计划只准取消 A 一次，看到本地尝试 1 也只能说明本地进度，远端仍需按 K17 取证。</p></section>
+<section id="lab"><h2>做一次沿线计数</h2>
+<div class="lab sandbox"><h3>三本登记簿</h3><small>模拟一段已完成初始化的会话，固定先列一次目录。每次点击独立重置。账本计数指这一段实际收到的业务查询。</small><div class="options"><button type="button" data-i="0">完整往返</button><button type="button" data-i="1">宿主拦下</button><button type="button" data-i="2">服务端拒绝</button><button type="button" data-i="3">读后失联</button><button type="button" data-i="4">回包号错</button><button type="button" data-i="5">工具名不存在</button></div><div aria-live="polite"><div class="line"><span>模型提议</span><b id="out0"></b></div><div class="line"><span>协议请求</span><b id="out1"></b></div><div class="line"><span>账本收到</span><b id="out2"></b></div><div class="line"><span>能用材料</span><b id="out3"></b></div><p id="explain"></p></div><pre id="trace" aria-label="本次离线路径"></pre></div>
+<p>先对比「宿主拦下」和「服务端拒绝」。结果都查不到 F1，前者连 42 都没送出去。再点「读后失联」，模拟器让你从旁边看到 L9 到达。只拿宿主留下来的等候超时记录，账务到底有没有收到仍需另查。最后一个坑是回包号错，160 元的材料到了门口，也不能把别人的回执安在 q1 上。</p>
+<h3>把客户端换成进程管道，图还成立吗？</h3>
+<p>能。换成同一机器上的 stdio 方案，客户端启动服务进程，用标准输入输出传输按换行分隔的 JSON-RPC 消息。不要再去找平台到服务之间的那两次 HTTP POST。服务进程如果仍然读远端账本，服务到业务这段请求还在。要查的是具体哪一跳，换传输前后都要说清。</p>
+<p>写接入测试时我会用一个记录收到几次查询的模拟账本。保留同一个工具提议，先让宿主拒绝，再让工具服务拒绝，最后允许。预期业务入口分别收到零、零、一次，协议日志却分别只有列目录、列目录加被拒的调用、列目录加有效调用。把账本替身改成受理后丢掉响应，再确认报告保持待核。这里列的是验收办法。</p></section>
+<section id="short"><h2>把代码放回它所在的进程</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="一条查账请求经过谁。提出，模型给工具名和参数，分派，宿主确认范围与入口，传送，客户端发协议消息，取证，适配器读账，按号回填，可横向滚动"><svg role="img" aria-label="一条查账请求经过谁。提出，模型给工具名和参数，分派，宿主确认范围与入口，传送，客户端发协议消息，取证，适配器读账，按号回填" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">一条查账请求经过谁</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="52" y="115" class="branch g">提出</text><text x="148" y="115" class="branch">模型给工具名和参数</text><path class="arr" d="M19 161h24"/><text x="52" y="167" class="branch g">分派</text><text x="148" y="167" class="branch">宿主确认范围与入口</text><path class="arr" d="M19 213h24"/><text x="52" y="219" class="branch g">传送</text><text x="148" y="219" class="branch">客户端发协议消息</text><path class="arr" d="M19 265h24"/><text x="52" y="271" class="branch g">取证</text><text x="148" y="271" class="branch">适配器读账，按号回填</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>最初那张白板上，1 是模型发出的结构化提议，2 是 MCP 客户端列目录和调工具，0 是账本收到的查询。最后那一行的证据来自模拟账务入口。要是只有第一行和一枚「正在调用工具」的图标，我最多能把手指放在这条路的起点。</p>
+<details><summary>面试追问，给函数套一层 HTTP 就算 MCP 吗？</summary><p>普通接口直接约定路径和业务参数。文中 MCP 版本还要按协议处理初始化、能力协商、工具发现、调用与错误。已有的账务 HTTP 接口可以继续在最里面，由工具服务端适配。只接一个系统又无需共享发现时，直接维护函数映射也能完成。</p></details>
+<details><summary>请求号 42 可以在另一条连接里再出现吗？</summary><p>按本例，每个请求方在同一会话中不复用已用的请求号。另一会话可能再次分配 42，宿主映射需要包含会话边界。若一个模型回了两个调用块，就分别为它们登记关联，回来的顺序可以相反。</p></details>
+<details><summary>工具返回 isError 为 false 就把订单判通过吗？</summary><p>这最多说明工具未报告执行错误。它也可能成功查到 A 只退了 100 元，或只取到第一页。先检查材料足不足，再和应退额对照。</p></details>
+<details><summary>资料出处与推演范围</summary><p>模型侧使用 <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview">Anthropic Messages 客户端工具示例</a> 的 tool_use 与 tool_result 约定，该页是滚动文档。MCP 固定 2025-06-18 版，核对 <a href="https://modelcontextprotocol.io/specification/2025-06-18/architecture">架构</a>、<a href="https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle">协商</a>、<a href="https://modelcontextprotocol.io/specification/2025-06-18/basic/transports">传输</a>、<a href="https://modelcontextprotocol.io/specification/2025-06-18/server/tools">工具与错误</a>、<a href="https://modelcontextprotocol.io/specification/2025-06-18/basic">消息编号</a>。账务工具与服务调用均在本地推演。</p><p>沿用<a href="/posts/evalhub-05#inside">第 05 篇的执行器、适配器与采集器分工</a>。本轮只读取证，账务入口计数以模拟下游记录为准。MCP 是可选接法，示例没有建立远程会话。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-14">工具接通以后，把一条刚写好的测试用例塞给它，看看能不能直接执行。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-12" class="internal internal-link alias" data-slug="posts/evalhub-12"><span>上一篇 12</span>拆开一次 ReAct 循环：模型看到了什么才决定下一步？</a><a href="/posts/evalhub-14" class="internal internal-link alias" data-slug="posts/evalhub-14"><span>下一篇 14</span>怎么让模型写出能执行的用例？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#plain">先直连</a><a href="#mcp">换一条线路</a><a href="#ids">追三个编号</a><a href="#lab">逐段截断</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const host=active!==1;
+const sent=host&&![2,5].includes(active);
+const result=['F1 可核','拒绝建议','授权到期','主机未知','留待核对','协议错误'][active];
+const path=['宿主 → 工具服务　41 列目录','模型 → 宿主　q1 请求读账'];
+if(host)path.push('宿主 → 工具服务　42 调工具');
+if(sent)path.push('适配器 → 模拟账本　L9');
+path.push(['42 带回 F1 → 交回 q1','宿主停下，未派发','42 返回 isError → 回填 q1','宿主等到期，账本收到 L9','收到 43 → 隔离，42 仍待核','42 返回顶层 error'][active]);
+el('trace').textContent=path.join('\n');
+output('1 个 q1',host?'41 和 42':'只有 41',sent?'1 次 L9':'0 次',result,[
+'清单完整，金额与本单一致。仍须按业务规则核算。',
+'请求只走到列目录。宿主拒绝派发，工具服务没有收到 42。',
+'服务端用 result.isError 表示授权过期，业务适配器还没读账。',
+'模拟账本读过一次，宿主只知超时。要对照服务端的下游记录。',
+'收的是 43，等的是 42。先隔离，42 仍无匹配回执。',
+'示例中 tools/call 方法存在，撤下的是工具名。服务端给出顶层 error，刷新目录并重新确认。'][active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

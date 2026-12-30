@@ -1,0 +1,162 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>需求没说必须退两笔，模型为什么敢加戏？ · 工程实践笔记</title><meta name="description" content="用一笔合退和两笔分退检验模型写下的断言。切换七份账本，分清金额错误、证据不足和题目多加的限制。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="需求没说必须退两笔，模型为什么敢加戏？ · 工程实践笔记">
+ <meta property="og:description" content="用一笔合退和两笔分退检验模型写下的断言。切换七份账本，分清金额错误、证据不足和题目多加的限制。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/agents.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-15">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-15"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 26</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>需求没说必须退两笔，模型为什么敢加戏？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　15 Agent 篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p>把两次支付排在左边，把退款排在右边。AI 给第二笔 60 元画了个红圈。我请它先别解释，照它的标准，给另一张账单打一次分。</p>
+<pre>左边已支付　100 元，60 元
+右边已退款　100 元，100 元</pre>
+<p>这回两边各有两行，它刚才坚持的笔数检查亮绿了。商家多付出去 40 元。</p>
+<p>我把两张回单摊在一起。<b>同一个检查，能把退清的打成错，也能让多退的拿到分。</b>就算它每次都按这条检查老老实实地算，麻烦还是一个没少。</p>
+<nav aria-label="本文速览"><a href="#desk">找那句多出来的话</a><a href="#pair">用反例拆条件</a><a href="#gate">写进断言前</a><a href="#lab">亲手判七份卷子</a><a href="#short">面试速看</a></nav>
+<section id="desk"><h2>先找出这张单究竟承诺了什么</h2>
+<p>这张 A 单先收 100 元，再收 60 元。两笔已付清，未发货，此前没有退款。普通取消已经确认。按这个练习的已批准口径，在约好的时间核对本单成功退款合计，允许合并退款。钱都按人民币记，没有费用、其他调账或冲正，成功流水已核全。仓库释放了占用，可售从 9 回到 10。</p>
+<p>在约定结算点，账本只列出 F1 一笔，成功 160 元。期望收回多少？两笔合计 160 元。实际退了多少？160 元。资金净收多少？0。按眼下这道金额题，F1 够了。</p>
+<p>现在看模型交出来的草稿。这里把一句典型误判写成便于拆解的三行。</p>
+<pre>① 原支付拆成 P1 和 P2
+② 取消后需要退还全部实付金额
+③ 因此要有两笔独立且成功的退款</pre>
+<p>前两行都能找到出处。第一行来自样本，第二行来自验收规则。第三行里「成功」有核账口径，「两笔独立」却需要另一条承诺，每笔支付必须由各自唯一的一条成功退款核销。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="从实收到全额退款有批准规则，逐笔退的条件来自额外假设，可横向滚动"><svg role="img" aria-label="从实收到全额退款有批准规则，逐笔退的条件来自额外假设" viewBox="0 0 360 343"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><g class="p"><rect class="box" x="8" y="6" width="164" height="66" rx="11"/><text x="90" y="32" class="top">样本事实</text><text x="90" y="56" class="sub">P1 与 P2</text></g><g class="g"><rect class="box" x="188" y="6" width="164" height="66" rx="11"/><text x="270" y="32" class="top">批准规则</text><text x="270" y="56" class="sub">合计退清</text></g><path class="arr" d="M90 72V91H180V128"/><path class="wire" d="M270 72V91H180"/><g class="g"><rect class="box" x="36" y="130" width="288" height="66" rx="11"/><text x="180" y="156" class="top">金额可以算出来</text><text x="180" y="180" class="sub">100 ＋ 60 ＝ 160 元</text></g><path class="wire dot" d="M180 196V240"/><text x="222" y="224" class="top r">？</text><g class="r"><rect class="box" x="36" y="243" width="288" height="66" rx="11"/><text x="180" y="269" class="top">成功退款要两笔？</text><text x="180" y="293" class="sub">还差一条逐笔口径</text></g><text x="180" y="334" class="sub">红色问号这一格，先别发给执行器</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　上面的实线能从已有约定推出结果。下面停在问号处。两条支付记录没有替产品签字。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>可材料里明明常常是两笔</h3>
+<p>想象一份教学资料夹。第一页是业务要求「普通取消要全额退清」。后面贴了三次旧验收截图，支付几行，退款就恰好几行。让一个写题助手仿照已有例子把「全额」写成几句好执行的话。手边正巧有个现成的数行工具，能一下子给出 2。</p>
+<p>它有机会把一种常见做法直接续写成一条硬条件。也可能把逐渠道的另一个场景搬错了，或是为了填满「期望笔数」这个必填框凑出一个数。复盘一次生成，看不出究竟是哪种影响了它。<b>能检查的是材料里有没有足够的依据，以及这条新增条件把哪些合理答案排除掉了。</b></p>
+<p>有时还有一个更朴素的原因。把模型原始草稿翻出来，它只写 <code>full</code>。执行器版本升级，把 full 绑到了「明细条数一致」的比较器。模型这次一字没加，翻译题目的那段程序却给它添了戏。要定位，先找「两笔」在哪一个版本里第一次出现。</p></section>
+<section id="pair"><h2>把退款记录撕成两半，钱会多出来吗？</h2>
+<p>在纸上画一张 160 元凭证。保持来源、订单、币种、成功状态和时点口径，做一份对照材料，把它替成两笔真实且独立的成功退款 100 元和 60 元。两个世界分别对账，别把两份材料叠到账本里。下面每张条形图都从相同的零点画起。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一应退线 160。合退与分退相等，两笔各一百则超过四十，可横向滚动"><svg role="img" aria-label="同一应退线 160。合退与分退相等，两笔各一百则超过四十" viewBox="0 0 360 351"><text x="180" y="24" class="top">右侧竖线标出应退 160 元</text><path class="wire dot" d="M261 42V230M261 284V298"/><text x="92" y="61" class="sub">F1 合并退</text><text x="302" y="61" class="sub">160 元</text><g class="g"><rect class="box" x="21" y="72" width="240" height="38" rx="4"/><text x="141" y="97" class="top">160 元</text></g><text x="92" y="146" class="sub">F2 与 F3 分退</text><text x="302" y="146" class="sub">160 元</text><g class="g"><rect class="box" x="21" y="157" width="150" height="38" rx="4"/><text x="96" y="182" class="top">100 元</text></g><g class="p"><rect class="box" x="171" y="157" width="90" height="38" rx="4"/><text x="216" y="182" class="top">60 元</text></g><text x="92" y="231" class="sub">F4 与 F5 多退</text><text x="302" y="231" class="sub">200 元</text><g class="g"><rect class="box" x="21" y="242" width="150" height="38" rx="4"/><text x="96" y="267" class="top">100 元</text></g><g class="r"><rect class="box" x="171" y="242" width="150" height="38" rx="4"/><text x="246" y="267" class="top">100 元</text></g><text x="180" y="320" class="top">第二行和第三行都是两笔</text><text x="180" y="343" class="sub">第三行多出的那段是 40 元</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　上两行改变拆分，保留合计。下两行留下笔数，只改第二笔金额。每张纸都假设已取齐成功流水。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>先固定金额，改变笔数。两张纸都符合允许合并的要求。加上「笔数相同」会淘汰第一张。再固定笔数，把第二笔 60 元偷偷改成 100 元。笔数检查照样过，金额检查发现多退 40 元。</p>
+<p>从这两个紧邻的对照，就能给这道题写一份比长提示更精确的验收办法。<b>把 160 拆成 100 和 60，金额结论要稳定。把 60 改成 100，金额结论必须翻转。</b>前一个防止多加条件，后一个防止把所有样本都放过去。</p>
+<h3>不妨在库里真的跑一遍</h3>
+<p>下面用 SQLite 3.43.1 的一条查询造四张卷子。其中 page 样本只看到了首页。这里专门练金额，不演示取账、去重和归属校验，输入假设已满足这些条件。单位是分。</p>
+<pre id="ledger">WITH samples(id, complete) AS (
+  VALUES ('merge',1), ('split',1),
+         ('extra',1), ('page',0)
+),
+payments(cents) AS (VALUES (10000),(6000)),
+refunds(id, cents) AS (
+  VALUES ('merge',16000),
+         ('split',10000), ('split',6000),
+         ('extra',10000), ('extra',10000),
+         ('page',16000)
+),
+totals AS (
+  SELECT s.id, s.complete,
+         COUNT(r.cents) AS rows_seen,
+         COALESCE(SUM(r.cents),0) AS actual
+  FROM samples AS s
+  LEFT JOIN refunds AS r ON r.id = s.id
+  GROUP BY s.id, s.complete
+)
+SELECT id, rows_seen, actual,
+  CASE WHEN complete = 0 THEN 'MISSING'
+       WHEN actual = (SELECT SUM(cents) FROM payments)
+         THEN 'PASS'
+       ELSE 'FAIL' END AS money_check,
+  CASE WHEN complete = 0 THEN 'MISSING'
+       WHEN rows_seen = (SELECT COUNT(*) FROM payments)
+         THEN 'PASS'
+       ELSE 'FAIL' END AS count_check
+FROM totals
+ORDER BY id;</pre>
+<pre>样本       已见行   已见分    金额       笔数
+extra        2      20000     FAIL       PASS
+merge        1      16000     PASS       FAIL
+page         1      16000     MISSING    MISSING
+split        2      16000     PASS       PASS</pre>
+<p>这份课堂账本特意不加「金额唯一」的约束。两张不同凭证 F4、F5 都退 100 元，<code>SUM(DISTINCT cents)</code> 会把第二个 100 吃掉。去掉重复采集要按来源和业务流水号核对。完全相同的 F1 重复投递可以只算一笔，F4、F5 金额相同仍算两笔。</p>
+<p>还有个空白页的陷阱。核过全量，没有成功退款行，金额合计才按 0 算。左连接把没有明细的样本留在结果里，对右边非空的金额列计数。若换成 <code>COUNT(*)</code>，保留下来的那行空壳也会算进去。查询超时则没有核全，先走 MISSING，别拿 COALESCE 把缺材料洗成已经证实退了零元。</p></section>
+<section id="gate"><h2>把一条生成的断言倒着读回需求</h2>
+<p>发现多余的「两笔」之后，有个看起来很快的修法。在提示里加一句「不要凭空增加要求」，把原题再问一遍。假设这次模型没再写两笔，把另一份「老版本分开退」的示例放回去，问题会不会复发？</p>
+<p>我要在批准前拿到一张能追溯的检查单。先把合成练习里可用的材料编号。</p>
+<pre>R4　普通取消，成功退款合计等于实收
+R5　允许多笔支付合并退清
+D8　旧例，恰好分两笔退
+E4　A 的原始退款凭据 F1
+M2　模型建议，退款行数 = 支付行数</pre>
+<p>这里 R4、R5 是本篇规则条目的代号，和运行号 R8 分开。D8 证明有这样一张样本，E4 证明这次发生什么。只剩 M2 等待人回答「这是谁要求的？」</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="候选检查拆成金额和笔数，审核按依据与反例分别决定是否写入批准版，可横向滚动"><svg role="img" aria-label="候选检查拆成金额和笔数，审核按依据与反例分别决定是否写入批准版" viewBox="0 0 360 400"><g class="p"><rect class="box" x="28" y="4" width="304" height="66" rx="11"/><text x="180" y="30" class="top">候选检查</text><text x="180" y="54" class="sub">总额相等，而且笔数相同</text></g><path class="arr" d="M180 70V88H90V124"/><path class="arr" d="M180 88H270V124"/><g class="g"><rect class="box" x="4" y="126" width="172" height="66" rx="11"/><text x="90" y="152" class="top">金额相等</text><text x="90" y="176" class="sub">能引用 R4</text></g><g class="r"><rect class="box" x="184" y="126" width="172" height="66" rx="11"/><text x="270" y="152" class="top">笔数相同</text><text x="270" y="176" class="sub">只找到 D8</text></g><path class="arr" d="M90 192v46"/><path class="arr" d="M270 192v46"/><text x="180" y="222" class="sub">代入 F1</text><g class="g"><rect class="box" x="4" y="240" width="172" height="66" rx="11"/><text x="90" y="266" class="top">可以成立</text><text x="90" y="290" class="sub">收 160，退 160</text></g><g class="r"><rect class="box" x="184" y="240" width="172" height="66" rx="11"/><text x="270" y="266" class="top">误伤正例</text><text x="270" y="290" class="sub">合并退被判错</text></g><path class="arr" d="M90 306v40"/><path class="arr" d="M270 306v40"/><text x="90" y="375" class="top g">进入候选批准稿</text><text x="270" y="375" class="top r">退回或另作观察</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　审批先拆条件，逐条找依据。右下角那条可以拿来观察退款形态，不能据它给金额项判错。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>这条检查应该记在哪儿</h3>
+<pre>检查项         refund.total
+使用范围       普通全额取消，无历史退款
+规则来源       R4，R5，批准版本 7
+期望从哪来     本单已核支付 P1、P2
+实际从哪来     同范围成功退款清单
+证据要求       归属、币种、终态、截止点、齐全
+反例           合成一笔仍可通过，多退必须报错
+旁观字段       退款行数，记录但不打分</pre>
+<p>候选里如果把金额与笔数用「并且」连起来，先拆开找出处。两项都写「见 R4」也要比一比含义，R4 只说合计。审批人能逐条看到这条额外限制会怎样处置 F1。获批后把最终检查、适用范围和反例固定在计划第 7 版。运行时按这版选比较器，报告解释另存，不能把解释又读回去当新断言。</p>
+<p>业务真的没写「允许合并」怎么办？最小的问题是「两次支付在同币种成功退成一笔 160 元，算不算合规？」如果只获批全额，可以把金额单项核完。关于渠道、笔数或是否可发布的结论保留待定。既不能从沉默推出必须拆，也不应该自动替业务批准合并。</p>
+<p>换一道严格题来反驳我。新合同明确两笔支付必须各自按原渠道原金额到账。此时要连支付号、渠道与到账分摊，核两边各归还多少。就算退款记录也是两条，一条 100，一条 60，若两条都打到第一个渠道，仍然答错。若只看见一条 160 元摘要，底层可能有两条分摊，暂时拿不准。严格的规则要靠更细的凭据支撑。</p></section>
+<section id="lab"><h2>给金额和笔数各一支笔</h2>
+<div class="lab sandbox"><h3>同一口径，换一份账本</h3><small>在页面里计算。草稿只比较行数，正式输入先确认所属订单和清单完整性。全都沿用应退 160 元。</small><div class="options"><button type="button" data-i="0">合退一笔</button><button type="button" data-i="1">按原额分退</button><button type="button" data-i="2">少 60 元</button><button type="button" data-i="3">多 40 元</button><button type="button" data-i="4">只看首页</button><button type="button" data-i="5">邻单也退清</button><button type="button" data-i="6">核全零笔</button></div><div aria-live="polite"><div class="line"><span>拿到的行</span><b id="out0"></b></div><div class="line"><span>草稿数行</span><b id="out1"></b></div><div class="line"><span>金额核对</span><b id="out2"></b></div><div class="line"><span>正式退款项</span><b id="out3"></b></div><p id="explain"></p></div></div>
+<p>网页故意保留一个只会数行的坏草稿，即使页没取完也会给出红绿。SQL 对照里先检查完整度，两列统一拦缺证。要看笔数本身如何误判，先挑清单已核全的几组。</p><p>先点「按原额分退」，两边都说好。拿它做唯一的回归题，笔数断言可以一直混下去。再切「合退一笔」和「多 40 元」，两支笔连续两次给出相反结论，正好抓出一错杀、一漏报。</p>
+<p>最后对比「邻单也退清」和「核全零笔」。前者得找 A 的材料，后者已经能说 A 在约定时点没有成功退款。故意把本单编号换成别单，比再写十条同样金额的成功样本多考了一个边界。</p>
+<h3>怎么问模型，才容易把这条附加条件找出来？</h3>
+<p>可以只让它扮演质疑者，要求每提出一个「必须」，同时给出条款原句、用到的前提和一张违反新增条件却满足原规则的单。拿不出依据就列待确认问题。它若回答「一般都是这样」，把 D8 拿开，留 F1 和 R4、R5，再问有没有条款会被 F1 违反。</p>
+<p>如果想确认究竟是旧截图还是那个必填框带偏了生成，就准备四份同题材料。旧例放或不放，笔数字段强制填或允许留空。保持模型版本和采样设置一致，记录每组提出无据笔数断言的次数、总有效草稿数和因无法填完而退出的次数。也看换条件后漏掉了哪些真的检查。没有做这轮对照前，我只知道候选多写了一条，还说不准是哪张纸诱发的。</p></section>
+<section id="short"><h2>从多出来的四十块，再看那支红笔</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="断言多写了一条吗。原话，全额退回承诺了什么，溯源，样本里有，条文有吗，反例，变笔数，再变总额，收口，规则获批才能判分，可横向滚动"><svg role="img" aria-label="断言多写了一条吗。原话，全额退回承诺了什么，溯源，样本里有，条文有吗，反例，变笔数，再变总额，收口，规则获批才能判分" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">断言多写了一条吗</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">原话</text><text x="141" y="115" class="branch">全额退回承诺了什么</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">溯源</text><text x="141" y="167" class="branch">样本里有，条文有吗</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">反例</text><text x="141" y="219" class="branch">变笔数，再变总额</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">收口</text><text x="141" y="271" class="branch">规则获批才能判分</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>最后我把两笔 100 元的错账还给模型。请它留下报告中唯一能从这两条流水和原支付直接算出来的差额。它只需要说「多退了 40 元」。至于为什么多退，可能是错算第二笔，也可能归错了单，还得找当时的业务事实。</p>
+<details><summary>面试追问，能不能直接删掉所有与笔数有关的检查？</summary><p>按每条检查的依据处理。A 的金额项按合计算，笔数可以留作说明。专门考退款拆分约束时，先确认是对外显示行、渠道流水还是逐笔分摊，再编对应检查，不能用一个 COUNT 代替三个问题。</p></details>
+<details><summary>有人觉得多验一条更保险，怎么反驳？</summary><p>让他先给正确的合并退款单评分。额外条件会把合规结果判错。再给两笔各 100 元，数行单独用还会漏报。和金额条件同时使用也仍会误杀第一张，得先确认业务接受这个代价吗。</p></details>
+<details><summary>如果未到结算点只退了 100 元，能报少退 60 元吗？</summary><p>可以记录眼下已见的金额和与目标的差距，再说明还没到判定时点。以最终结算为题，就等到规定时点且材料完整再判。若另有分阶段到账承诺，单列那一题。</p></details>
+<details><summary>资料出处与推演范围</summary><p>SQLite 指定 <a href="https://www.sqlite.org/releaselog/3_43_1.html">3.43.1</a>，查 <a href="https://www.sqlite.org/lang_aggfunc.html">Aggregate Functions 中 DISTINCT、count、sum</a> 和 <a href="https://www.sqlite.org/lang_expr.html#the_case_expression">Expressions 的 CASE</a>。金额规则与样本限制由本题给定，查询演示两种判法的差异。</p><p>取<a href="/posts/evalhub-01#lab">第 01 篇退款核对</a>与<a href="/posts/evalhub-05#short">第 05 篇少退和缺证对照</a>。冻结金额规则，先审归属和完整性，再核差额。草稿、材料编号与诱因对照为教学样本，未在线复现生成过程。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-16">把这份草稿再交给另一个助手审核，它能把「必须两笔」划掉吗？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-14" class="internal internal-link alias" data-slug="posts/evalhub-14"><span>上一篇 14</span>怎么让模型写出能执行的用例？</a><a href="/posts/evalhub-16" class="internal internal-link alias" data-slug="posts/evalhub-16"><span>下一篇 16</span>规划、执行、复核，要请几个 Agent？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#desk">找那句多出来的话</a><a href="#pair">用反例拆条件</a><a href="#gate">写进断言前</a><a href="#lab">亲手判七份卷子</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const rows=[[16000],[10000,6000],[10000],[10000,10000],[16000],[16000],[]][active];
+const confirmed=active!==4;
+const right=active!==5;
+const sum=rows.reduce((a,v)=>a+v,0);
+const count=rows.length;
+let ruling=sum===16000?'通过':sum<16000?'少退 '+(16000-sum)/100+' 元':'多退 '+(sum-16000)/100+' 元';
+if(!confirmed||!right)ruling='缺证';
+output(right?'A / '+(active===6?'无成功退款':rows.map(v=>v/100+' 元').join(' ＋ ')):'另一单 F9 160 元',count===2?'通过':'失败',confirmed&&right?ruling:'暂不核算',ruling,
+['允许合并。草稿把正确的 F1 打成失败。','两种检查同意，单用这张样本看不出规则写错。','两边都报错。金额检查能说出到底缺多少。','笔数恰好吻合，金额却多出 40 元。','这页只展示了 160 元，下一页可能还有成功记录。','流水属于另一单，本单完整清单尚未拿到。','已核全且没有成功行。成功合计为零，和查询异常有区别。'][active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

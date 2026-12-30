@@ -6,6 +6,48 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>规划、执行、复核，要请几个 Agent？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-16</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-16</guid>
+    <description><![CDATA[ 用同一份订单比较串行、固定并行和双助手。把分派、取证、交接逐项记时，再试一次缺页或凭据冲突。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>需求没说必须退两笔，模型为什么敢加戏？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-15</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-15</guid>
+    <description><![CDATA[ 用一笔合退和两笔分退检验模型写下的断言。切换七份账本，分清金额错误、证据不足和题目多加的限制。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>怎么让模型写出能执行的用例？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-14</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-14</guid>
+    <description><![CDATA[ 把取消订单的草稿装成可执行步骤。先试着塞进一个多余字段，再核对退款金额、原占用和可售库存。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>从函数调用、工具调用到 MCP，谁真的发了请求？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-13</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-13</guid>
+    <description><![CDATA[ 沿着一次账本查询核对三组编号。分别在宿主、服务端和回程截断，看看模型提出的工具调用走到了哪里。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>拆开一次 ReAct 循环：模型看到了什么才决定下一步？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-12</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-12</guid>
+    <description><![CDATA[ 沿着两轮请求，核对工具回单、存档和模型真正收到的材料。换掉标题、时间或订单，看看助手还缺什么。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>一个 LLM 调用、一个工作流、一个 Agent，区别在哪？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-11</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-11</guid>
+    <description><![CDATA[ 同一张退款单，藏掉最后一页明细。比较单次调用、固定流程和助手分别能做什么，找出谁决定下一步。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>试算对了，为什么还拒绝签核？</title>
     <link>https://guobang1998.github.io/posts/data-hub-04</link>
     <guid>https://guobang1998.github.io/posts/data-hub-04</guid>

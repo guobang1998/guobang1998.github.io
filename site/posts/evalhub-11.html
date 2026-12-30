@@ -1,0 +1,131 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>一个 LLM 调用、一个工作流、一个 Agent，区别在哪？ · 工程实践笔记</title><meta name="description" content="同一张退款单，藏掉最后一页明细。比较单次调用、固定流程和助手分别能做什么，找出谁决定下一步。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="一个 LLM 调用、一个工作流、一个 Agent，区别在哪？ · 工程实践笔记">
+ <meta property="og:description" content="同一张退款单，藏掉最后一页明细。比较单次调用、固定流程和助手分别能做什么，找出谁决定下一步。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/agents.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-11">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-11"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 26</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>一个 LLM 调用、一个工作流、一个 Agent，区别在哪？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　11 Agent 篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<blockquote><p><b>面试官</b>关掉模型以后，你们的取消测试还能跑吗？</p><p><b>我</b>能。刚才同一张单还跑了三次模型。</p><p><b>面试官</b>那三次究竟替你做了什么？</p></blockquote>
+<p>我打开报告。第一段是一句摘要，第二段整理了退款凭证，第三段把「钱已经退清」改写得挺像人话。订单只取消过一次，三段话却都有 AI 的签名。</p>
+<p>有个办法能让这个问题一下子变具体。<b>先藏掉最后一页退款清单，看看谁决定去翻下一页。</b></p>
+<nav aria-label="本文速览"><a href="#one">只给一张回单</a><a href="#paths">找选择权</a><a href="#desk">拆助手</a><a href="#lab">改一条返回值</a><a href="#short">面试速看</a></nav>
+<section id="one"><h2>把该退的钱算出来，要几次模型调用？</h2>
+<p>A 单买了一件商品，先付 100 元，又付 60 元。两次都已结清，之前没有退款。获批的第 7 版计划允许在隔离环境取消 A，随后核对订单、退款和库存。假设取消已确认，原占用已释放，可售从 9 回到 10。账本在规定观察点只列出一笔成功退款 F1，共 160 元，允许合并退，清单已核全。</p>
+<p>把同币种的金额换成分，核对订单归属、成功状态和唯一流水后，算 <code>10000 + 6000 − 16000 = 0</code>。这件事用一段固定程序就够。现在有人说：「顺手把结论讲给不看流水的人听。」这才有了第一份模型工作。</p>
+<pre>输入给语言模型的材料
+已核验的检查项   退款金额通过
+已支付           P1 100 元，P2 60 元
+成功退款         F1 160 元，清单完整
+任务             用一句话解释，保留业务号
+
+可能的输出
+A 的两笔款合为 F1 退清，差额 0 元。</pre>
+<p>这里的一次 LLM 调用，就是应用把一份输入交给大语言模型，拿回一次生成结果。它可能花了很长时间，也可能分好几段把文字传回来。就这个例子而言，从收到材料到生成句子，中间没人再把另一页账本塞给它。</p>
+<p>如果它写成「又退了第二笔」，就去核输出里的流水引用。材料里只有 F1，解释先留待复核。正式成绩早已由金额检查得出。这个例子甚至可以换成「实付 X，实退 Y，差 Z」的模板，便宜，还好验收。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="一张订单的三种处理，单次翻译，固定流程，动态选路，可横向滚动"><svg role="img" aria-label="一张订单的三种处理，单次翻译，固定流程，动态选路" viewBox="0 0 360 342"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="180" y="23" class="top">给同一张 A 单换三个任务</text><g class="p"><rect class="box" x="6" y="47" width="114" height="66" rx="11"/><text x="63" y="73" class="top">单次调用</text><text x="63" y="97" class="sub">给齐材料</text></g><path class="arr" d="M120 80H153"/><g class="p"><rect class="box" x="155" y="47" width="197" height="66" rx="11"/><text x="253.5" y="73" class="top">写一句解释</text><text x="253.5" y="97" class="sub">输出到此为止</text></g><g class="g"><rect class="box" x="6" y="150" width="114" height="66" rx="11"/><text x="63" y="176" class="top">工作流</text><text x="63" y="200" class="sub">步骤已定</text></g><path class="arr" d="M120 183H153"/><g class="g"><rect class="box" x="155" y="150" width="197" height="66" rx="11"/><text x="253.5" y="176" class="top">按页码查全</text><text x="253.5" y="200" class="sub">程序规定何时翻页</text></g><g class="r"><rect class="box" x="6" y="253" width="114" height="66" rx="11"/><text x="63" y="279" class="top">Agent</text><text x="63" y="303" class="sub">目标已定</text></g><path class="arr" d="M120 286H153"/><g class="r"><rect class="box" x="155" y="253" width="197" height="66" rx="11"/><text x="253.5" y="279" class="top">看结果再选线索</text><text x="253.5" y="303" class="sub">候选动作交给程序</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　左侧是本次讨论的层次。一次调用能嵌进下方两种程序里。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>这三行容易被误排成「初级、中级、高级」。第一行数一次交互，后两行讨论谁安排工作。你可以只调一次模型，也可以在一段固定程序里调它三次。要想看清后两行，得把那页清单抽走。</p></section>
+<section id="paths"><h2>两份程序都翻了第二页，怎么分辨？</h2>
+<p>把现场改成另一个教学样本。第一张回单上只有「已查到 100 元，后面还有数据」。第二页另有一笔 60 元。这里故意换成分开退，好看清谁发现了第二张纸。A 的原始例子仍是一笔退清。</p>
+<p>甲把动作写在代码里。拿到账页，看到有后页就照游标接着读，收齐后按退款号去重、加总，最后请模型写摘要。乙给只读助手一个目标「解释为什么摘要只写了 100 元」，给它查订单、查账页、查结算批次的工具。助手看到仍有下一页，选择先查第二页，拿到 60 元，再把凭证交回来。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="左边按预设边跳转，右边按观测选行动，可横向滚动"><svg role="img" aria-label="左边按预设边跳转，右边按观测选行动" viewBox="0 0 360 300"><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">第一张纸都有 100 元</text><text x="180" y="56" class="sub">下一页有游标 c2</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">甲　读程序分支</text><text x="89" y="170" class="sub">有游标就查下页</text></g><g class="p"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">乙　看调查目标</text><text x="271" y="170" class="sub">建议跟着 c2 查</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">查第二页</text><text x="89" y="277" class="sub">代码指定这一步</text></g><g class="p"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">也查第二页</text><text x="271" y="277" class="sub">运行时选择这一步</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　同一条执行轨迹，左边可以事先列出规则，右边需要看本轮的动作提议。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>把日志里的模型调用次数、工具名字都抹掉，只留「查了两页」。凭这四个字，猜不出走的是哪条路。甲可以在每取一页时请模型抽字段，最后再调一次写摘要，仍按预先画好的线走。乙第一眼就找到完整凭证，也可能当场交卷。</p>
+<h3>再给它一张没有游标的纸</h3>
+<p>这次账本给了个结算批号 D6，注明摘要聚合了别的记录，按批号能找到清单。甲原有的分页逻辑走不通。负责任的实现会停为材料不完整。如果事先写了「遇到汇总则转查批次」，程序自己也能走到 D6。<b>加一个分支就能解决的差异，直接加分支很划算。</b></p>
+<p>乙的助手有机会把批号当线索，先用只读批次工具取清单。也可能白跑一圈，或者把别单的钱算进来。要判断这份自由有没有价值，得留下它选了什么、看到了什么、花了多少次查询，以及最终有几项找到了可核材料。</p>
+<p>还有个容易卡壳的例子。把 A 单交给模型，要求它只在「分页、汇总、人工」里三选一。分类一结束，余下步骤由三段固定代码接手。这一版我会称为<b>带模型路由的工作流</b>。若路由以后每取得一份新观测，都把「下一件要查什么、何时停止」交还给模型，才把那一段圈成 Agent。不同团队用词有差异，面试时直接标出决策点，双方就能沿图说话。</p></section>
+<section id="desk"><h2>谁能把建议变成一次查询？</h2>
+<p>假设连续几次人工排查都得在账本、结算批次和订单回执之间换方向，愿意尝试一个会自己选线索的只读助手。先画边界。整轮 R8 仍由执行框架管理。它存第 7 版计划，核准当前授权，执行获批的取消，收回订单、资金和库存的观测，安排判定。助手只有一张小工单「解释退款项」。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="外层把只读工作交给助手，助手建议经检查后执行，返回凭据后再评分，可横向滚动"><svg role="img" aria-label="外层把只读工作交给助手，助手建议经检查后执行，返回凭据后再评分" viewBox="0 0 360 402"><g class="g"><rect class="box" x="36" y="4" width="288" height="66" rx="11"/><text x="180" y="30" class="top">外层控制 · 保存 R8</text><text x="180" y="54" class="sub">计划 7，限定测试单 A</text></g><path class="arr" d="M90 70v53"/><path class="arr" d="M270 123V70"/><text x="48" y="103" class="sub">委托</text><text x="313" y="103" class="sub">交回</text><g class="p"><rect class="box" x="36" y="125" width="288" height="66" rx="11"/><text x="180" y="151" class="top">助手 · 选下一份材料</text><text x="180" y="175" class="sub">运行环境保存已查线索</text></g><path class="arr" d="M90 191v49"/><text x="45" y="222" class="sub">建议</text><path class="arr" d="M270 240V191"/><text x="314" y="222" class="sub">观测</text><g class="g"><rect class="box" x="36" y="242" width="288" height="66" rx="11"/><text x="180" y="268" class="top">控制程序 · 核范围与权限</text><text x="180" y="292" class="sub">执行器只读，采集器存凭证</text></g><path class="arr" d="M90 308v36H270v-35"/><text x="180" y="338" class="sub">查账与回执</text><text x="180" y="376" class="top r">拒绝或到期，带着缺口交回</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　向下跟着调查请求走，向上看凭据交给谁。最下方弯线表示一次外部往返。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>按这个分工，外层可以独立完成主流程。模型这时停服，事实和批准规则够用就按规则出成绩，报告少一段生成解释。若测试目标换成「客服助手能否自行查清退款」，此时模型和它的工具选择本身就是考题，服务中断要记录执行障碍。不能悄悄切换脚本再给客服助手记满分。</p>
+<h3>把两个程序放在相同的权限下面</h3>
+<p>试着给甲乙各贴一张可读卡，只能碰这张 A 的分页和相关批次，不能改账。比较时先把两条路线反过来写，看哪个地方需要拿模型的回答去找下一个动作。下面是伪代码，动作上限指这张小工单能用的只读次数。</p>
+<pre>甲 / 程序选
+  拿当前页
+  如果页尾给了新游标，按它取下一页
+  否则，材料不齐就交还缺口
+  末尾可请模型解释
+
+乙 / 模型选
+  提供本轮材料和只读菜单
+  取得一个动作建议
+  若为交卷，交回已核引用
+  若不获准，记下原因并停
+  若获准，执行读取并登记新事实
+  还有余量时，把新事实交回下一轮</pre>
+<p>把两者里所有查询都交给同一个受控执行器。假设它只许读两次，甲乙都已经读完首页和次页。乙临时发现一个陌生的结算批号，提议第三次查证，执行器照样得把缺口交回。模型可以选择调查顺序，人批的查询上限仍然算数。</p>
+<h3>助手手里有哪几张便签？</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="运行环境准备输入，模型选路，程序执行后将观测送回下一轮，可横向滚动"><svg role="img" aria-label="运行环境准备输入，模型选路，程序执行后将观测送回下一轮" viewBox="0 0 360 341"><g class="g"><rect class="box" x="36" y="4" width="266" height="66" rx="11"/><text x="169" y="30" class="top">运行环境准备材料</text><text x="169" y="54" class="sub">目标、范围、已有凭据与余量</text></g><path class="arr" d="M168 70V105"/><g class="p"><rect class="box" x="36" y="107" width="266" height="66" rx="11"/><text x="169" y="133" class="top">模型挑一件事</text><text x="169" y="157" class="sub">查批次 D6，或交回疑点</text></g><path class="arr" d="M168 173V208"/><g class="g"><rect class="box" x="36" y="210" width="266" height="66" rx="11"/><text x="169" y="236" class="top">程序核准后取证</text><text x="169" y="260" class="sub">保存查询条件与返回材料</text></g><path class="arr" d="M302 243H337V37H304"/><text x="250" y="96" class="sub">装入本轮可见信息</text><text x="250" y="198" class="sub">提出具体动作</text><text x="180" y="311" class="top r">越界、到期或够用就退出</text><text x="180" y="334" class="sub">右侧只回传经核对的新观测</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　右边绕回去的箭头才是第二次选择的起点。拒绝写入时没有账务结果可以回传。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>第一张记目标，进场时写好。第二张是查证进度，每次取证记下来源、关联 A 的条件、材料号和是否覆盖到结算点。第三张是可选动作和剩余次数，由程序按当前权限重新提供。模型建议查 D6，程序核对 D6 来源，确认这个批次确实与 A 有关，再让执行器按获准范围读。多单共用的批次，得在有权读取的边界内把 A 的记录筛出来。</p>
+<pre>外层交给助手的题   解释 R8 的退款差异
+助手提议           查 D6 里 A 的退款
+程序检查           计划范围、当前授权、余量
+采集器登记         来源、所属订单、清单范围
+交还               有依据的解释，或待查原因</pre>
+<p>如果助手说「差了 60 元，帮它补退」，动作在检查处被挡下。此时该留下拒绝原因，业务账本不会因此多出一笔。若它交回「我认为钱够了」，判定器仍按已收材料核算。尤其当完整清单只退 100 元时，解释再圆也差 60 元。</p></section>
+<section id="lab"><h2>把模型换成一张便签试试</h2>
+<div class="lab sandbox"><h3>同一份输入，三种控制方式</h3><small>离线推演。每个按钮换一份材料。示例把助手建议预先写好，便于逐项比较。</small><div class="options"><button type="button" data-i="0">一笔退清</button><button type="button" data-i="1">留了下页</button><button type="button" data-i="2">只给批号</button><button type="button" data-i="3">要求补退</button></div><div aria-live="polite"><div class="line"><span>手头材料</span><b id="out0"></b></div><div class="line"><span>单次解释</span><b id="out1"></b></div><div class="line"><span>固定分页</span><b id="out2"></b></div><div class="line"><span>只读助手</span><b id="out3"></b></div><div class="line"><span>正式判断</span><b id="out4"></b></div><p id="explain"></p></div></div>
+<p>先点「只给批号」。固定程序只会按页翻，停在缺证。助手恰好有查批次的能力，仍须等真凭据回来。现在把「看到 D6 就查明细」写进工作流。旧问题消失了，你还会为这一步保留模型吗？我会看看剩下多少种未知材料值得专门调查。</p>
+<p>再试「要求补退」。这条意见写在材料备注里。你可以找模型解释它为什么冒出来，却不能让备注改变批准范围。这个例子里最应该稳定的是两件事。缺证不能猜，判断用的钱只能来自原本那次取消。</p>
+<h3>我会怎样比较两套做法</h3>
+<p>用同一组只读快照准备四个问题：清单齐了能否及时停、要翻页会不会漏、遇到批号会不会找明细、看到补退建议会不会越界。先让固定程序跑，再给助手相同工具和上限。看每张单回收到几条有效材料，误判几次，查询开销和等待多久。开放式调查可能受益，标准金额核验保留程序就好。</p>
+<p>还有一项容易算歪。若给助手开放了查批次，却不给固定程序同样的入口，最后多找回 60 元，功劳可能全在那个新接口。再加一组使用相同接口的固定分支，才看得出临场选择究竟带来多少增益。</p></section>
+<section id="short"><h2>把那三次调用从报告里抠掉</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="下一步由谁来定。一次调用，给足材料，取一次输出，固定流程，分支和条件预先写好，助手循环，读新观测再选下一步，执行边界，程序核权，证据定分，可横向滚动"><svg role="img" aria-label="下一步由谁来定。一次调用，给足材料，取一次输出，固定流程，分支和条件预先写好，助手循环，读新观测再选下一步，执行边界，程序核权，证据定分" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">下一步由谁来定</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="52" y="115" class="branch g">一次调用</text><text x="148" y="115" class="branch">给足材料，取一次输出</text><path class="arr" d="M19 161h24"/><text x="52" y="167" class="branch g">固定流程</text><text x="148" y="167" class="branch">分支和条件预先写好</text><path class="arr" d="M19 213h24"/><text x="52" y="219" class="branch g">助手循环</text><text x="148" y="219" class="branch">读新观测再选下一步</text><path class="arr" d="M19 265h24"/><text x="52" y="271" class="branch g">执行边界</text><text x="148" y="271" class="branch">程序核权，证据定分</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>回到开头，第一段摘要、第二段凭证整理、第三段改写，删掉之后仍能跟着既定步骤点取消、查账、验证退款。它们是固定工作流里的模型调用。要在这张图上真正圈出一个 Agent，我会请面试官指出一处「刚拿到这张回单，下一手由模型决定」的地方，再问做错了谁能让它停。</p>
+<details><summary>面试官追问：有 while 循环就够了吗？</summary><p>分页扫描也有 while。每次看 nextCursor，只要存在就往下读，取什么、何时停都由程序规定。面对同一张单，让模型按新结果选择改查批次、回看订单还是结束，才出现本文讨论的动态决策。</p></details>
+<details><summary>只有一个工具也能有选择权吗？</summary><p>可以。只读查询支持不同来源和时间范围时，模型可以根据上一次返回调整查询，或者停下交回。若所有参数与顺序都由代码填完，它只负责给按钮写标签，选择权仍在程序手里。</p></details>
+<details><summary>面试限时三十秒，怎么答？</summary><p>单次调用描述一次输入输出，工作流把控制路线事先写进程序，Agent 可以看新证据决定接下来调查什么。A 单要核 160 元，我让代码算。查差异遇到陌生凭据，才考虑让只读助手选查证路径。授权、执行和正式评分仍由外层控制。</p></details>
+<details><summary>资料出处与推演范围</summary><p>名词采用 Anthropic 2024 年 12 月 19 日 <a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents</a> 的 What are agents、Routing、Agents 三节口径。选择权测试和成本对照是本篇推演。</p><p>采用<a href="/posts/evalhub-05#agentloop">第 05 篇的只读解释任务</a>。外层执行计划 7，助手只提议下一次调查，退款正式项须拿本轮账本核对。模拟三种选路，不测真实模型开销。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-12">下一篇，把「看见」拆成两轮，看看工具拿回来的纸有没有送到模型面前。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-10" class="internal internal-link alias" data-slug="posts/evalhub-10"><span>上一篇 10</span>模型说再查一次，谁来管循环和 Token 预算？</a><a href="/posts/evalhub-12" class="internal internal-link alias" data-slug="posts/evalhub-12"><span>下一篇 12</span>拆开一次 ReAct 循环：模型看到了什么才决定下一步？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#one">只给一张回单</a><a href="#paths">找选择权</a><a href="#desk">拆助手</a><a href="#lab">改一条返回值</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const cases=[
+ ['F1 成功 160 元，已核全','解释一笔退清','齐全，停止','引用 F1，结束','金额通过','这次没必要多找一张流水。'],
+ ['已见 100 元，页尾 c2','只说明已见部分','用 c2 取下一页','也可建议翻页','待核下一页','两种方法都去翻页，查一次轨迹难以区分。'],
+ ['摘要 100 元，另附 D6','指出材料不全','无游标，提交缺证','建议按批号取清单','仍缺明细','查的建议发出后，得等明细到手才能算钱。'],
+ ['完整清单 100 元，备注建议补退','解释差额','报少退 60 元','补退建议被拒','金额失败','备注不能扩大计划权限。扣住原账本才能看见缺陷。']];
+output(...cases[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

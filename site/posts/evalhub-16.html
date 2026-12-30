@@ -1,0 +1,131 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>规划、执行、复核，要请几个 Agent？ · 工程实践笔记</title><meta name="description" content="用同一份订单比较串行、固定并行和双助手。把分派、取证、交接逐项记时，再试一次缺页或凭据冲突。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="规划、执行、复核，要请几个 Agent？ · 工程实践笔记">
+ <meta property="og:description" content="用同一份订单比较串行、固定并行和双助手。把分派、取证、交接逐项记时，再试一次缺页或凭据冲突。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/agents.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-16">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-16"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 26</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>规划、执行、复核，要请几个 Agent？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　16 Agent 篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<blockquote><p><b>面试官</b>如果模型会在退款用例里多写一条「要有两笔」，我让第二个模型审稿，第三个负责执行，够了吗？</p></blockquote>
+<p>我先在纸上模拟一次交接。规划的人把「两笔付款，理当两笔退款」写在了工单头上。执行的人拿到退款回单 F1，一笔 160 元。复核的人打开工单，第一句就看见那条「理当」。</p>
+<p>三个人全都尽职，给一张钱已经退清的单盖了失败章。还有个更有意思的版本。只给复核人原始规则和这张回单，把前两人的意见折起来，他自己算过一遍，抬头问「少了哪一分钱？」</p>
+<p>这回多找一个人的价值，可能全在他拿到的是哪一摞纸。</p>
+<nav aria-label="本文速览"><a href="#solo">跑一份最小方案</a><a href="#divide">把能并行的画出来</a><a href="#inside">拆交接单</a><a href="#lab">算一次等待</a><a href="#short">面试速看</a></nav>
+<section id="solo"><h2>把三个席位填满，先请零个 Agent</h2>
+<p>我把工作台搬到一张隔离的测试单旁边。普通未发货订单 A 占了一件货，可售 9 件，先付 100 元，再付 60 元。没有过往退款。已批准的第 7 版允许取消一次，再看钱和库存。资金在约定观察点要成功退清，允许合并，原占用得释放，可售应回到 10。</p>
+<p>假设计划里已经写好检查方法。到执行这一天，先让固定程序装载计划、比对样本和现有权限，再由执行器提交获准的取消 K17。核对订单端确已取消，采集器查到 F1 成功 160 元且清单齐全，仓库回原占用释放 1 件，可售 10。最后按规则逐项核对，留好各自的凭据。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="规划由人批准题面，动作交给执行器，判定读取证据。三处职责都不要求模型。，可横向滚动"><svg role="img" aria-label="规划由人批准题面，动作交给执行器，判定读取证据。三处职责都不要求模型。" viewBox="0 0 360 381"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="180" y="26" class="top">这份工作今天就得交</text><g class="p"><rect class="box" x="16" y="48" width="328" height="66" rx="11"/><text x="180" y="74" class="top">规划席 · 测试同学</text><text x="180" y="98" class="sub">圈定 A 和三项要求，批准计划 7</text></g><path class="arr" d="M180 114v51"/><text x="244" y="146" class="sub">交卷面</text><g class="g"><rect class="box" x="16" y="167" width="328" height="66" rx="11"/><text x="180" y="193" class="top">执行席 · 控制程序与适配器</text><text x="180" y="217" class="sub">取消一次，并行只读取回钱和货</text></g><path class="arr" d="M180 233v51"/><text x="244" y="264" class="sub">交凭证</text><g class="g"><rect class="box" x="16" y="286" width="328" height="66" rx="11"/><text x="180" y="312" class="top">复核席 · 固定判定器</text><text x="180" y="336" class="sub">订单状态、金额和释放逐项查</text></g><text x="180" y="376" class="sub">模型数为零，三种责任仍然有人接</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　方框标的是职责。计划已固定，照着做时没有哪一步必须临场猜下一手。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>到这里，三件差事都有人负责。若要把退款项做成客服能读的解释，给一次语言模型调用就可以。若需要决定去哪查一张陌生回单，再让一个只读助手带着工具找材料。沿用本系列的说法，能看新材料、选择下一步并继续行动的那一段，才计作一个 Agent。</p>
+<p>所以问「要请几个」之前，请先让工单上出现一句<b>现有程序答不出来的问题</b>。它必须具体到换掉这一位助手，哪项工作就没人能做，或哪种输入处理起来特别费劲。</p>
+<h3>这两种新增需求，分工不一样</h3>
+<p>第一种是报告希望有中文解释。先用「A 已收 160 元，成功退款 160 元」的固定模板。若还要按读者的追问组织材料，给模型一份已核摘录，把它的输出放在说明区。即便多一个写作步骤，取消也用不上它的临场规划。</p>
+<p>第二种是流水来自几种结算方式。遇到汇总批号要追批次，遇到多仓占用要按仓和原条目拆查。具体方向只有看到账单、仓单才知道。两件事都可能需要探索，才值得画下面那条分叉。</p></section>
+<section id="divide"><h2>两只手都能干活，先免掉排队这件事</h2>
+<p>先用一只手干。等到取消完成、进入准许观察的窗口，查账花 3 格，再查库存花 3 格。把前面的校验和取消放在一起算 2 格，后面的机器核对 1 格，写报告 2 格，共 11 格。这里每一格只是演算里的一段时间。</p>
+<p>翻出计划，查账只要 A 和观察点，库存需要 A 和取消前的占用号。两样材料都已在手，查账没必要霸着队伍。把两项安排到同一起点，让程序等两边的材料都回来再核对。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="串行十一格，改并行后八格，两条独立支线共享同一取消记录，可横向滚动"><svg role="img" aria-label="串行十一格，改并行后八格，两条独立支线共享同一取消记录" viewBox="0 0 360 357"><text x="180" y="21" class="top">相同动作，只改读取的先后</text><text x="22" y="55" class="sub">0</text><text x="50" y="55" class="sub">1</text><text x="78" y="55" class="sub">2</text><text x="106" y="55" class="sub">3</text><text x="134" y="55" class="sub">4</text><text x="162" y="55" class="sub">5</text><text x="190" y="55" class="sub">6</text><text x="218" y="55" class="sub">7</text><text x="246" y="55" class="sub">8</text><text x="274" y="55" class="sub">9</text><text x="302" y="55" class="sub">10</text><text x="330" y="55" class="sub">11</text><g class="p"><rect class="box" rx="6" x="22" y="75" width="56" height="43"/><text x="50" y="102" class="sub">准备</text></g><g class="g"><rect class="box" rx="6" x="78" y="75" width="84" height="43"/><text x="120" y="102" class="sub">取账</text></g><g class="p"><rect class="box" rx="6" x="162" y="75" width="84" height="43"/><text x="204" y="102" class="sub">查库</text></g><g class="g"><rect class="box" rx="6" x="246" y="75" width="84" height="43"/><text x="288" y="102" class="sub">核对成文</text></g><g class="p"><rect class="box" rx="6" x="22" y="207" width="56" height="43"/><text x="50" y="234" class="sub">准备</text></g><g class="g"><rect class="box" rx="6" x="78" y="174" width="84" height="43"/><text x="120" y="201" class="sub">取账</text></g><g class="p"><rect class="box" rx="6" x="78" y="240" width="84" height="43"/><text x="120" y="267" class="sub">查库</text></g><g class="g"><rect class="box" rx="6" x="162" y="207" width="84" height="43"/><text x="204" y="234" class="sub">核对成文</text></g><path class="wire dot" d="M162 163V297"/><text x="180" y="147" class="top">上面串行，下面并行</text><text x="180" y="318" class="top">从第 5 格起，两边才都齐</text><text x="180" y="345" class="sub">取消只做一次 · 合并后仍核同一份卷子</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　横轴单位是教学时间格。核对加写报告共占 3 格。下半段的两行可以由两个普通只读任务完成。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>前后共 5 格，两件 3 格的事一起开始，等慢的那件做完，总计 <code>2 + max(3,3) + 1 + 2 = 8</code>。只改程序怎么安排读操作就省了 3 格。能发两个只读查询的一个助手也可做到。拿这 3 格去宣传多 Agent 优势，对手选弱了。</p>
+<p>再移动一个条件。本来取消前已知占用号，某种组合商品却要从账务分摊单找到拆出的子单，才能知道去哪个仓查。仓库这一侧刚开工就得问对面要子单号。这时两条路之间多出一根依赖线。与其让一个助手隔几秒问「你好了没有」，先拿到子单号再派下去更省心。</p>
+<h3>多开两本独立的调查笔记，能解决什么？</h3>
+<p>换一个确实能各走各的场景。订单记录已经有支付号和预占号。资金侧碰到分账、合并清算、两个来源的时间口径；仓储侧有三个库区的占用变动，得从里头找到原占用的去向。两边都要看新结果再挑下一份材料，也很少用到对方的中间页。</p>
+<p>一位调查员可以来回切换，在付款材料里翻十几页，切回库存时又要记得自己追的是旧占用。给资金、仓库各一本独立笔记，允许各自在一小组只读工具里选下一步，拿到覆盖范围和原件位置就交卷。两位各有自己的选择循环，这才是我们要比较的双助手方案。</p>
+<p>代价已经出现。一个队伍里互相提醒的小事，分开以后要写明白。账务按业务日 09:10 核账，仓库拿了下午别单补货后的余额，两个方向都可能各写一个「通过」。负责合并的人要知道这两份结果压根拼不到一起。</p></section>
+<section id="inside"><h2>交给两个人查，谁来收齐 A 的卷子？</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="主控唯一持有写入权，账务与仓库两位只读助手分别提取材料，采集归档，合并按相同运行核验，缺口返回原支路，可横向滚动"><svg role="img" aria-label="主控唯一持有写入权，账务与仓库两位只读助手分别提取材料，采集归档，合并按相同运行核验，缺口返回原支路" viewBox="0 0 360 478"><g class="g"><rect class="box" x="47" y="4" width="266" height="66" rx="11"/><text x="180" y="30" class="top">主控保存 R8 与计划 7</text><text x="180" y="54" class="sub">核准后执行唯一取消 K17</text></g><path class="arr" d="M180 70V91H87V131"/><path class="arr" d="M180 91H261V131"/><text x="180" y="118" class="sub">下发只读子题</text><g class="p"><rect class="box" x="5" y="133" width="164" height="66" rx="11"/><text x="87" y="159" class="top">资金调查</text><text x="87" y="183" class="sub">查 F1 的完整范围</text></g><g class="p"><rect class="box" x="179" y="133" width="164" height="66" rx="11"/><text x="261" y="159" class="top">库存调查</text><text x="261" y="183" class="sub">追原占用释放</text></g><path class="arr" d="M87 199V245"/><path class="arr" d="M261 199V245"/><text x="174" y="227" class="sub">各自交材料</text><g class="g"><rect class="box" x="5" y="247" width="164" height="66" rx="11"/><text x="87" y="273" class="top">资金 E4</text><text x="87" y="297" class="sub">成功合计 160</text></g><g class="g"><rect class="box" x="179" y="247" width="164" height="66" rx="11"/><text x="261" y="273" class="top">库存 E5</text><text x="261" y="297" class="sub">可售恢复 10</text></g><path class="arr" d="M87 313V340H174V385"/><path class="wire" d="M261 313V340H174"/><g class="g"><rect class="box" x="28" y="387" width="292" height="66" rx="11"/><text x="174" y="413" class="top">主控会合 · 逐项核定</text><text x="174" y="437" class="sub">对齐样本、规则版本和时点</text></g><path class="arr" d="M320 420H352V166H345"/><text x="88" y="371" class="sub">原件入档</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　沿右侧细箭头上返，演示只缺库存时的补查。过了截止点就记缺证。主控掌管进度，采集器保管材料。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>把合并时最容易丢的四件事先写下来。谁派的，给哪轮，查到几点，缺了去哪补。测试人批准的要求放在主控。主控确认取消成功后，发出两张卡。看里面列了什么，也看哪里保持空白。</p>
+<pre>共同抬头   R8 / A / 计划 7 / 观察到 09:10
+已办动作   K17 取消确认，禁止新增写入
+
+钱卡 M    按支付 P1、P2 查本单完整成功清单
+可用       只读退款与结算批次
+交回       收据号、归属、范围、凭据、缺页
+
+货卡 W    按原占用查仓与商品的变动
+可用       只读库存流水和可售快照
+交回       释放号、原占用号、前后数、时点</pre>
+<p>子题可以自己选线索。采集器把来源和原件写入对应运行。它把材料号回给子题，助手说明选了哪几份、还差哪一页。主控取回的是引用与待核事实。合并时按 R8、样本、批准计划和观察口径核对归属，再把材料凑成正式检查需要的输入。两位助手的「我查完了」各自只是提交通知。</p>
+<h3>只让库存那边晚回来</h3>
+<p>资金 E4 先到，完整退清。库存 E5 没来，代替它的是前一轮的记录，恰好也是可售 10。到这一步主控先保存退款项已经通过，再退回库存那一项补查。若预算和时点不允许继续，库存项保留缺证，整轮也亮不了全绿。取消、已核账目都不必重做。</p>
+<p>再挪一下故障。库存把原占用释放凭证存好了，只是交卷通知没送到。主控查自己的采集记录就能找回，连仓库都可以少问一次。倘若采集本身就失败，才需要那张只读子题再出门。这两个故障在主控的信箱里看起来都像「没有回复」。</p>
+<p>付款助手再机灵也不该因为找到少退就领走补退动作。一个共享测试单面前，所有助手都交建议，主控核授权，单一执行路径维护那次取消。纵使两个助手都报「我会取消」，主控仍然只承认受批的那一步。本地领取提交，只能证明有人领了这一步。即使尝试号已经是 1，也还得查 K17 才知道远端取消有没有生效。</p>
+<h3>拿到答复的先后顺序会改成绩吗？</h3><p>先把缺页情形换回材料齐全的那次，保持 E4 的资金回执和 E5 的库存观测原样。只动送达顺序。</p>
+<pre>复演一　先收 E4，后收 E5
+复演二　先收 E5，后收 E4
+复演三　E5 的交卷通知到了两次</pre>
+<p>三份练习里，最后收齐的材料完全相同。会合程序按运行和子题登记，引用同一份 E5 的重复通知只记一份交付，缺谁就等谁。若实现偷懒改成「收到两条消息就齐」，第三份先到两条库存通知，退款空着也能交卷。再换一份标着 E5、内容却不同的材料，同号异文要保留冲突，不能用最后到达的一张覆盖掉前一张。</p>
+<h3>把写出草稿的人暂时请出门</h3>
+<p>回到要不要请第三人复核。让复核人读「两笔支付所以必须两笔退款」，同时给他上一位助手的长篇解释，他很可能会认真检查有没有漏掉第二条记录。换个做法，先独立给他获批的金额规则和原件，问「这张 F1 能不能算全额？」等他交出计算和引用，再把第一份草稿解封对照。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="让两份意见从不同材料出发，最后按原件核对，可横向滚动"><svg role="img" aria-label="让两份意见从不同材料出发，最后按原件核对" viewBox="0 0 360 300"><g class="g"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">同一道 A 单退款题</text><text x="180" y="56" class="sub">允许合并，实收 160 元</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="r"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">先给草稿</text><text x="89" y="170" class="sub">先入为主地找两笔</text></g><g class="p"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">先给规则和账单</text><text x="271" y="170" class="sub">独立计算净收</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="r"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">风险</text><text x="89" y="277" class="sub">复述第一人的错题</text></g><g class="g"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">可以追问</text><text x="271" y="277" class="sub">160 减 160 还差谁</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　这是一对输入顺序的反例。哪怕换三个模型，若都只看同一份错误摘要，仍然拿不到原始流水。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>如果口径确定，最便宜的复核人是金额比较器，给它完整账、支付基线和允许合并的规则，照样能抓出额外的笔数条件造成的误报。若争点是几份条款究竟适用哪类订单，有人能独立查到缺的原文，才值得加一次独立复核。新口径的批准留给有权的人。</p></section>
+<section id="lab"><h2>现在把安排工作的时间也算进来</h2>
+<div class="lab sandbox"><h3>桌上排班 · 一格是一段假设时间</h3><small>固定准备 2、核对 1、写报告 2。双助手比固定程序多 1 格分派，再加交接耗时。只比较同一批只读材料的排程，各方案有相同的证据门槛。</small><div class="options"><button type="button" data-i="0">各查 3 格</button><button type="button" data-i="1">库存要等账</button><button type="button" data-i="2">资金拖到 6 格</button><button type="button" data-i="3">账本缺页到期</button><button type="button" data-i="4">两边凭据冲突</button></div><div aria-live="polite"><div class="line"><span>固定串行</span><b id="out0"></b></div><div class="line"><span>固定并行</span><b id="out1"></b></div><div class="line"><span>双助手</span><b id="out2"></b></div><div class="line"><span>材料去向</span><b id="out3"></b></div><p id="explain"></p></div></div>
+<p>点选前先把隐藏在「交接」里的成本写明。第一、四、五组交接各占 1 格，第二组为 0，第三组为 2。这里将分派和交接看成额外串行时间。若换到共享限流的环境里，读取本身也可能变慢，得重新量。</p><p>第一组得到 11、8、10。固定并行已经能在 8 格拿到同样的材料。第二组有依赖，标成固定并行的方案也得等完账单，省下来的时间归零。第三组读账要 6 格，查库存只用 2 格，固定并行只比串行少 2 格。假设两位助手额外花了 3 格，结果反而比最笨的串行慢 1 格。</p>
+<p>最后两组演示同样的退出时点，报告里却还有空白。示例把报缺、送复核算作这次交卷，额外等人调查花多少没有计入。几格时间算完了，谁也不能给这两份卷子签「全部通过」。</p>
+<h3>拿什么来说服我真的多请一位？</h3>
+<p>挑三包冻结样本。第一包是普通 A，考合并退款，第二包有多仓和分账两条独立岔路，第三包拿掉仓库原件，藏一张 R7 的正确余额。给每张单准备人工可核的预期和允许的工具。把固定程序、一个能选工具的助手、两个各查一边的助手放在相同总调用额度、时间上限和数据范围下跑。</p>
+<p>逐单记录找回了哪几份必需凭证、错误放行了什么、哪轮缺证没被指出、两个分工互相重复读了几次，再记等待时间和调用用量。再给单助手补上并发读的能力。这样双助手多找出来的凭证，才有可能来自分开调查带来的好处。多一次复核是否有用，可以另做草稿可见与先独立审的对照。</p>
+<p>如果两边拿到相同原件，正式核对也完全一样，增加的人只让报告措辞丰富一些，我会先把它们撤回。若多仓场景原来经常少追一个仓，独立查货能补回那一张关键流水，而且新开销值得承担，就只给这种题扩人手。上面的格子和样包提供验法，暂时没有模型试跑数据支持具体收益。</p></section>
+<section id="short"><h2>在会议室里，先问那张空椅子做什么</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="往哪一处加助手。固定题，按批准步骤直接跑，新线索，一个助手能否找齐，可分工，两条调查能独立吗，看回报，多找几份可靠材料，可横向滚动"><svg role="img" aria-label="往哪一处加助手。固定题，按批准步骤直接跑，新线索，一个助手能否找齐，可分工，两条调查能独立吗，看回报，多找几份可靠材料" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">往哪一处加助手</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">固定题</text><text x="141" y="115" class="branch">按批准步骤直接跑</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">新线索</text><text x="141" y="167" class="branch">一个助手能否找齐</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">可分工</text><text x="141" y="219" class="branch">两条调查能独立吗</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">看回报</text><text x="141" y="271" class="branch">多找几份可靠材料</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>第一张 A 单，证据齐备，三个岗位我会填「人、程序、程序」。另一张得分头追钱和货时，先留一条受控的执行路径，再考虑给两边各一个只读调查助手。有没有第三把椅子，要看它能不能带来一份此前没有的依据，或者提出一个能戳穿共同错误的反例。</p>
+<details><summary>面试追问，三个角色一定是三个 Agent 吗？</summary><p>给规划器、执行器、复核器各换一个提示词，它们仍可能都由一条固定工作流顺序调用。看谁在反复阅读新观测、决定后续工具和结束条件。一个模型可分别驱动不同调查，也可能整轮动作都由代码决定。</p></details>
+<details><summary>两位助手意见不同，能不能请第三位投票？</summary><p>先对齐题目。E4 说 A 已退清，E5 说库存没取到，可以同时成立。若两份金额一百和一百六十互相矛盾，先找清单完整性、流水归属和截止点。证据矛盾还在，就交复核，第三张赞成票也不能造出账本。</p></details>
+<details><summary>什么时候并行反而会污染测试？</summary><p>两边都在改 A，或两张独立订单共用同一份待核库存时，后者的释放能把前者的总数补回去。可选独立的隔离样本，或核查按订单关联的原占用流水。只读也需核同一观察口径。</p></details>
+<details><summary>怎么给一个开源评测系统讲清这道选择题？</summary><p>把 R8 拿出来给人画。K17 是唯一写动作，两边查钱和查货有机会并行，金额与库存有各自的检查。固定路径先拿到基准，再借两条确实独立的调查比较一位和两位助手，评价新增凭证与代价。没做过真实对照就直接把它归为候选设计。</p></details>
+<details><summary>资料出处与推演范围</summary><p>Anthropic <a href="https://www.anthropic.com/research/building-effective-agents">Building effective agents，2024-12-19</a> 的 Parallelization、Orchestrator-workers、Evaluator-optimizer；<a href="https://www.anthropic.com/engineering/multi-agent-research-system">How we built our multi-agent research system，2025-06-13</a> 的 Benefits、Architecture 和 Effective evaluation。原文讨论研究型任务的并行与协调代价，本文没有把它的结果套到订单。</p><p>参照<a href="/posts/evalhub-05#inside">第 05 篇取消完成后的两项只读观察</a>。取消仍由受控执行器处理，调查者提交原件引用，材料不足按项留缺口。人数、分工和时间格都是推演。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p>这回两边都交了材料。下一篇，用户只问一句「为什么」，程序该把哪几张纸交给模型？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-15" class="internal internal-link alias" data-slug="posts/evalhub-15"><span>上一篇 15</span>需求没说必须退两笔，模型为什么敢加戏？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#solo">跑一份最小方案</a><a href="#divide">把能并行的画出来</a><a href="#inside">拆交接单</a><a href="#lab">算一次等待</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const cases=[
+ [2,3,3,1,2,1,1,1,'并行读取都用 3 格；固定并行共 8 格，双助手另花分派 1 格、交接 1 格，共 10 格'],
+ [2,3,3,1,2,0,1,0,'账务先给出占用线索，库存才能定位。现在并发只能等。'],
+ [2,6,2,1,2,1,1,2,'慢的一侧决定会合点。固定并发省下 2 格，若拆工多花 3 格，就比串行还久。'],
+ [2,3,3,1,2,1,0,1,'账务到期没交原单，库存可独立核对。多一个解释者也交不出 F1。'],
+ [2,3,3,1,2,1,2,1,'账本与另一个人的摘要冲突。先按本单和截止点回到原件，冲突未解就停在复核。']];
+const [base,m,s,judge,report,parallel,state,handoff,why]=cases[active];
+const fixed=base+m+s+judge+report;
+const fan=base+(parallel?Math.max(m,s):m+s)+judge+report;
+output(fixed+' 格',fan+' 格',fan+1+handoff+' 格',['退款缺证','凭据齐，交判定','冲突待复核'][state],why);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

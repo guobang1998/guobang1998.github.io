@@ -1,0 +1,16 @@
+.evalhub{--hint:var(--muted);overflow-wrap:anywhere}
+.evalhub .pan{overflow:auto;overscroll-behavior-x:contain}
+.evalhub .pan svg{width:100%;max-width:480px;cursor:auto}
+.evalhub .pan.big{max-height:70vh}
+.evalhub .pan.big svg{width:720px;max-width:none}
+.evalhub .pan .arr{marker-end:url(#arrow)}
+.evalhub .pan :is(.arr,.wire){stroke-width:1.8}
+.evalhub .pan .box{stroke-width:1.5}
+.evalhub .pan text{stroke:none}
+.evalhub .zoom{border:1px solid var(--rule);color:var(--judge);min-height:46px}
+.evalhub .zoom[aria-expanded=true]{background:var(--judge);color:var(--sheet)}
+.evalhub details summary{line-height:1.75}
+.evalhub .line{grid-template-columns:5em minmax(0,1fr)}
+.evalhub .options button{line-height:1.5}
+.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}
+@media(max-width:390px){.evalhub .line{grid-template-columns:4.6em minmax(0,1fr)}}
