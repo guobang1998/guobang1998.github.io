@@ -1,0 +1,165 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>改的是取消订单，怎么知道库存也要测？从业务树到影响图 · 工程实践笔记</title><meta name="description" content="从取消订单出发，用队列走一遍影响图。拿掉一条边，再用独立清单找回漏掉的库存检查。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="改的是取消订单，怎么知道库存也要测？从业务树到影响图 · 工程实践笔记">
+ <meta property="og:description" content="从取消订单出发，用队列走一遍影响图。拿掉一条边，再用独立清单找回漏掉的库存检查。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><script defer src="/series.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-03">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-03"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 11</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>改的是取消订单，怎么知道库存也要测？从业务树到影响图</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　03 系统设计篇</p></div>
+<div class="evalhub" id="start">
+<small>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p>回归报告全绿。仓库同学的测试购物车里已经有 9 件，他把刚才取消的那一件加回来，想凑满 10 件。页面却说「最多只能买 9 件」。</p>
+<blockquote><p><b>开发</b>我只动了取消订单，仓库那边连一行都没碰。</p><p><b>测试</b>我搜了「取消」两个字，命中的用例全跑了。</p><p><b>面试官</b>那你们俩，谁去把最后一件商品找回来？</p></blockquote>
+<p>这里还假设购物车只校验数量，不会预占库存，也没有另设限购。这样「最多买 9 件」才是值得追的线索。</p><p>先别重跑。我要看的是那张全绿的报告里，<b>究竟有没有问过「还能卖几件」</b>。</p>
+<nav aria-label="本文速览"><a href="#tree">从业务树找人</a><a href="#walk">手算影响范围</a><a href="#code">用队列选题</a><a href="#lab">拿掉一条边</a><a href="#short">面试速看</a></nav>
+<section id="tree"><h2>先走一趟没出错的退单</h2>
+<p>仓库一共有 10 件货。A 单订了一件，仓库答应先给它留着，别人只能买剩下的 9 件。这叫预占。A 单先付 100 元，再付 60 元，钱已结清，没退过款，货还没出库。</p>
+<p>按本文约定，普通单可以取消。取消生效以后，账务退清 160 元，合成一笔也行。仓库松开原来的占用，那件货又能卖了。假设商品隔离，没有其他出入库，货架上从始至终摆着 10 件，变的是<b>可售数</b>，从 9 回到 10。</p>
+<p>把这个例子写成一次观察，先记原来的占用号、商品和仓，再按取消操作号查释放流水。库存回补如果异步完成，等到批准的观察点，再对同一仓的可售数。若只能在共享仓测试，另一单进货也能让 9 变成 10，这时要看原占用对应的流水和同一时窗的其他变动。只有一个总数就先记缺证。</p><p>于是我把用例库当成通讯录，给各组分题。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="交易目录里订单、资金、库存分属三个栏目，可横向滚动"><svg role="img" aria-label="交易目录里订单、资金、库存分属三个栏目" viewBox="0 0 360 294"><defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker></defs><g class="p"><rect class="box" x="84" y="5" width="192" height="66" rx="11"/><text x="180" y="31" class="top">交易</text><text x="180" y="55" class="sub">业务树</text></g><path class="arr" d="M180 71V98H61V137"/><path class="arr" d="M180 98V137"/><path class="arr" d="M180 98H299V137"/><g class="g"><rect class="box" x="5" y="139" width="112" height="66" rx="11"/><text x="61" y="165" class="top">订单</text><text x="61" y="189" class="sub">取消</text></g><g class="p"><rect class="box" x="124" y="139" width="112" height="66" rx="11"/><text x="180" y="165" class="top">资金</text><text x="180" y="189" class="sub">退款</text></g><g class="p"><rect class="box" x="243" y="139" width="112" height="66" rx="11"/><text x="299" y="165" class="top">库存</text><text x="299" y="189" class="sub">释放预占</text></g><text x="181" y="239" class="top">按「订单」往下找，只拿到取消。</text><text x="181" y="268" class="sub">右边两列各有自己的负责人。</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 1　这里的父子线表示归属。把库存用例搬到订单目录，还会碰到退款怎么放的问题。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>「取消」归订单组。「释放预占」在库存组，付款超时、商家关单也可能用到它。复制三份，下次库存组决定按仓检查，改一份漏两份。给每份都打「取消」标签能解决今天的搜索问题，可遇到禁止取消的订单，标签就说不清到底期望库存加一还是原样保留。</p>
+<p>我在树旁多写一句话。「这张订单<b>能取消，且原来占过货</b>，取消生效就应释放那笔占用。」把句子里的动作圈出来，条件写在箭头上，影响图就有了第一条通往仓库的路。</p></section>
+<section id="walk"><h2>同一个按钮，往两个方向走</h2>
+<p>给 A 再准备一张对照单 B。支付、数量、占用都相同，唯独 B 的履约已锁定。按这道题的约定，B 必须拒绝取消，维持原状态。锁定期间没有别的操作，钱和货都不许动。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="取消请求按锁定分流。普通单查退款与释放，再查可售。锁定单查拒绝和无副作用。，可横向滚动"><svg role="img" aria-label="取消请求按锁定分流。普通单查退款与释放，再查可售。锁定单查拒绝和无副作用。" viewBox="0 0 360 481"><g class="p"><rect class="box" x="79" y="4" width="202" height="66" rx="11"/><text x="180" y="30" class="top">提出取消</text><text x="180" y="54" class="sub">先看操作前的状态</text></g><path class="arr" d="M180 70V87H90V129"/><path class="arr" d="M180 87H270V129"/><text x="47" y="114" class="sub">允许</text><text x="313" y="114" class="sub">锁定</text><g class="g"><rect class="box" x="6" y="131" width="168" height="66" rx="11"/><text x="90" y="157" class="top">应取消</text><text x="90" y="181" class="sub">核订单终态</text></g><g class="r"><rect class="box" x="186" y="131" width="168" height="66" rx="11"/><text x="270" y="157" class="top">应拒绝</text><text x="270" y="181" class="sub">核原因与原状态</text></g><path class="arr" d="M55 197V255"/><path class="arr" d="M131 197V232H196V255"/><text x="29" y="231" class="sub">已付</text><text x="190" y="221" class="sub">有占用</text><path class="arr" d="M315 197v58"/><text x="275" y="230" class="sub">拒绝后</text><g class="g"><rect class="box" x="4" y="257" width="106" height="66" rx="11"/><text x="57" y="283" class="top">查退款</text><text x="57" y="307" class="sub">合计 160</text></g><g class="g"><rect class="box" x="123" y="257" width="106" height="66" rx="11"/><text x="176" y="283" class="top">查释放</text><text x="176" y="307" class="sub">原占用 1 件</text></g><g class="r"><rect class="box" x="241" y="257" width="115" height="66" rx="11"/><text x="298.5" y="283" class="top">查无变化</text><text x="298.5" y="307" class="sub">钱和预占</text></g><path class="arr" d="M176 323v57"/><text x="242" y="356" class="sub">回到可售池</text><g class="g"><rect class="box" x="86" y="382" width="180" height="66" rx="11"/><text x="176" y="408" class="top">查可售</text><text x="176" y="432" class="sub">隔离时 9 → 10</text></g><text x="180" y="471" class="sub">箭头表示检查义务怎样展开</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 2　左侧沿成功场景推预期，右侧沿拒绝场景找不该有的变化。两条路都要看仓库。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>读图时容易有个误会。箭头从「应取消」指向「查释放」，有人就等订单接口先返回成功，才把库存题加入计划。假如缺陷恰好把允许取消的单拒掉了，这道题就从报告里消失了。</p>
+<p>这里用<b>操作前的场景事实和已确认的规则</b>选题。等执行结束才拿到的是答案。A 被意外拒绝，先记下取消失败。库存仍在清单里，保留查到的实际状态；对需要取消成功才能验证的后续行为，注明前置受阻，别假装已经测过成功路径。</p>
+<h3>从一份改动到一张候选清单</h3>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="变更定位，按场景展开，匹配检查，检查遗漏，交给人确认，可横向滚动"><svg role="img" aria-label="变更定位，按场景展开，匹配检查，检查遗漏，交给人确认" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">变更定位</text><text x="180" y="54" class="sub">取消入口的分支判断变了</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">按场景展开</text><text x="180" y="156" class="sub">固定图 G3，分别代入 A 和 B</text></g><path class="arr" d="M180 70v34"/><text x="252" y="92" class="sub">请求节点</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">匹配检查</text><text x="180" y="258" class="sub">把触达的节点换成可取证的题</text></g><path class="arr" d="M180 172v34"/><text x="252" y="194" class="sub">路径和条件</text><g class="g"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">检查遗漏</text><text x="180" y="360" class="sub">跟已批准的最小回归集对表</text></g><path class="arr" d="M180 274v34"/><text x="252" y="296" class="sub">候选清单</text><g class="p"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">交给人确认</text><text x="180" y="462" class="sub">列出入选理由、缺口和所需样本</text></g><path class="arr" d="M180 376v34"/><text x="252" y="398" class="sub">补题或扩大</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 3　这次假设改动可能同时碰到允许与拒绝分支。 · 放大后可在图内左右滑动</figcaption></figure>
+<p><b>定位。</b>假设评审过的改动说明写着「调整取消资格判断」。变更定位模块依据入口映射，选「提出取消」为起点。即使存货服务没改，发送取消通知的条件也可能变。只改按钮上的标点、已核实与资格和事件无关，则先做显示和操作入口检查。只知道文件叫订单页，连改哪段都不知道，就保留原回归范围，等人确认。</p>
+<p><b>把一条边写到能追问的程度。</b>这份图有版本 G3。每条边写清起点、终点、成立条件、依据和适用范围。例如「应取消 → 查释放」用的是已核准的普通单规则，条件是原来占过货。另一条「查释放 → 查可售」要求这个仓的货释放就能直接再售。若仓库规定先回质检区，这条边必须换掉。</p>
+<p><b>方向。</b>改了取消入口，沿图往下找要观察的结果。换成共享的释放规则变了，还要先反查谁用它，找出普通取消、付款超时等入口，再各自往下算。反查只负责找候选起点。不能拿一条「释放」流水倒推用户一定点过取消。</p>
+<h3>白板上跑一圈，队列里还有谁？</h3>
+<p>图里右下角「查无变化」包含两道题。为便于手算，先保留一个节点，最后映射时再拆。把 A 的起点写在一张便签上，放到队尾。每次抽走队首那一张，把满足条件、从没排过队的下一站依次放到队尾。</p>
+<pre>取出             放进去       剩下的队列
+请求             应取消       [应取消]
+应取消           退款、释放   [退款, 释放]
+退款             无           [释放]
+释放             可售         [可售]
+可售             无           []
+
+把 A 换成 B
+请求             应拒绝       [应拒绝]
+应拒绝           无变化       [无变化]
+无变化           无           []</pre>
+<p>两边都付了钱，为什么第二轮没走到「查退款」？那条边从「应取消」出发。B 压根没排进这一站。它走的是「保持已支付，不发生退款」。把所有已付单直接连到退款成功，反而会把正确的拒绝判成少退 160 元。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="A 和 B 分别选出四项与三项检查，共两份独立场景，可横向滚动"><svg role="img" aria-label="A 和 B 分别选出四项与三项检查，共两份独立场景" viewBox="0 0 360 344"><text x="69" y="53" class="top">检查项</text><text x="195" y="53" class="g">普通 A</text><text x="303" y="53" class="p">锁定 B</text><path class="wire dot" d="M8 67H352"/><text x="69" y="101" class="">取消结果</text><text x="195" y="101" class="g">已取消</text><text x="303" y="101" class="p">拒绝</text><path class="wire dot" d="M8 122H352"/><text x="69" y="156" class="">成功退款</text><text x="195" y="156" class="g">160 元</text><text x="303" y="156" class="p">0 元</text><path class="wire dot" d="M8 177H352"/><text x="69" y="211" class="">原占用</text><text x="195" y="211" class="g">释放 1</text><text x="303" y="211" class="p">保留 1</text><path class="wire dot" d="M8 232H352"/><text x="69" y="266" class="">可售数</text><text x="195" y="266" class="g">9 → 10</text><text x="303" y="266" class="p">见注</text><text x="180" y="301" class="sub">B 的原占用仍在，另核库存无异动。</text><text x="180" y="329" class="sub">可售仍为 9，合在库存无变化项里。</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 4　同一个检查名可以落到相反的期望。两轮各用独立样本，不能把 A 取消再拿它扮 B。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>实际交付给执行层的是两份场景。普通单包含订单、退款、原占用释放、可售恢复四项。锁定单包含拒绝、无退款、库存无变化三项。两份各调用一次取消，后面的观察可共用同一次动作。<b>七个检查不需要取消七次。</b>拒绝场景要核对完整时窗内没有关联变动，否则先退再冲回，光看终值也能蒙混过关。</p></section>
+<section id="code"><h2>先用一个队列，看看哪里会算错</h2>
+<p>把刚才的便签翻成 Java。这里每次只算一张单，传入前已核对场景事实。<code>releasedByRule</code> 表示按规则应直接回可售池。<code>refuse</code> 节点直接绑定拒绝和两项无变化检查，代码把图 2 右边最后两个框合在了一起。</p>
+<details><summary>展开可运行的 Java 21 示例和预期输出</summary>
+<pre id="java">import java.util.*;
+
+class Impact {
+    record Edge(String to, String when) {}
+
+    static Set&lt;String&gt; select(
+            Map&lt;String, List&lt;Edge&gt;&gt; graph,
+            Set&lt;String&gt; facts) {
+        var queue = new ArrayDeque&lt;String&gt;();
+        var seen = new LinkedHashSet&lt;String&gt;();
+        queue.addLast("request");
+        seen.add("request");
+        while (!queue.isEmpty()) {
+            var node = queue.removeFirst();
+            for (var edge : graph.getOrDefault(node, List.of())) {
+                if (facts.contains(edge.when())
+                        &amp;&amp; seen.add(edge.to())) {
+                    queue.addLast(edge.to());
+                }
+            }
+        }
+        return seen;
+    }
+
+    public static void main(String[] args) {
+        var graph = Map.of(
+            "request", List.of(
+                new Edge("cancel", "allowed"),
+                new Edge("refuse", "locked")),
+            "cancel", List.of(
+                new Edge("refund", "paid"),
+                new Edge("release", "held")),
+            "release", List.of(
+                new Edge("stock", "releasedByRule"))
+        );
+        System.out.println(select(graph,
+            Set.of("allowed", "paid", "held", "releasedByRule")));
+        System.out.println(select(graph,
+            Set.of("locked", "paid", "held", "releasedByRule")));
+    }
+}</pre>
+<p>保存为 <code>Impact.java</code>，用 JDK 21 执行 <code>java Impact.java</code>。预期依次看到这两行。这里只算节点，输出还需要按上文的检查映射展开。</p>
+<pre>[request, cancel, refund, release, stock]
+[request, refuse]</pre></details>
+<p>关键的一行是 <code>seen.add(edge.to())</code>。集合第一次收下这个节点才把它放进队尾。比如图里再加一条从「应取消」直达「可售」的边，两条路都能找到可售，排队一次就够了。想解释两条理由，可以在满足条件时另存来源边，再判断是否入队。有回边时也能停住。</p>
+<p>这里藏着三个前提。每次选题都用新的集合。边的条件只依赖这张单预先定好的事实。走到同一个节点，后面的题也相同。只要其中一条不成立，按节点去重就可能删掉题。</p>
+<p>比如一单两行商品，东仓占 1 件，西仓占 2 件。把第一个「释放」放进已访问集合，第二个也只叫「释放」，西仓就没了。要么先明确这道题会枚举全部占用，要么给节点带上订单行、仓和占用号。两条路径合到一起时仍能辨认要查的是哪件货。</p>
+<p>再算一下代价。为每个起点预先按来源整理好出边，集合操作按均摊常数估算，一次固定场景要看触达的每个点和它的每条出边，约为 O(V + E)。切换到另一张订单，条件可能全变，重新算。小图用一份可审阅的关系清单和按起点分组的 Map 就能跑。多维护一个图库也不能替你发现没人登记的消费者。</p></section>
+<section id="lab"><h2>拆掉一条线，报告会怎么撒谎？</h2>
+<p>假设取消成功通知原本同时交给账务和仓库。某次整理清单时，仓库消费者漏登了。现在只删「应取消 → 查释放」，不动订单，看看哪些题从候选里掉了出去。</p>
+<div class="sandbox"><h3>选测推演 · 四种前提，一处断线</h3><small>本地按条件选题。前两项有原占用，第三项用另一张已付但确认无预占的对照单。</small>
+<div class="options"><button data-i="0">普通 A</button><button data-i="1">锁定 B</button><button data-i="2">确认无预占</button><button data-i="3">占用信息未知</button></div>
+<label><input type="checkbox" id="cut"> 从 G3 的演示副本拿掉「应取消 → 查释放」</label>
+<div aria-live="polite"><div class="line"><span>图上路径</span><b id="path"></b></div><div class="line"><span>图选题</span><b id="picked"></b></div><div class="line"><span>保底补题</span><b id="back"></b></div><p id="advice"></p></div></div>
+<p>普通 A 拿掉一条边，直接少了「释放」，连隔了一层的「可售」也没了。结果只剩订单和钱，两项都绿，开头那件卖不出去的商品就这样被漏掉了。这里让独立维护的取消回归清单兜底，它从获批验收条件里要求普通占货单核对原占用和可售。若这张清单也从同一份残图生成，两边会漏得整整齐齐。</p>
+<p>锁定 B 再断同一条边，仍要查库存有没有被误放。它靠拒绝分支选中。现在把开关关掉，换成「确认无预占」，想想一个程序员写死「取消成功，可售加一」会怎样。仓库凭空多出一件。这个对照用例要查<b>没有多放</b>，可以在保底清单中单列。</p>
+<p>最后点「占用信息未知」。代码里的集合只分存在与缺席，装不下这一问。进入遍历之前先查样本；仍查不到就把依赖该条件的题留作待确认，补数据或换获准样本后再定预期。把未知自动填成无预占，恰好会绕过最容易漏掉的那条路。</p>
+<h3>怎么知道下一次还会不会漏？</h3>
+<p>看这段推演时，别把「确认无预占」这张对照单算进 A、B 的分母。它专门用来推翻无条件加一的设计。交给执行层时还要区分两道题在同一场景里共用动作，还是分别需要新样本。</p><p>我会先拿一组由业务和测试一起列出的必查项，逐条写明正例和反例。图谱维护人只看变更与场景，先交候选，之后再揭开答案。上面 A、B 两单共七项，删边后图只找回五项。保底补齐后可以记录为「图选 5/7，补选 2，最终 7/7」。这是手算的教学分母，七项都选中也还没实际执行。</p>
+<p>第二轮专挑图没选中的题跑。例如无预占时故意让模拟仓库多放一件，看保底题能否报出来。再把变更换成共用退款金额计算，检查是否会把另一个入口的使用者漏掉。若映射过期、有新消费者，或根本定位不了改动，就放宽到相关领域回归，必要时跑全套，把扩选原因和未覆盖项写进候选报告。</p>
+<p>每次保留变更版本、图版本、场景前提、命中的边、被排除的理由和人工补题。人批准后才冻结为计划。模型可以帮忙从业务描述里提议一条新边，给它看「拒绝后也不能放库存」这个反例，比单让它多想几个测试点更容易验收。</p></section>
+<section id="short"><h2>找回最后那件货</h2>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="从一行改动到七项检查。归属，树上找负责人，传播，带着条件沿边走，反例，换成锁单，保持占用，漏边，比对独立清单再补题，可横向滚动"><svg role="img" aria-label="从一行改动到七项检查。归属，树上找负责人，传播，带着条件沿边走，反例，换成锁单，保持占用，漏边，比对独立清单再补题" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">从一行改动到七项检查</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="52" y="115" class="branch g">归属</text><text x="148" y="115" class="branch">树上找负责人</text><path class="arr" d="M19 161h24"/><text x="52" y="167" class="branch g">传播</text><text x="148" y="167" class="branch">带着条件沿边走</text><path class="arr" d="M19 213h24"/><text x="52" y="219" class="branch g">反例</text><text x="148" y="219" class="branch">换成锁单，保持占用</text><path class="arr" d="M19 265h24"/><text x="52" y="271" class="branch g">漏边</text><text x="148" y="271" class="branch">比对独立清单再补题</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>回到开头，我会先找 A 的原占用。如果它仍挂在已取消的订单上，就沿取消通知查到仓库消费记录。如果已经释放，再查可售计算和读到的时点。图能提醒我们去找哪几张单据。最后那件商品到底卡在哪一步，得由这些单据回答。</p>
+<details><summary>面试怎么用半分钟讲清？</summary><p>业务树按归属找负责人，影响图从改动出发，按场景条件选检查。普通已支付且占货的订单，取消后要看退款、原占用释放和可售恢复。锁单应拒绝，还要查没退钱也没放货。我会给每道题保留入选路径，用独立回归清单对照。映射不全或条件未知就扩选、补证，避免把图里没画的关系当成安全。</p></details>
+<details><summary>现在规定最多测两次，你选什么？</summary><p>若指两次取消操作，且风险集中在取消资格，选 A 和 B，各自收齐订单、资金和库存观测，能覆盖分支两侧。若这次改了预占判断，无预占对照的重要性上升，需要把挤掉哪项、遗漏什么写出来，请负责人决定扩预算还是接受缺口。</p></details>
+<details><summary>画完图可以拿它直接驱动接口调用吗？</summary><p>先把候选变成带样本、期望和观察点的题，经批准后交给运行控制层。箭头到达退款表示需要核对退款；如果测试程序顺手调用了退款写接口，就把本来应该由订单取消触发的结果给补出来了。</p></details>
+<details><summary>技术出处与示例边界</summary><p>可核对 Oracle Java SE 21 的 <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Deque.html">Deque，FIFO 对照表与 addLast、removeFirst</a>、<a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Set.html#add(E)">Set.add</a> 以及 <a href="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/LinkedHashSet.html">LinkedHashSet 的插入顺序与性能说明</a>。业务图、条件、保底项和样本均为本文设计，沿用<a href="/posts/evalhub-01">第 01 篇</a>的普通单与锁单。</p></details>
+<p>第二天重新打开昨天的选测报告，图上已经补回那条边。可昨天到底漏没漏？<a href="/posts/evalhub-04">下一篇，试着从数据库里查回昨天那张卷子。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-02" class="internal internal-link alias" data-slug="posts/evalhub-02"><span>上一篇 02</span>已经有测试管理工具了，为什么还要 EvalHub？</a><a href="/posts/evalhub-04" class="internal internal-link alias" data-slug="posts/evalhub-04"><span>下一篇 04</span>为什么一张任务表装不下历史？领域对象和表设计</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#tree">从业务树找人</a><a href="#walk">手算影响范围</a><a href="#code">用队列选题</a><a href="#lab">拿掉一条边</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+let active=0;
+const el=id=>document.getElementById(id);
+function run(){
+ const cut=el('cut').checked;
+ const locked=active===1,held=active===0;
+ const edges={请求:locked?['拒绝']:['取消'],取消:cut||!held?['退款']:['退款','释放'],释放:['可售']};
+ const seen=new Set(['请求']),queue=['请求'];
+ for(const from of queue)for(const target of edges[from]||[]){
+  if(!seen.has(target)){seen.add(target);queue.push(target)}
+ }
+ el('path').textContent=locked?'请求 → 拒绝':seen.has('释放')?'请求 → 取消 → 退款；取消 → 释放 → 可售':'请求 → 取消 → 退款';
+ el('picked').textContent=locked?'拒绝、无退款、库存无变化':queue.slice(1).join('、');
+ el('back').textContent=['原占用释放、可售恢复','无须补题','无占用时不得多放','保留两种库存预期，待查证'][active];
+ if(held&&!cut)el('back').textContent='无须补题';
+ if(active===3){
+  el('path').textContent='请求 → 取消 → 退款；库存分支待定';
+  el('picked').textContent='取消、退款，库存仍待核';
+ }
+ el('advice').textContent=[cut?'图选 2 项，独立清单追回 2 项。':'图选 4 项，检查同一张 A 单。','图选 3 项。拒绝分支独立检查库存。','预占明确为空，补查库存没有凭空增加。','前提未知，暂停定稿。先查原占用，不能按无预占处理。'][active];
+ document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+}
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{active=+b.dataset.i;run()});
+el('cut').onchange=run;
+run();
+
+})()
+</script></body></html>

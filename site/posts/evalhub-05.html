@@ -1,0 +1,223 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>天天说 Harness，它到底管哪一步？ · 工程实践笔记</title><meta name="description" content="一次取消，客户端发了两次请求。拆开评测 Harness 与 Agent Harness，用并发 SQL 和恢复控制台推演重启后该做什么。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="天天说 Harness，它到底管哪一步？ · 工程实践笔记">
+ <meta property="og:description" content="一次取消，客户端发了两次请求。拆开评测 Harness 与 Agent Harness，用并发 SQL 和恢复控制台推演重启后该做什么。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><script defer src="/series.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-05">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-05"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 11</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>天天说 Harness，<br>它到底管哪一步？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　05 内部架构与执行控制篇</p></div>
+<div class="evalhub" id="start">
+<small>从一张退款单学 AI 应用工程　·　白板设计推演<br>本篇是架构设计示例，不代表 EvalHub 现有实现。订单、对话和故障过程均为教学演绎。<br>本篇是一次平行推演，沿用 R8 和 K17 这两个代号。第 04 篇那次运行已退清 160 元。文末只退了 100 元、缺少库存凭证的情形，是另设的反例。</small>
+<blockquote><p><b>面试官</b>你们做 AI 评测，怎么防止 Agent 把订单取消两次？</p><p><b>我</b>在提示词里写清楚，取消工具只能调用一次。</p><p><b>面试官</b>它听话得很，真就调用了一次。</p></blockquote>
+<p>我刚准备点头，他把日志往前推了推。</p>
+<pre aria-label="模拟故障日志">模型　提出取消 A 单　　1 次
+客户端　发出取消请求　2 次
+订单系统　实际生效　　　？</pre>
+<p>坏了。这次模型有不在场证明。</p>
+<p>第一条请求发出去，订单系统办完了事，回包却丢了。执行器以为网络不好，自己又发了一次。两次请求到底生效几次，光看这三行还不知道。这里的两次发送来自客户端的实际发送记录，不能从任务表里的尝试号倒推。</p>
+<p>更麻烦的是，假如把自动重试关掉，刚发完第一条请求，执行器就停电了。重启以后，屏幕上有个「继续」按钮。<b>你敢点吗？</b></p>
+<nav aria-label="本文速览"><a href="#where">看分工图</a><a href="#inside">拆评测架构</a><a href="#agentloop">看模型循环</a><a href="#race">看并发 SQL</a><a href="#lab">推演恢复决策</a><a href="#short">面试速看</a></nav>
+<section id="where"><div class="tag">先找人　/　谁有权说继续</div><h2>把模型拔掉，问题还在吗？</h2>
+<p>还在。把大模型换成最老实的 Java 定时任务，照着表里的步骤往下跑，一样会遇到回包丢失。那我们先不争论哪个模型更聪明，看看一次取消到底经过哪些手。</p>
+<p>沿用总览的例子：A 单付了两笔，100 元和 60 元。测试人员批准的第 7 版计划允许在测试环境取消这张单，再核对订单、退款和库存。没有批准补退，也没有批准换一张单试试。</p><figure><div class="drawing"><svg viewBox="0 0 380 404" role="img" aria-label="Agent 提议，已审批计划限制范围；控制层调执行器并按观测组织判定。">
+<defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker></defs><path d="M89 70V107" class="arr"/><path d="M291 70V107" class="arr"/><path d="M94 181V233" class="arr"/><path d="M284 233V181" class="arr"/><path d="M192 265H228" class="arr"/><path d="M301 297V343" class="arr"/>
+<g class="p"><rect class="box" x="6" y="6" width="166" height="64" rx="11"/><text class="top" x="89.0" y="34.0">Agent</text><text class="sub" x="89.0" y="55.0">建议取消 A 单</text></g>
+<g class="g"><rect class="box" x="208" y="6" width="166" height="64" rx="11"/><text class="top" x="291.0" y="34.0">人工确认</text><text class="sub" x="291.0" y="55.0">只准测 A · 第 7 版</text></g>
+<g class="g"><rect class="box" x="22" y="108" width="336" height="72" rx="11"/><text class="top" x="190.0" y="140.0">评测 Harness · 控制核心</text><text class="sub" x="190.0" y="161.0">核准范围　记录进度　决定下一步</text></g>
+<text class="sub" x="53" y="211">派动作</text><text class="sub" x="328" y="211">回传证据</text><g class="p"><rect class="box" x="6" y="234" width="184" height="62" rx="11"/><text class="top" x="98.0" y="261.0">执行器</text><text class="sub" x="98.0" y="282.0">发请求、查结果</text></g>
+<g class="g"><rect class="box" x="230" y="234" width="144" height="62" rx="11"/><text class="top" x="302.0" y="261.0">观测记录</text><text class="sub" x="302.0" y="282.0">本轮本单</text></g>
+<g class="g"><rect class="box" x="230" y="344" width="144" height="53" rx="11"/><text class="top" x="302.0" y="366.5">判定器</text><text class="sub" x="302.0" y="387.5">按规则核对</text></g>
+<path d="M96 296V342" class="arr"/><path d="M145 342V298" class="arr"/>
+<g class="r"><rect class="box" x="15" y="343" width="139" height="54" rx="11"/><text class="top" x="84.5" y="376.0">订单系统</text></g>
+<text class="sub" x="191" y="325"></text>
+</svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 1　先看角色。图里的 Agent 是可选的评测助手。订单系统返回事实，执行器负责采集；箭头表示数据流，不要求拆成独立服务。</figcaption></figure>
+
+<p>Agent 可以说：「再查一下库存。」它还可以建议：「差了 60 元，要不要补退？」前一句是计划内的观察，后一句会改变被测结果。真让它帮忙把钱补齐，这场考试就变成了监考老师替学生改卷子。</p>
+<p>所以工具请求到了服务端，先从已批准的步骤里取出允许的动作、对象和环境，和模型建议逐项比对。不能因为模型传来一个 <code>approved: true</code> 就免检。然后核对当前权限，最后才把限定过的指令交给执行器。<b>被测系统仍要在接收动作时校验权限。</b>否则检查完到真正写入的间隙，权限仍可能发生变化。</p>
+<p>这里先把名字讲准。图 1 绿色长框只画了<b>评测 Harness 的控制核心</b>。把计划装进来、让执行器跑、收集观测、调用判定器、汇总报告，这一整套才是本文说的 Evaluation Harness。它可以调用另一个系统，也可以把其中一些部件做成自己的模块。</p></section>
+<section id="inside"><div class="tag">打开方框　/　评测 Harness</div><h2>把 Java 工程交给你，第一刀从哪儿切？</h2>
+<blockquote><p><b>我</b>写一个 run 方法。取消订单，查退款，查库存，生成报告。</p><p><b>面试官</b>行。你先去吃饭。回来时它卡在第二行，换台机器接着跑。</p></blockquote>
+<p>麻烦了。刚才我拿代码行号当进度条，机器一换，连进度条都没了。</p>
+<p>换个办法。让一段程序只负责回答：<b>根据这轮已经知道的事实，下一步允许做什么？</b> 另一段程序才真的去发请求。这样就算订单接口关了，我们也能单独验证前一段会不会乱发指令。</p><figure><div class="drawing"><svg class="inside" viewBox="0 0 360 511" aria-label="评测 Harness。任务装载器交付计划。调度器扫描运行库，到点唤醒编排器。编排器保存进度和下次查证时间，候选动作经策略检查再交执行器。观测返回编排器，收齐或到期后判定。" role="img">
+<g class="g"><rect class="box" x="15" y="4" width="170" height="63" rx="10"/><text x="100" y="30" class="top">任务装载器</text><text x="100" y="54" class="sub">计划 v7 · 测试单 A</text></g>
+<g class="p"><rect class="box" x="207" y="4" width="150" height="63" rx="10"/><text x="282" y="30" class="top">调度器</text><text x="282" y="54" class="sub">扫描运行库</text></g>
+<path class="arr" d="M41 68V150"/><text class="sub" x="119" y="95">版本、样本、限额</text>
+<path class="arr" d="M282 68V126H167V150"/><text class="sub" x="225" y="117">到点唤醒</text>
+<g transform="translate(0 44)"><path class="arr" d="M208 129H237"/><path class="arr" d="M238 155H209"/><path class="arr" d="M104 172V215"/><path class="arr" d="M104 281V326"/><path class="arr" d="M204 359H239"/><path class="arr" d="M346 326V248H219V186H168V173"/><path class="arr" d="M15 140H6V439H28"/><text class="sub" x="150" y="202">候选动作</text><text class="sub" x="154" y="310">核准指令</text><text class="sub" x="295" y="237">回传事件</text><text class="sub" x="288" y="273">结果 / 超时</text><text class="sub" x="75" y="408">收齐或到期</text><g class="g"><rect class="box" x="15" y="107" width="192" height="65" rx="10"/><text x="111.0" y="135.5" class="top">编排器 / 状态机</text><text x="111.0" y="157.5" class="sub">存进度与下次查证时间</text></g><g class="p"><rect class="box" x="239" y="107" width="118" height="65" rx="10"/><text x="298.0" y="135.5" class="top">运行库</text><text x="298.0" y="157.5" class="sub">进度与凭证</text></g><g class="r"><rect class="box" x="19" y="216" width="180" height="65" rx="10"/><text x="109.0" y="244.5" class="top">策略检查</text><text x="109.0" y="266.5" class="sub">范围、权限、预算</text></g><g class="p"><rect class="box" x="18" y="327" width="185" height="63" rx="10"/><text x="110.5" y="354.5" class="top">执行器 / 适配器</text><text x="110.5" y="376.5" class="sub">发指令或只读查询</text></g><g class="p"><rect class="box" x="240" y="327" width="116" height="63" rx="10"/><text x="298.0" y="354.5" class="top">观测采集</text><text x="298.0" y="376.5" class="sub">核对归属</text></g><g class="g"><rect class="box" x="30" y="415" width="323" height="48" rx="10"/><text x="191.5" y="445.0" class="top">判定与汇总 · 规则 + 本轮证据</text></g></g></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 1A　右上角的唤醒只提醒编排器重新读状态，不能绕过策略检查直接发请求。把图 1 的控制核心展开，并画回它依赖的执行、取证和判定模块。顺着中间往下看一次调用，沿右边回到编排器。左边这条路只负责收尾。图中省略了被测系统，执行器与它的往返见图 1。</figcaption></figure>
+<h3>顺着图跑通一张正常的单</h3>
+<p>先假设没有故障。测试人员点运行，<b>任务装载器</b>拿到已批准的第 7 版，给这轮运行起名 R8。它先确认测试单 A 属于这个隔离环境，保留两笔支付和库存基线，再把验收要求、工具范围、截止时间存成一份快照。样本已被别的用例取消，就停在准备阶段，别捡别人的成绩。</p>
+<p><b>编排器</b>读出 R8，发现第三步 S3 的前置条件都满足了，提出「取消 A 单」。这句话和「马上发 HTTP」之间，还隔着一道门。</p>
+<p><b>策略检查</b>拿候选动作对照第 7 版，也看现在的权限和剩余预算。允许取消 A 单，不代表允许补退 60 元。拒绝时把原因记进 R8，执行器收不到写指令。计划固定，是为了知道考的是哪张卷子；权限实时查，是因为工牌随时可能失效。</p>
+<p>通过检查，执行器成功领取 S3 后，<b>适配器</b>把「取消 A 单」翻成订单系统认得的请求。<b>采集器</b>把回执连同运行号、步骤号、订单和来源存下来。编排器见到可核对的成功回执，才安排查退款和查库存。两项互不依赖，能并行；不同运行不能共用同一张会被修改的测试单。</p>
+<p>假设到结算点，账本显示一笔成功退款 160 元，库存也已按预期回补。<b>判定器</b>拿本轮证据和第 7 版规则对照。规则要求全额退清，允许合并退款，所以两笔支付、一笔退款，照样能过。汇总器保存每一项的依据，再出整轮报告。</p>
+<h3>运行库里，到底谁说了算？</h3>
+<p>如果让我先写一个小规模版本，我会用一个 Java 应用、一套关系库，把上面的框做成模块。拆模块是为了让<b>谁能改什么</b>变得清楚，不必先拆成一堆微服务。</p>
+<p>拿运行库里的三类记录举例：<b>计划快照</b>回答「应该怎样」，运行中不覆盖；<b>步骤进度</b>回答「跑到哪了」，只有编排器能按允许的路径推进；<b>观测记录</b>回答「真的发生了什么」，采集器追加原始凭证，判定器读它，不能改它。若查到新证据，保留原报告，另出带依据的新修订。</p>
+<blockquote><p><b>面试官</b>听起来合理。现在我把取消接口的回包拔了。哪一个框要改？</p></blockquote>
+<p>先看同一个起点，换一条消息。下面是设计推演，不是线上日志。</p>
+<pre>起点：R8 / S3 有客户端发送记录，正在等结果
+
+收到可核对的成功回执
+  → 标记取消完成 → 查退款和库存
+
+只收到客户端超时
+  → 标记待查证 → 只读查原操作
+
+收到上轮 R7 的成功回执
+  → 隔离错轮证据 → 不推进 R8</pre>
+<p><b id="wake">谁把闹钟拨到下一分钟？</b> 适配器只报告「等超时了」。编排器在运行库的同一次事务中，把步骤转成「待查证」，写入下次查证时间。比如 10:00 超时，约好 10:01 再查。机器在 10:02 才重启，也不能漏掉这一笔。调度器启动时和运行期间定时扫描运行库，找出仍待查证、下次查证时间已经到达或早于当前时间的步骤，按运行号和步骤号唤醒编排器。</p>
+<p>编排器重新读取 R8 / S3，确认仍该查证，检查只读权限、期限和预算后，让执行器按原操作号查结果。重复唤醒时若这一步已经完成，就不再派动作。查到已成功，保存凭证再查账。暂时查不到或仍在处理，预算允许就由编排器写回下次查证时间，否则交人工。唤醒本身不给任何读写权限。<b>调度器决定什么时候醒，状态机决定醒了干什么。</b></p>
+<p>如果系统在记录超时之前就断电了呢？那就没有超时事件可消费。领取时还要把等待期限存进运行库。调度器扫描时也要找出超过等待期限、却没有结果的在途步骤。编排器核对当前领取代次和状态，再把它们转入待查证，安排只读查询。超期只是查证的理由，不是再发一次的许可。</p></section>
+<section id="agentloop"><div class="tag">再放大一层　/　Agent Harness</div><h2>等等，刚才整个流程，模型去哪了？</h2>
+<p>恭喜你发现了这张图里最省钱的地方。计划已经写死「取消、对账、查库存」，按图跑就够了。只有在需要模型根据刚拿到的材料决定下一步查什么时，我们才给它一个工具循环。</p>
+<p>比如这次让一个只读助手帮忙解释退款差异。外层把「分析 A 单」当成一个步骤，里面却可能有好几轮模型调用。<b>让模型能看材料、选工具、拿到结果再决定怎么做的运行环境，叫 Agent Harness。</b></p><figure><div class="drawing"><svg class="inside" viewBox="0 0 360 470" role="img" aria-label="第一轮与每次工具结果或拒绝反馈都经过上下文组装和预算准入。额度不足停止，获准后才调用模型。控制器区分正常交卷和工具提议。">
+<g class="p"><rect class="box" x="6" y="5" width="188" height="62" rx="10"/><text class="top" x="100" y="31">上下文组装</text><text class="sub" x="100" y="53">目标、工具、已知事实</text></g>
+<g class="p"><rect class="box" x="6" y="97" width="188" height="62" rx="10"/><text class="top" x="100" y="123">预算准入</text><text class="sub" x="100" y="145">每轮调用前检查</text></g>
+<g class="r"><rect class="box" x="229" y="97" width="106" height="62" rx="10"/><text class="top" x="282" y="123">额度不足</text><text class="sub" x="282" y="145">停止调用</text></g>
+<g class="p"><rect class="box" x="6" y="196" width="188" height="62" rx="10"/><text class="top" x="100" y="222">调用模型</text><text class="sub" x="100" y="244">给出回答或提议</text></g>
+<g class="g"><rect class="box" x="6" y="296" width="188" height="62" rx="10"/><text class="top" x="100" y="322">循环控制器</text><text class="sub" x="100" y="344">解析模型输出</text></g>
+<g class="g"><rect class="box" x="229" y="296" width="106" height="62" rx="10"/><text class="top" x="282" y="322">最终回答</text><text class="sub" x="282" y="344">正常交卷</text></g>
+<g class="r"><rect class="box" x="6" y="402" width="188" height="62" rx="10"/><text class="top" x="100" y="428">工具网关</text><text class="sub" x="100" y="450">核预算和权限</text></g>
+<path class="arr" d="M100 67V96"/><path class="arr" d="M194 128H228"/><path class="arr" d="M100 159V195"/><path class="arr" d="M100 258V295"/><path class="arr" d="M194 327H228"/><path class="arr" d="M100 358V401"/><path class="arr" d="M194 433H350V36H195"/>
+<text class="sub" x="146" y="182">获准</text>
+<text class="sub" x="150" y="386">工具提议</text>
+<text class="sub" x="274" y="407">结果或拒绝</text>
+<text class="sub" x="274" y="58">回到上下文</text>
+</svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 1B　首轮就要过预算关。工具结果或拒绝原因回到上下文，下次调用前再过一遍。额度不足记为停止，只有拿到最终回答才记为正常交卷。</figcaption></figure>
+<p><b>第一轮。</b>组装器备好任务、订单 A、两笔支付和允许使用的只读工具。循环控制器先核对调用预算，额度足够才请模型答题。模型提出「查退款流水」。循环控制器确认这轮还有预算，工具网关校验订单范围，通过后调用查询接口。</p>
+<p><b>第二轮。</b>组装器把上轮的查询请求和对应结果一起带回来：「成功退款一笔，160 元。」再过一次预算准入，获准后模型才能解释为什么笔数不一致。外层仍拿独立采集的账本判定，不把这句解释当退款凭证。</p>
+<p>把结果改成「只退了 100 元」。模型要是提议补退，网关就拒绝，并把拒绝原因带回上下文。下一轮照样先查预算，额度不足就停止，不再调用模型。如果这时真把 60 元补齐，评测助手就从监考老师变成了替考选手。</p>
+<p>两层的分界可以用一个问题来记：<b>助手已经回答完了，但库存还没查，谁得继续干活？</b> 是外层评测程序。内层对话结束，只能说明这个助手交卷了。</p>
+<details><summary>如果考的就是客服 Agent，两个框怎么摆？</summary><p>上文的只读助手是评测方用来解释差异的辅助工具。换成测试客服 Agent 时，客服的模型、上下文和工具循环一起成为被测对象。评测方准备隔离订单，提交用户请求，记录客服可观测的行为，再独立查账。不能让外层替客服取消一次，再夸客服做得好。</p></details>
+<p>回到外层。刚才说「只读查原操作」说得轻巧，机器都换了，拿什么让订单系统认出上一次取消？</p></section>
+<section id="operation"><div class="tag">再找单　/　让重启后的程序有据可查</div><h2>先写数据库，还是先调接口？</h2>
+<p>按平常写业务的习惯，很容易先调取消接口，成功后把回执号存到库里。看起来顺得很。现在拿张纸，把「成功后」三个字后面的内容全部盖住。</p>
+<p>对方已经取消了，本地却连拿什么去问都不知道。重启后的程序要查的是「刚才那次取消怎么样了」，光凭「A 单现在已取消」不够。万一是客服在同一时刻取消的呢？</p>
+<p>给这次取消操作一个发出之前就知道的名字，叫 <b>K17</b>。先和目标服务约好：它认这个号，能按号查处理结果，也能在约定范围和期限内识别重复请求。没这份约定，K17 就只是写在自己笔记本上的号码。</p><figure><div class="drawing"><svg viewBox="0 0 380 389" role="img" aria-label="第一次取消被订单系统执行，响应丢失，重启后按原号查到成功。">
+<text class="top" x="54" y="24">控制层</text><text class="top" x="190" y="24">执行器</text><text class="top" x="326" y="24">订单系统</text><path d="M54 38V382M190 38V382M326 38V382" class="wire dot"/>
+<g class="g"><rect class="box" x="3" y="48" width="171" height="43" rx="11"/><text class="top" x="88.5" y="75.5">先登记 K17</text></g>
+<path d="M54 133H189" class="arr"/><path d="M190 183H325" class="arr"/><path d="M326 299H191" class="arr"/><path d="M190 348H55" class="arr"/>
+<text x="121" y="123">允许发送</text><text x="258" y="173">取消 K17</text><text class="g" x="323" y="208">已取消</text><path d="M326 233H249" class="wire dot"/>
+<text class="top r" x="235" y="239">×</text><text class="r" x="122" y="234">响应丢了</text><text class="top" x="119" y="265">重启：查 K17</text><path d="M54 274H189" class="arr"/><path d="M190 274H325" class="arr"/>
+<text class="g" x="258" y="323">原操作成功</text><text class="g" x="124" y="371">继续查账</text>
+</svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 2　重启后再发的是查询，不是第二次取消。为突出故障点，省略了账务、库存查询和权限校验。</figcaption></figure>
+
+<p>放大图里的第一步。假设在装载已批准的计划时，就为这次运行的第三步建好了下面这行记录，操作号和参数不再跟着模型回答变化。</p>
+<pre>run_id       R8       本次运行
+step_id      S3       取消这一步
+plan_rev     7        批准的版本
+target       测试环境 / 订单 A
+action       cancel   不含补退
+op_key       K17      本次业务动作
+state        READY    尚未领取
+attempt      0        尚未领取</pre>
+<p>这几个编号常被揉成一个 requestId。真到查账的时候，你会发现它们回答的是不同问题。</p>
+<p>「我们在复盘哪场考试？」看 R8。「出问题的是哪一步？」看 S3。「订单系统认不认得刚才那件事？」看 K17。若确认允许重试，第二次领取提交后，尝试号从 1 变成 2，<b>操作号还是 K17</b>。换个号去重试，等于排队领了张新号，还怪柜台不认识你。</p>
+<p>反过来，修了代码后另开一次复测，要用隔离的新样本和新的操作号。一直复用 K17，目标端很可能直接把旧回执还给你——你以为新版本跑得又快又稳，其实它根本没考。</p></section>
+<section id="race"><div class="tag">往下钻一层　/　并发</div><h2>两台机器都看见 READY，谁先动手？</h2>
+<p>你说我查一下状态，没跑过才发。没毛病，直到甲和乙同时查完，读到的都是 READY。两个人都很守规矩，然后整整齐齐地发了两次。</p>
+<p>把「有没有资格」和「把资格领走」放在同一次条件更新里。以 PostgreSQL 17、Read Committed 隔离级别为例。这里假设同一运行的同一步只有一行，操作号已持久化且不可变，下面只演示首次领取的显式短事务，不代替授权。</p>
+<pre aria-label="条件更新演示 SQL">BEGIN ISOLATION LEVEL READ COMMITTED;
+UPDATE eval_step
+   SET state = 'IN_FLIGHT',
+       attempt = attempt + 1
+ WHERE run_id = 'R8'
+   AND step_id = 'S3'
+   AND plan_rev = 7
+   AND state = 'READY'
+RETURNING op_key, attempt;
+-- 返回一行时，在本事务内记录尝试（略）
+COMMIT;</pre><figure><div class="drawing"><svg viewBox="0 0 380 396" role="img" aria-label="甲更新返回一行时尚未提交。乙等待。甲提交成功才领取成立，乙重检条件返回零行。甲若回滚，乙可能胜出。">
+<g class="p"><rect class="box" x="86" y="5" width="208" height="62" rx="10"/><text class="top" x="190" y="31">同一行 READY</text><text class="sub" x="190" y="53">甲、乙分别开启短事务</text></g>
+<g class="g"><rect class="box" x="5" y="104" width="173" height="62" rx="10"/><text class="top" x="91.5" y="130">甲更新返回一行</text><text class="sub" x="91.5" y="152">RETURNING · 未提交</text></g>
+<g class="p"><rect class="box" x="202" y="104" width="173" height="62" rx="10"/><text class="top" x="288.5" y="130">乙更新等待</text><text class="sub" x="288.5" y="152">等甲的事务结束</text></g>
+<g class="g"><rect class="box" x="5" y="210" width="173" height="62" rx="10"/><text class="top" x="91.5" y="236">甲提交成功</text><text class="sub" x="91.5" y="258">领取成立，发送未知</text></g>
+<g class="p"><rect class="box" x="202" y="210" width="173" height="62" rx="10"/><text class="top" x="288.5" y="236">乙重检条件</text><text class="sub" x="288.5" y="258">已在途，不符 READY</text></g>
+<g class="r"><rect class="box" x="202" y="324" width="173" height="62" rx="10"/><text class="top" x="288.5" y="350">乙返回零行</text><text class="sub" x="288.5" y="372">没领到，不发请求</text></g>
+<path class="arr" d="M135 67V82H91V103"/><path class="arr" d="M245 67V82H288V103"/><path class="arr" d="M91 166V209"/><path class="arr" d="M288 166V209"/><path class="arr" d="M178 241H201"/><path class="arr" d="M288 272V323"/>
+<text class="sub" x="139" y="192">提交</text>
+<text class="sub" x="333" y="192">等到提交</text>
+<text class="sub" x="91" y="340">若甲回滚</text>
+<text class="sub" x="91" y="364">乙仍可能领到</text>
+</svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 3　甲的 UPDATE … RETURNING 先返回一行，事务还没提交。提交成功才算领到，仍不能证明已经发送。Read Committed 下乙等到甲提交，重检条件后返回零行。甲若回滚，乙仍可能胜出。</figcaption></figure>
+
+<p>最关键的不是谁先查，更不是谁的线程跑得快。甲的 UPDATE 已返回一行，事务尚未提交，乙的更新会等。甲一提交，乙就要拿更新后的行重新检查 <code>WHERE</code>。这时状态已经是 IN_FLIGHT，不再是 READY，所以乙一行也拿不到。</p>
+<p>甲也不能看见 RETURNING 有结果就立刻发。这里的 <code>attempt</code> 是领取时分配的尝试号，<code>IN_FLIGHT</code> 只证明领取已提交，不能证明客户端已经发出请求。要把尝试记录和领取状态放在同一个短事务里，<b>确认提交成功</b>，发送前再核准权限和任务状态。提交结果不明就先回查，别猜。网络调用放在事务外，不能指望回滚本地数据库能让远端撤回取消。</p>
+<blockquote><p><b>面试官</b>那不就结束了？只有甲能发。</p><p><b>我</b>只解决了甲、乙同时抢这一次。甲的 HTTP 客户端要是自己重发，根本不会回来再执行这条 SQL。</p></blockquote>
+<p>所以还要检查客户端、网关和任务队列各自的重试设置。对这个写动作，示例选择关掉未受控的自动重发，把重试决策收回控制层。目标端则要把去重记录和业务变更可靠地绑定起来。比如在同一个数据库事务里，先按调用方和操作号占住唯一记录，再变更订单、保存结果，一起提交。同号换参数要拒绝。</p>
+<p>如果取消还要异步通知支付系统，订单库的事务到这里就结束了。即使订单只取消一次，也不能据此保证下游只退一次。支付侧仍需要识别同一笔退款意图，最后还要查账。</p>
+<p id="retry"><b>上面的 SQL 只领 READY，尝试 2 从哪里来？</b> 执行者申请重试。编排器核实目标端的终止证据，确认前次未执行、也不会晚到生效。暂时查不到，仍待查证。原号 K17 还有效、参数不变、权限和重试策略都允许且预算充足，才准同号重领。</p>
+<p>编排器用预期状态和代次做条件更新，把 K17 从「待查证、代次 1」原子地推进到「在途、代次 2」，同一短事务记下这次尝试。提交成功，申请者才领到尝试 2。旧代次或重复唤醒再来，条件已不满足，更新零行，不发请求。赢家发送前再核权。</p></section>
+<section id="lab"><div class="tag">故障现场　/　你来决定下一步</div><h2>库里明明写着「在途」，请求也可能没出门？</h2>
+<p><b id="timelines">把同一张单放进两个平行的故障现场。</b> 两边都已经提交领取事务，运行库里都是 IN_FLIGHT、尝试号 1、没有回执。</p>
+<h3>甲 · 发送前断电</h3>
+<ol><li>10:00:00　领取 S3 提交，操作号 K17。</li><li>10:00:01　进程断电，客户端还没发出请求。</li><li>恢复后只能先查 K17。此时即便查不到记录，也不能据此认定原尝试绝不会晚到。</li></ol>
+<h3>乙 · 远端成功，回包丢失</h3>
+<ol><li>10:00:00　同样领取 S3，操作号仍是 K17。</li><li>10:00:01　客户端发出一次取消。订单系统已经提交，回包在路上丢了，执行器随后断电。</li><li>恢复后按 K17 查到成功，保存回执并继续查账，不再发取消。</li></ol>
+<p>站在旁观者的位置，甲发了零次，乙发了一次。换回恢复程序的视角，<b>只看领取记录，两个现场分不出来。</b> 尝试号回答领到了第几次机会。要数实际发出几次，得查按操作号关联的客户端发送证据；要数生效几次，得查目标端的业务变更凭证。证据不全就保留未知。</p>
+<p>所以，超时只说明我们没按时拿到答案。恢复程序发现执行者失联，就把这一步从正常发送队列里隔开，转到「待查证」。<b>接下来要做的事，取决于能从对方那里问出什么。</b></p>
+<div class="sandbox"><h3>恢复控制台 · R8 / S3</h3><small>交互推演，不发网络请求。假设仍有只读权限、计划未变、还有一次重试预算。假设申请时状态和代次仍匹配，符合条件时领取事务提交成功。两条时间线都从待查证开始。仅凭尝试号 1 无法确定已发送几次。切换查证结果，看看「继续」会如何决策。</small>
+<div class="options" role="group" aria-label="选择查证结果"><button data-i="0">原操作成功</button><button data-i="1">暂时查不到</button><button data-i="2">仍在处理</button><button data-i="3">确定未执行</button></div>
+<label><input id="revoked" type="checkbox"> 运行期间，写权限被收回</label>
+<label><input id="expired" type="checkbox"> 原操作号已过去重有效期</label>
+<div aria-live="polite"><div class="line"><span>本地记录</span><b>K17 · 尝试号 1 · 待查证</b></div><div class="line"><span>查证结果</span><b id="query"></b></div><div class="line"><span>按下继续</span><b id="next"></b></div><div class="line"><span>拟新增写请求</span><b id="count"></b></div><p id="reason"></p></div></div>
+<p>先选「暂时查不到」，再换成「确定未执行」。听起来只差几个字，工程上却差一份承诺。前者可能只是读到了落后的副本；后者在这个例子里特指：目标端明确确认原尝试没有生效，也不可能晚到生效，并允许原号再次提交。</p>
+<p>再勾上「写权限被收回」。昨天签过字，今天就能替人动钱吗？当然不行。不过只读权限还在，原来的结果照样值得查回来。</p>
+<details><summary>既然服务端保证幂等，为什么还要先查询？</summary><p>不是所有接口都必须先查。如果对方明确承诺在有效期内，对相同调用方、相同操作号、相同参数的重复请求最多生效一次，且能返回等价结果，授权和预算允许时，同号重发也可以是恢复手段。</p><p>这里选择保守策略，因为评测还关心原尝试是怎么结束的。先留住原始现象，再决定是否补跑。代价是多一次查询，有时还得等人工。没有查询接口、没有可靠去重承诺时，不能用反复点取消来试探上次成没成功。</p></details>
+<details><summary>甲只是卡住了，乙接管后，甲又醒了呢？</summary><p>只靠「超过一分钟」不能证明甲死了。回写本地结果时，把领取代次也放入条件，例如只允许当前代次把在途改为完成。旧执行者回来的结果可以留作核对，但不能覆盖新状态。</p><p>这挡不住甲已经握在手上的外部请求。若目标服务能核验递增的执行代次，可拒绝已经过时的写入；同一业务动作仍需按稳定操作号去重。若对方两样都不支持，就不能只靠本地换一个锁，宣称远端绝不会重复执行。</p></details></section>
+<section id="result"><div class="tag">回到原题　/　别提前庆祝</div><h2>查到「取消成功」，这道题给几分？</h2>
+<p>面试官终于把 K17 的回执拿出来了。订单确实取消了。接着，他又抽出一张账单。</p>
+<pre>订单系统　A 单已取消，操作 K17
+支付流水　100 元、60 元，均成功
+退款流水　截至约定结算点仅成功 100 元
+账务记录　净收 60 元
+库存流水　本轮未采集</pre>
+<p>假设流水完整、无其他调账。现在可以把执行步骤记为「取消已完成」。但按批准的全额退款规则，退款检查失败；库存缺证，不能断言仓库没有回补。<b>同一份报告里，动作成功、退款失败、库存未知，可以同时成立。</b></p>
+<p>这也解释了为什么不给模型一个「把任务做成功」的无限目标。它要是发现还差 60 元，顺手补退，再去查账，结果倒是漂亮了。可我们想测的恰恰是：没人帮忙的时候，取消订单这件事本身有没有把钱退够。</p>
+<h3>要我验收这个设计，我会挑三个时间点拔电源</h3>
+<p><b>领取事务提交后、请求发出前。</b>确认旧步骤没有被普通任务直接重领，恢复时能找回 K17。目标端没有给出明确结论前，不能悄悄生成新号。</p>
+<p><b>目标端提交后、回包抵达前。</b>让目标端记下收到的请求数和真正生效的次数。重启后查回成功凭证，再重启一次；这个例子里，两次恢复都不应额外发送取消，最终只出现一次取消效果。</p>
+<p><b>已保存取消凭证、生成报告前。</b>重启只续跑获准的取证与判定。故意让库存查不到，再塞进一条上轮的正确库存，确认这轮仍然标缺证。</p>
+<p>这些是验收用例，不是已运行的测试结果。只看最后订单显示「已取消」，这三个故障点都可能看起来没毛病。得同时看请求、业务效果和报告，才知道恢复有没有做对。</p></section>
+<section id="short"><div class="tag">合上电脑前　/　看图复述</div><h2>现在，那个「继续」按钮敢点了吗？</h2><figure><div class="drawing"><svg class="branches" viewBox="0 -6 380 287" role="img" aria-label="Harness 复述图：版本定范围，动作靠授权，超时先查证，结论看事实。">
+<rect x="3" y="111" width="99" height="50" rx="10" class="box g"/><text class="top g" x="13" y="142">Harness</text><path d="M102 136C134 136 108 30 154 30H373" class="p"/>
+<text class="top p" x="154" y="20">跑哪版</text><text class="sub" x="154" y="51">快照固定，权限实时查</text><path d="M102 136C134 136 108 99 154 99H373" class="g"/>
+<text class="top g" x="154" y="89">谁能发</text><text class="sub" x="154" y="120">条件领取，持久化操作号</text><path d="M102 136C134 136 108 168 154 168H373" class="r"/>
+<text class="top r" x="154" y="158">超时呢</text><text class="sub" x="154" y="189">先查原动作，未知不盲重发</text><path d="M102 136C134 136 108 237 154 237H373" class="g"/>
+<text class="top g" x="154" y="227">凭啥过</text><text class="sub" x="154" y="258">取消看订单，退款看账本</text>
+</svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 4　从左往右，用这四个问题复述一次。</figcaption></figure>
+
+<p>回到开头的日志。模型提议一次，客户端发了两次请求，订单仍然可能只取消了一次。要证明这一点，得把两次请求的操作号和订单系统的变更记录对起来。只看最终状态，答不出来。</p><p>所以，那个「继续」按钮我敢点吗？敢。前提是「继续」会先读上一次留下的记录，按证据选择下一步。要是那个按钮背后只写着「从头再来」，我宁愿它叫「再买一张教训」。</p>
+<details><summary>面试官只给半分钟，怎么答？</summary><p>我的设计是外层跑评测，内层按需跑 Agent。外层用计划快照固定规则，编排器根据进度和观测选择下一步，策略检查通过后才交给执行器。判定器按证据评分。比如取消订单，我会先保存操作号，再用条件更新让一个执行者领取。发出后超时不等于失败，先按原号查证；查到已取消就接着取证，不能再取消一次。最后能不能通过，还得看退款和库存有没有达到要求。</p></details>
+<details><summary>换道题：发优惠券超时，查到用户有一张券，能判成功吗？</summary><p>还不能。这张券可能是昨天领的。先用这次发放的业务操作号核对发放记录，再看领取人、活动、券实例和入账时间是不是这轮的。只看到余额里有一张，既不能证明本轮成功，也不是重发的依据。</p></details>
+<details><summary>技术出处与示例边界</summary><p>术语对照：Anthropic《Demystifying evals for AI agents》，The structure of an evaluation。另参 Anthropic《Building effective agents》的工作流与 Agent 区分。模块拆法是教学方案，不是固定标准或仓库实现说明。</p><p>并发行为：PostgreSQL 17 手册 §13.2.1 Read Committed Isolation Level 及 UPDATE 的 RETURNING 说明。SQL 是演示，不是 EvalHub 表结构或实测结果。</p><p>幂等约定：Malcolm Featonby，Amazon Builders’ Library《Making retries safe with idempotent APIs》。示例中的 K17、查证接口和保守重试策略是本文的设计假设，并非任何平台的默认保证。</p></details>
+<p><b>下一篇的麻烦：</b>如果框架已经能把进度存下来，为什么我们还要自己存 K17？把运行进度和订单回执并排一放，就知道哪些轮子可以不造了。</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-04" class="internal internal-link alias" data-slug="posts/evalhub-04"><span>上一篇 04</span>为什么一张任务表装不下历史？领域对象和表设计</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#where">角色与分工</a><a href="#inside">评测 Harness</a><a href="#agentloop">Agent Harness</a><a href="#operation">持久化操作号</a><a href="#race">并发领取 SQL</a><a href="#lab">恢复控制台</a><a href="#result">取证与判定</a><a href="#short">看图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const el=id=>document.getElementById(id);let current=1;
+function show(){const revoked=el('revoked').checked,expired=el('expired').checked;
+const data=[ ['K17 已取消 A 单','保存凭证，继续查账','取消有了着落。写权限或去重期限改变，都不会推翻已核验的历史凭证。'],['当前没有记录','等待，再查原号','暂时看不到和从未发生不是一回事。只读查证也有截止时间，到期仍未知就交人工。'],['已受理，尚未完成','等待原操作结束','处理中不等于成功，更不是再发一次的邀请。超出等待预算仍无定论，就转人工。'],['确认未执行，原尝试终止','核准后同号重领，K17 · 尝试 2','执行者申请，编排器核实终止证据、原号、权限和策略，按状态与代次条件重领。提交成功后，发送前再核权。这里的 1 次是拟发送的请求数，不能当作已经发送的证据。']];
+let [result,action,why]=data[current];let send=current===3&&!revoked&&!expired;
+if(current===3&&!send){action='暂停写入，交人工核对';why=[revoked?'写权限已收回，旧批准不能代替现在的授权。':'',expired?'原号去重承诺已过期，不能靠换个新号自动补发。':''].join('')}
+el('query').textContent=result;el('next').textContent=action;el('count').textContent=send?'1 次 · 仍用 K17':'0 次';el('count').className=send?'r':'g';el('reason').textContent=why;
+document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===current)))}
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{current=+b.dataset.i;show()});document.querySelectorAll('.sandbox input').forEach(c=>c.onchange=show);show();
+})()
+</script></body></html>

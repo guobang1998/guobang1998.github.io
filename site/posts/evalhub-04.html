@@ -1,0 +1,229 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>为什么一张任务表装不下历史？领域对象和表设计 · 工程实践笔记</title><meta name="description" content="一张迟到的退款凭证，为什么不能覆盖昨天的报告？用 SQLite 示例按计划、运行和修订查回当时的依据。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="为什么一张任务表装不下历史？领域对象和表设计 · 工程实践笔记">
+ <meta property="og:description" content="一张迟到的退款凭证，为什么不能覆盖昨天的报告？用 SQLite 示例按计划、运行和修订查回当时的依据。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><script defer src="/series.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-04">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-04"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 11</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>为什么一张任务表装不下历史？领域对象和表设计</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　04 系统设计篇</p></div>
+<div class="evalhub" id="start">
+<small>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p>上午 9 点 12 分，我把「退款缺证」的报告发给同事。9 点 21 分，他点开同一个链接，截了张图回来。</p>
+<blockquote><p><b>同事</b>你管这叫没证据？退款流水号、到账时间都在这儿。</p></blockquote>
+<p>我这才发现，自己做了个特别体贴的详情页。无论点哪天的链接，它都带你去看最新结果。</p>
+<p>面试官把电脑转过来。「两个问题。钱是几点退的？你是几点知道的？」</p>
+<nav aria-label="本文速览"><a href="#overwrite">看消失的九分钟</a><a href="#tables">从问题拆表</a><a href="#sqlite">复制 SQL</a><a href="#lab">点回旧报告</a><a href="#short">面试速看</a></nav>
+<section id="overwrite"><h2>把两只钟摆在一起</h2>
+<p>还记得取消后该查库存的那条关系吗？在这里，G3 表示带有释放检查的批准图。上篇手动断线只是漏测演习。图后来改到 G4，不能用 G4 猜昨天哪道题曾经入选。</p><p>测试任务 T1 要验一张普通单取消之后，钱和货能不能回来。第 7 版计划已经批准，选中的业务关系来自图 G3。A 单付过 100 元和 60 元，之前没有退款。全额退清允许合并，独占商品的可售数应从 9 回到 10，原占用也得解除。</p>
+<p>这次把同一张 A 单的取证过程放慢看。按下运行，给这一次起名 R8。订单系统确认 K17 已取消。仓库也给了原占用释放记录，可售恢复。账务在 09:08 退了一笔 160 元。若到约定的 09:10 观察点能及时取回已核全的账单，三项各有着落，存一份报告就可以了。</p>
+<p>偏偏账本查询超时了。第一份报告只好写上退款缺证。后来只读补查，拿回覆盖到 09:10 的完整清单，F1 的成功时间明明白白写着 09:08。那封提醒同事来查的消息，这时已经发了八分钟。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="业务时钟九点零八分已退款，评测时钟九点二十分才收到凭证，可横向滚动"><svg role="img" aria-label="业务时钟九点零八分已退款，评测时钟九点二十分才收到凭证" viewBox="0 0 360 357"><defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker></defs><text x="86" y="22" class="top g">业务现场</text><text x="268" y="22" class="top p">评测人员所见</text><path class="wire" d="M180 40V43M180 71V100M180 128V157M180 185V214M180 242V271"/><path class="arr" d="M180 299V320"/><text x="67" y="62" class="g">F1 退清</text><rect x="149" y="43" width="62" height="28" rx="6" fill="var(--paper)" stroke="var(--muted)"/><text x="180" y="62" class="sub">09:08</text><text x="281" y="62" class="p">尚未取回</text><text x="67" y="119" class="g">观察截止</text><rect x="149" y="100" width="62" height="28" rx="6" fill="var(--paper)" stroke="var(--muted)"/><text x="180" y="119" class="sub">09:10</text><text x="281" y="119" class="p">查账开始</text><text x="67" y="176" class="g">钱早已退</text><rect x="149" y="157" width="62" height="28" rx="6" fill="var(--paper)" stroke="var(--muted)"/><text x="180" y="176" class="sub">09:11</text><text x="281" y="176" class="p">采集超时</text><text x="67" y="233" class="g">账务未变</text><rect x="149" y="214" width="62" height="28" rx="6" fill="var(--paper)" stroke="var(--muted)"/><text x="180" y="233" class="sub">09:12</text><text x="281" y="233" class="p">发出第 1 版</text><text x="67" y="290" class="g">仍是 F1</text><rect x="149" y="271" width="62" height="28" rx="6" fill="var(--paper)" stroke="var(--muted)"/><text x="180" y="290" class="sub">09:20</text><text x="281" y="290" class="p">补回原清单</text><text x="180" y="349" class="top">09:21　同一次运行，退款结论第 2 版</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 1　沿中间向下看时间。右边晚知道了十二分钟，左边的钱始终只退了一次。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>把问句念完整。<b>截至 09:10，钱退清了吗？</b>事后看，退清了。<b>09:12 发报告时，有凭据说已经退清吗？</b>当时没有。这两个回答得同时留得住。</p>
+<h3>只给任务表加个更新时间行不行？</h3>
+<pre>09:12   T1 | 第 7 版 | R8 | 缺证 | 查账超时
+09:21   T1 | 第 7 版 | R8 | 通过 | F1 退清
+10:11   T1 | 第 8 版 | R9 | 待判 | C 单材料</pre>
+<p>假设每次都按 T1 更新原行。到 09:21，丢了当时那次超时。到了 10:11，连 A 单都不见了。再给任务加一个「上次结果」，第三次重跑照样挤掉第一轮。更新时间只说明最后有人动过这行，读不出这行原来的内容。</p>
+<p>换成每次都插入一整行呢？可以，每次都把当时的计划、样本、材料、结论完整封存，给每份报告独立地址，已经能救回那个链接。先记住这个便宜的方案。等有人问「同一张 F1 被哪几项引用过」「谁把新一轮的流水接到了旧报告里」，再看看哪些关系值得交给数据库检查。</p></section>
+<section id="tables"><h2>先拿三张纸，再决定要几张表</h2>
+<p>第一张写任务 T1「取消后核账」。这个名字可以改。第二张是当时批准的第 7 版卷子，写的是场景、规则、观察截止点和获准动作。第三张记 R8 这一回用的样本、构建和环境。</p>
+<p>现在把第 8 版卷子也放上去。它采用补过关系的 G4，金额检查换了实现版本，业务仍允许合并退款。明天如果想拿第 7 版再考一次，换一张授权的新样本就可以单独发起另一轮。试卷和答卷各有编号，终于不用把上次的卷子擦干净再写。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="任务 T1 下有计划七版和八版，运行 R8 固定七版，R9 固定八版。R8 有两份退款结论。，可横向滚动"><svg role="img" aria-label="任务 T1 下有计划七版和八版，运行 R8 固定七版，R9 固定八版。R8 有两份退款结论。" viewBox="0 0 360 423"><g class="p"><rect class="box" x="78" y="5" width="204" height="66" rx="11"/><text x="180" y="31" class="top">任务 T1</text><text x="180" y="55" class="sub">取消后核账</text></g><path class="arr" d="M180 71V88H88V110"/><path class="arr" d="M180 88H272V110"/><g class="g"><rect class="box" x="4" y="112" width="168" height="66" rx="11"/><text x="88" y="138" class="top">计划 7</text><text x="88" y="162" class="sub">G3 · full-v2</text></g><g class="p"><rect class="box" x="188" y="112" width="168" height="66" rx="11"/><text x="272" y="138" class="top">计划 8</text><text x="272" y="162" class="sub">G4 · full-v3</text></g><path class="arr" d="M88 178v37"/><path class="arr" d="M272 178v37"/><g class="g"><rect class="box" x="4" y="217" width="168" height="66" rx="11"/><text x="88" y="243" class="top">运行 R8</text><text x="88" y="267" class="sub">样本 A · 构建 1</text></g><g class="p"><rect class="box" x="188" y="217" width="168" height="66" rx="11"/><text x="272" y="243" class="top">运行 R9</text><text x="272" y="267" class="sub">样本 C · 构建 2</text></g><path class="arr" d="M88 283V307H77V339"/><path class="arr" d="M88 307H269V339"/><g class="r"><rect class="box" x="4" y="341" width="153" height="66" rx="11"/><text x="80.5" y="367" class="top">退款第 1 版</text><text x="80.5" y="391" class="sub">超时，缺证</text></g><g class="g"><rect class="box" x="180" y="341" width="176" height="66" rx="11"/><text x="268" y="367" class="top">退款第 2 版</text><text x="268" y="391" class="sub">补证，通过</text></g></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 2　向下找归属。底下两份结论都属于左侧 R8。右侧 R9 还在收集材料。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>一轮运行里，哪几样东西还会长出来？</h3>
+<p>采集器在 R8 里陆续放入四张纸条。第 1 张记两笔支付，第 2 张记取消回执，第 3 张记查账超时，第 4 张是补回来的账单。为了看清引用，下面只展开退款项。仓库拥有自己的观测，演示库省去库存行。</p>
+<p>09:12 的结论能引用 1、2、3。09:21 有了第 4 张，判定器再出一份，引用 1、2、4。旧的超时依然在，随时能回去查第一次缺证的原因。补证这件事不要求再按一次取消。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="第一版引用凭据一二三，第二版引用一二四，一二共用，证据五归别轮，可横向滚动"><svg role="img" aria-label="第一版引用凭据一二三，第二版引用一二四，一二共用，证据五归别轮" viewBox="0 0 360 343"><text x="180" y="23" class="top">R8 退款项引用清单</text><g class="r"><rect class="box" x="5" y="42" width="166" height="66" rx="11"/><text x="88" y="68" class="top">第 1 版</text><text x="88" y="92" class="sub">09:12 缺证</text></g><g class="g"><rect class="box" x="189" y="42" width="166" height="66" rx="11"/><text x="272" y="68" class="top">第 2 版</text><text x="272" y="92" class="sub">09:21 通过</text></g><path class="arr" d="M46 108v75"/><path class="arr" d="M125 108v75"/><path class="arr" d="M235 108v75"/><path class="arr" d="M315 108v75"/><text x="83" y="150" class="sub">当时可用</text><text x="277" y="150" class="sub">后来补齐</text><g class="r"><rect class="box" x="4" y="185" width="85" height="66" rx="11"/><text x="46.5" y="211" class="top">3</text><text x="46.5" y="235" class="sub">超时</text></g><g class="p"><rect class="box" x="98" y="185" width="164" height="66" rx="11"/><text x="180" y="211" class="top">1 ＋ 2</text><text x="180" y="235" class="sub">支付与取消</text></g><g class="g"><rect class="box" x="271" y="185" width="85" height="66" rx="11"/><text x="313.5" y="211" class="top">4</text><text x="313.5" y="235" class="sub">F1</text></g><path class="wire dot" d="M5 273H355"/><text x="180" y="302" class="top r">R9 的凭据 5 属于另一轮</text><text x="180" y="331" class="sub">即便也叫「退款」，也不能借用</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 3　中间两支箭头都指向同一组材料。若只按运行号连接，两版都会捞回四张纸条。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>我会把这些纸条和引用写成下面六种记录。每遇到想把两张表并起来的时候，就问一句「这里能同时有几份？」</p>
+<pre>task        一件长期跟进的事      T1
+  plan      题面的一次批准        T1 / 7
+    run     一次真实开跑          R8
+      evidence   一条观测         R8 / 4
+      grade      一项一次判定     R8 / refund / 2
+        citation 一次引用         上述判定 + 4</pre>
+<p><b>任务与计划。</b>同一个任务下版本号局部唯一。演示里只收已批准的计划，草稿留在编辑区。正式保存时把图、规则、样本选择条件、截止点和工具范围的确定内容一起冻结，或指向能长期取回的不可变版本。只记「第 7 版」再去翻会变的在线文档，等于只留了个书签。</p>
+<p><b>运行与观测。</b>运行确定任务和计划版本，保留构建、样本实际绑定和环境。每条观测归一轮，有步骤、业务时间和采集时间，正文用脱敏摘录代替原件。生产设计还要能从引用定位受控原件、来源和完整范围。核验时查这是不是 A 的钱，F1 是否在约定结算点前成功。这些业务问题外键答不了。</p>
+<p><b>判定与引用。</b>一次判定用运行号、检查项和修订一起定位。引用就是它用了哪张纸条，一行只连一张。一个判定可用多条材料，同一条材料也能给多份判定作证。只把 <code>grade_id</code> 塞进证据里，遇到第 2 版也要用第 1 张纸就麻烦了。</p>
+<h3>「只看当时」要多存哪一个号？</h3>
+<p>退款详情链接带齐 <code>R8 / refund / 1</code>。整份报告有订单、退款和库存等多项，出报告时要把每一项采用的修订号也固定下来。例如报告第一版选「订单 1、退款 1、库存 1」，第二版只把退款改成 2。若需要长期分享整份报告，可以把这张清单封成独立的报告快照，按报告号取回。</p>
+<p>下面的 SQL 专门复现退款这一项。把整份报告每一项都取最新，会拼出一张当时没人看过的卷子。反过来，只拿报告时间筛 <code>event_at</code> 也不对。F1 在 09:08 就成功了，这个筛法会把它塞进 09:12 那一版。</p></section>
+<section id="sqlite"><h2>开一个空库，亲手接错一次</h2>
+<p>示例采用 SQLite 3.43.1 的语法。用空白内存库，保持同一连接，依次执行前三段。第 4 段故意插错，单独跑。连接先在事务外打开外键校验，看到 <code>PRAGMA foreign_keys</code> 返回 1 再继续。</p>
+<details><summary>第一段 · 建表，把同轮关系交给外键</summary><pre id="ddl">PRAGMA foreign_keys = ON;
+PRAGMA foreign_keys;
+
+CREATE TABLE task (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL
+);
+
+CREATE TABLE plan (
+  task_id TEXT NOT NULL REFERENCES task(id),
+  ver INTEGER NOT NULL CHECK(ver > 0),
+  graph_ver TEXT NOT NULL,
+  rule TEXT NOT NULL,
+  approved TEXT NOT NULL,
+  PRIMARY KEY(task_id, ver)
+);
+
+CREATE TABLE run (
+  id TEXT PRIMARY KEY NOT NULL,
+  task_id TEXT NOT NULL,
+  plan_ver INTEGER NOT NULL,
+  sample TEXT NOT NULL,
+  build TEXT NOT NULL,
+  FOREIGN KEY(task_id, plan_ver)
+    REFERENCES plan(task_id, ver)
+);
+
+CREATE TABLE evidence (
+  run_id TEXT NOT NULL REFERENCES run(id),
+  seq INTEGER NOT NULL CHECK(seq > 0),
+  step TEXT NOT NULL,
+  event_at TEXT NOT NULL,
+  seen_at TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY(run_id, seq)
+);
+
+CREATE TABLE grade (
+  run_id TEXT NOT NULL REFERENCES run(id),
+  item TEXT NOT NULL,
+  rev INTEGER NOT NULL CHECK(rev > 0),
+  verdict TEXT NOT NULL
+    CHECK(verdict IN ('PASS','FAIL','MISSING')),
+  reason TEXT NOT NULL,
+  PRIMARY KEY(run_id, item, rev)
+);
+
+CREATE TABLE citation (
+  run_id TEXT NOT NULL,
+  item TEXT NOT NULL,
+  rev INTEGER NOT NULL,
+  seq INTEGER NOT NULL,
+  PRIMARY KEY(run_id, item, rev, seq),
+  FOREIGN KEY(run_id, item, rev)
+    REFERENCES grade(run_id, item, rev),
+  FOREIGN KEY(run_id, seq)
+    REFERENCES evidence(run_id, seq)
+);</pre></details>
+<p>看最下面两个外键。假如只校验「这条判定存在」和「那条凭证存在」，两者可能分属不同运行。现在两条约束共用同一个 <code>run_id</code>。拿 R8 的判定引用序号 5，就得找出 <code>(R8, 5)</code> 这对值。库里只有 <code>(R9, 5)</code>，对不上。</p>
+<p>主键还挡住同一版同一凭据重复挂两遍。字段显式要求非空，防止引用列留空绕开核对。<code>CHECK</code> 约束了编号正负和结论词表。这里用 SQLite 常规表，整数列还依赖写入端按类型绑定，正数检查本身不足以证明传进来的是整数。</p>
+<details><summary>第二段 · 两次提交，中间可以先读旧成绩</summary><pre id="rows">BEGIN;
+INSERT INTO task VALUES ('T1','取消后核账');
+INSERT INTO plan VALUES
+ ('T1',7,'G3','full-v2','review7'),
+ ('T1',8,'G4','full-v3','review8');
+INSERT INTO run VALUES
+ ('R8','T1',7,'A','build1'),
+ ('R9','T1',8,'C','build2');
+
+INSERT INTO evidence VALUES
+ ('R8',1,'S1','09:00','09:01','A: P1=10000 P2=6000'),
+ ('R8',2,'S3','09:03','09:03','A: K17 cancelled'),
+ ('R8',3,'S4','09:10','09:11','A: ledger timeout');
+
+INSERT INTO grade VALUES
+ ('R8','refund',1,'MISSING','ledger unavailable');
+INSERT INTO citation VALUES
+ ('R8','refund',1,1),
+ ('R8','refund',1,2),
+ ('R8','refund',1,3);
+COMMIT;
+
+BEGIN;
+INSERT INTO evidence VALUES
+ ('R8',4,'S4','09:08','09:20','A: F1=16000 complete through 09:10'),
+ ('R9',5,'S4','10:08','10:11','C: F2=10000');
+INSERT INTO grade VALUES
+ ('R8','refund',2,'PASS','16000 = 16000');
+INSERT INTO citation VALUES
+ ('R8','refund',2,1),
+ ('R8','refund',2,2),
+ ('R8','refund',2,4);
+COMMIT;</pre></details>
+<p>第一段事务做到第一次发布，第二段演示补证和另一轮独立样本。金额全用分表示，时间简写为同一天同一时区。第二轮的 C 是一张新单，已有一条记录，还没评分。这里把已知的两份计划和运行标识预先放好，方便分段练习。</p>
+<p>实际写入时，可以先让采集器独立追加到达的材料。判定器针对选定的凭据生成修订，在一个短事务里提交该版结论和全部引用。任一引用失败，应用回滚整笔再处理。若两个写入者都想写第 2 版，主键能拦下一份。失败方重新读已提交的版本，核对是同一评审的重送，还是有人用另一份证据先发了新结论，后者需要重新审定。</p>
+<details open><summary>第三段 · 精确取回当时的成绩</summary><pre id="query">SELECT r.id, r.sample, r.build,
+       p.ver, p.graph_ver, p.rule,
+       g.item, g.rev, g.verdict, g.reason,
+       e.seq, e.step, e.event_at,
+       e.seen_at, e.payload
+FROM run AS r
+JOIN plan AS p
+  ON p.task_id = r.task_id
+ AND p.ver = r.plan_ver
+JOIN grade AS g ON g.run_id = r.id
+LEFT JOIN citation AS c
+  ON c.run_id = g.run_id
+ AND c.item = g.item
+ AND c.rev = g.rev
+LEFT JOIN evidence AS e
+  ON e.run_id = c.run_id
+ AND e.seq = c.seq
+WHERE r.id = 'R8'
+  AND g.item = 'refund'
+  AND g.rev = 1
+ORDER BY e.seq;</pre></details>
+<p>先用运行上的任务和计划号找原卷，再锁定退款项的具体修订，最后顺引用逐张取材料。左连接让没有任何引用的缺证结论也能显示出来，此时右边几列为空。按序号排只是为了方便阅读，凭据先后抵达的顺序和业务发生顺序各有自己的时间列。</p>
+<pre>固定列  R8 / A / build1 / 7 / G3 / full-v2
+第 1 版 MISSING  1 支付　2 取消　3 查账超时
+第 2 版 PASS     1 支付　2 取消　4 退款成功</pre>
+<p>只把最后的 <code>g.rev = 1</code> 改成 <code>g.rev = 2</code> 就能查到下行。做个反向实验：把查询末尾的两个左连接换成 <code>JOIN evidence AS e ON e.run_id = g.run_id</code>，保留下方筛选。第 1 版旁边也会出现第 4 张账单，这就是那张让人以为早已知情的截图。</p>
+<details><summary>第四段 · 把 R9 的凭证挂到 R8</summary><pre id="bad">INSERT INTO citation
+VALUES ('R8','refund',1,5);</pre><p>在上面的数据和外键设置下，预期得到 <code>FOREIGN KEY constraint failed</code>。再把末尾的 5 换成 3，是同一版重复引用，预期触发唯一性错误。两次分别尝试，遇错后按所用客户端处理事务。</p></details>
+<h3>外键都绿了，还有什么会错？</h3>
+<p>试着把 5 换成 4。这个值在 R8 里真实存在，而且第 1 版还没用过它。<b>这个库会接受它。</b>凭据 4 却是 09:20 才拿到的，不能补进 09:12 已发出的引用清单。更直接地，执行一条 UPDATE 改掉原结论，光有这些键也拦不住。</p>
+<p>所以示例库负责演示关系。要守住已发布版本，写入服务还得把「写草稿」和「发布」分开。发布时校验凭证归属、采集时点、规则和必需项，在同一个事务内封存选定材料及其引用并标成已发布。后续只允许为该运行追加新修订。若仍有别的写入口，需让它们也遵守封存约束，例如限定只能经由受控写入接口，数据库再约束已发布集合的改写与追加。</p>
+<p>还有更细的一层。假如第 4 张写着 09:12 之前只退了 100 元，直到 09:18 才发生第二笔退款，哪怕 09:20 采集完成，也得按观察点切开。到 09:10 只退了多少，还要查 100 元那笔的确切时间与账单完整性。迟到的凭证能说明过去，后来才发生的补退改不了过去。</p></section>
+<section id="lab"><h2>坐到收到消息的那个人旁边</h2>
+<div class="sandbox"><h3>历史链接 · 模拟查询</h3><small>本地按上面的样例筛选，演示连表条件，浏览器里没有连接数据库。</small>
+<div class="options"><button data-i="1">打开原链接</button><button data-i="2">看补证修订</button><button data-i="3">按整轮取材料</button><button data-i="4">取任务最新轮</button></div>
+<div aria-live="polite"><div class="line"><span>样本</span><b id="where"></b></div><div class="line"><span>读到</span><b id="result"></b></div><p id="note"></p></div></div>
+<p>先选原链接，再选按整轮取材料。两次都显示 R8，两次都能查到第 1 版的「缺证」。第二次多出来的那张凭证，会让接手同事怀疑有人判错。最后点任务最新轮，连测试对象都换成了 C。把一张好索引贴在错误的关联条件上，只会让这场误会发生得更快。</p>
+<h3>要让一张表继续值班</h3>
+<p>任务列表要快，仍可存当前摘要，指向当前运行和具体报告修订。晚到的旧轮只补自己的历史；推进摘要时核对当前指向和修订，避免把 R9 的卡片重新翻成 R8。摘要丢了，按正式发布记录和明确的展示顺序能重建。若各轮可以并发完成，先约好「最新发起」还是「最新发布」，两个问题会选出不同的行。</p>
+<p>这套拆法多了关联和写入顺序，也多了保存原件的成本。只要每次归档一个小报告、按号下载，单表一行一版外加一份封存附件也很实用。需要跨轮找错引、查某条凭据给哪些结论作过证，才值得把这些关系单独存下来。把表名换成能回答的问题，通常比先讨论要建几张表更省时间。</p></section>
+<section id="short"><h2>还剩一条查不出来的记录</h2>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="替昨天的报告作证。定题，任务下固定计划版本，开跑，每轮绑定独立样本，留痕，发生和采集各记一次，回查，按项、修订和引用取证，可横向滚动"><svg role="img" aria-label="替昨天的报告作证。定题，任务下固定计划版本，开跑，每轮绑定独立样本，留痕，发生和采集各记一次，回查，按项、修订和引用取证" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">替昨天的报告作证</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="52" y="115" class="branch g">定题</text><text x="148" y="115" class="branch">任务下固定计划版本</text><path class="arr" d="M19 161h24"/><text x="52" y="167" class="branch g">开跑</text><text x="148" y="167" class="branch">每轮绑定独立样本</text><path class="arr" d="M19 213h24"/><text x="52" y="219" class="branch g">留痕</text><text x="148" y="219" class="branch">发生和采集各记一次</text><path class="arr" d="M19 265h24"/><text x="52" y="271" class="branch g">回查</text><text x="148" y="271" class="branch">按项、修订和引用取证</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 4　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>我把两份结论并排给同事看。09:08 退的钱，09:20 查到。那条 09:12 的提醒终于说得通了。</p>
+<p>他往前翻到第三步 S3，指出这里还有个空白。「假设这次在取消时就断电了，我只知道有人领走了 S3。订单那边到底收到过几次？」</p>
+<p>即便再拆出 <code>step(run_id, step_no, operation_key, state)</code> 和 <code>attempt(run_id, step_no, attempt_no)</code>，用前两列关联，保存 K17 和尝试 1，领取事务提交也只能证明领取成立。机器可能在发送前断电，也可能在订单已经取消、回执尚未保存时断电。<b>尝试号不能拿来数请求，更不能拿来数业务生效次数。</b>要回答这个问题，还得找发送端记录和目标端按操作号留下的事实。</p>
+<details><summary>面试官要求一句话说清拆表依据？</summary><p>我从旧链接必须读到旧答案这个要求倒推。一个任务有多版计划，一版能跑多轮，一轮会收到多条观测，同一检查能因补证出现多份结论，每份结论又只用其中几条材料。因此要分别标识这些对象，再用带运行号的引用把证据约束在本轮。</p></details>
+<details><summary>把所有东西做成一个 JSON 列可以吗？</summary><p>每次追加完整快照，按固定版本获取，数据量和查询方式合适就能做。若把同一个字段反复覆盖，旧报告仍然丢失。需要跨报告检索一笔流水、限制跨轮引用，或多个采集器各自追加时，再评估拆出明细的收益。</p></details>
+<details><summary>重复运行、补证和改规则，分别换什么号？</summary><p>换一张样本重新执行，另开运行号。同一轮补回截止点前的凭据，新增观测和判定修订。若改规则，先批准新版本，原结论留档。要拿新规则重评历史，可另建引用旧证据的比较记录，先检查旧材料够不够。示例中每轮绑定一份计划，正式评分沿用原规则。</p></details>
+<details><summary>如何复核 SQL 的技术依据？</summary><p>示例面向 <a href="https://www.sqlite.org/releaselog/3_43_1.html">SQLite 3.43.1</a>。外键开关、复合键和父键要求见 <a href="https://www.sqlite.org/foreignkeys.html">Foreign Key Support §2、§3、§4.1</a>。主键、唯一、检查和非空见 <a href="https://www.sqlite.org/lang_createtable.html">CREATE TABLE §3.5–3.8</a>。左连接和排序见 <a href="https://www.sqlite.org/lang_select.html">SELECT §2.1、§4</a>。事务边界见 <a href="https://www.sqlite.org/lang_transaction.html">Transaction §2</a>。表结构与审批口径是教学选择。</p></details>
+<p>接下来要让程序接住这个空白。<a href="/posts/evalhub-05">下一篇，天天说 Harness，它到底管哪一步？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-03" class="internal internal-link alias" data-slug="posts/evalhub-03"><span>上一篇 03</span>改的是取消订单，怎么知道库存也要测？从业务树到影响图</a><a href="/posts/evalhub-05" class="internal internal-link alias" data-slug="posts/evalhub-05"><span>下一篇 05</span>天天说 Harness，它到底管哪一步？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#overwrite">看消失的九分钟</a><a href="#tables">从问题拆表</a><a href="#sqlite">复制 SQL</a><a href="#lab">点回旧报告</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const samples={R8:'R8 · A · 计划 7',R9:'R9 · C · 计划 8'};
+const facts={1:'支付',2:'取消',3:'超时',4:'F1 退清',5:'C 的 F2'};
+const references={1:[1,2,3],2:[1,2,4]};
+function read(i){
+ const rev=i===2?2:1;
+ const ids=i===4?[5]:i===3?[1,2,3,4]:references[rev];
+ document.getElementById('where').textContent=i===4?samples.R9:samples.R8;
+ document.getElementById('result').textContent=ids.map(n=>n+' '+facts[n]).join('、');
+ document.getElementById('note').textContent=['','第 1 版缺证。只能看到 09:12 出报告时引用的三张材料。','第 2 版通过。第 4 张账单补回了原时点的事实。','错误关联。给第 1 版拼上了后来才有的第 4 张，报告与证据打架。','换成了新一轮，尚未判定。它答不了 A 当时为什么缺证。'][i];
+ document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===i)));
+}
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>read(+b.dataset.i));read(1);
+
+})()
+</script></body></html>

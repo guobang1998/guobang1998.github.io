@@ -6,6 +6,34 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>天天说 Harness，它到底管哪一步？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-05</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-05</guid>
+    <description><![CDATA[ 一次取消，客户端发了两次请求。拆开评测 Harness 与 Agent Harness，用并发 SQL 和恢复控制台推演重启后该做什么。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>为什么一张任务表装不下历史？领域对象和表设计</title>
+    <link>https://guobang1998.github.io/posts/evalhub-04</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-04</guid>
+    <description><![CDATA[ 一张迟到的退款凭证，为什么不能覆盖昨天的报告？用 SQLite 示例按计划、运行和修订查回当时的依据。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>改的是取消订单，怎么知道库存也要测？从业务树到影响图</title>
+    <link>https://guobang1998.github.io/posts/evalhub-03</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-03</guid>
+    <description><![CDATA[ 从取消订单出发，用队列走一遍影响图。拿掉一条边，再用独立清单找回漏掉的库存检查。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>已经有测试管理工具了，为什么还要 EvalHub？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-02</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-02</guid>
+    <description><![CDATA[ 打开同一张退款回单，试着按金额和笔数分别判定，再看测试管理工具与评测层各该留下什么。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>带你设计 EvalHub：退款一分没少，AI 却想给它判错</title>
     <link>https://guobang1998.github.io/posts/evalhub-01</link>
     <guid>https://guobang1998.github.io/posts/evalhub-01</guid>

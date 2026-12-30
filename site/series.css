@@ -1,0 +1,33 @@
+.evalhub .tag{font-weight:600;color:var(--judge);font-size:14px;letter-spacing:.06em}
+.evalhub .p,.evalhub blockquote b{color:var(--ai)}
+.evalhub .r{color:var(--warn)}
+.evalhub blockquote{border-left-color:var(--ai);background:var(--sheet);padding:.3em 1em}
+.evalhub blockquote b{margin-right:.6em}
+.evalhub .options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.evalhub .options button{min-height:48px;border:1px solid var(--rule);border-radius:6px;font-size:15px;color:var(--ink);padding:8px 4px}
+.evalhub .options button:hover{border-color:var(--judge)}
+.evalhub .options [aria-pressed=true]{background:var(--judge);color:var(--sheet)}
+.evalhub .line{display:grid;grid-template-columns:6.1em minmax(0,1fr);gap:8px;border-top:1px dashed var(--rule);padding:8px 0;font-size:15px}
+.evalhub .line span{color:var(--muted)}
+.evalhub .sandbox label{font-size:15px;min-height:48px}
+.evalhub .sandbox p{margin-bottom:0}
+.evalhub nav a{min-height:44px}
+.evalhub svg text{font-size:17px;paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round}
+.evalhub svg .top{font-size:18px;font-weight:700}
+.evalhub svg .sub{font-size:15px;fill:var(--muted)}
+.evalhub .dot{stroke-dasharray:5 5}
+.evalhub .branches text{text-anchor:start}
+.evalhub .branches path{fill:none;stroke:currentColor;stroke-width:2.3}
+.evalhub pre{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;font-size:clamp(12px,3.55vw,16px);padding:clamp(10px,3vw,18px)}
+.evalhub table{table-layout:fixed;overflow-wrap:anywhere}
+.evalhub figure figcaption{text-align:left;max-width:540px;margin:auto}
+@media(max-width:400px){
+.evalhub .sandbox label{font-size:14px}
+.evalhub .sandbox{padding:12px}
+.evalhub .line{font-size:14px}
+.evalhub .options button{font-size:14px}
+}
+
+.evalhub .drawing[role=region] text{stroke:none}
+.evalhub .drawing[role=region] .sub{font-size:16px}
+.evalhub svg .branch{text-anchor:start;font-size:16px}

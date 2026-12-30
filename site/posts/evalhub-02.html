@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>已经有测试管理工具了，为什么还要 EvalHub？ · 工程实践笔记</title><meta name="description" content="打开同一张退款回单，试着按金额和笔数分别判定，再看测试管理工具与评测层各该留下什么。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="已经有测试管理工具了，为什么还要 EvalHub？ · 工程实践笔记">
+ <meta property="og:description" content="打开同一张退款回单，试着按金额和笔数分别判定，再看测试管理工具与评测层各该留下什么。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><script defer src="/series.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-02">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-02"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 11</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>已经有测试管理工具了，为什么还要 EvalHub？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　02 系统设计篇</p></div>
+<div class="evalhub" id="start">
+<small>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<blockquote><p><b>面试官</b>两份报告，一份写「通过」，一份写「失败」。执行时间一模一样，连退款流水号都一样。你信哪份？</p></blockquote>
+<p>我伸手去翻第二次运行的日志。他按住了鼠标。</p>
+<p>「一共就跑过一次。」</p>
+<p>这下没法甩锅给环境了。我想知道，谁给这次运行加了一条考题？</p>
+<nav aria-label="本文速览"><a href="#slip">翻原始回单</a><a href="#inside">顺着一条结果走</a><a href="#lab">重判这张单</a><a href="#cost">算建设成本</a><a href="#short">面试速看</a></nav>
+<section id="slip"><h2>先把两份报告都扣在桌上</h2>
+<p>测试同学在用例库里挑了「普通已支付订单可以取消」，指定第 7 版计划。测试单 A 买了一件货，下单时占了一件库存。它付过两次钱，100 元和 60 元，都已结清。之前没有退款，也没有手续费或别的调账。</p>
+<p>照这份计划，在隔离的测试环境里取消一次。等到约定的结算观察点，订单得变成已取消，钱全退回来，原来占的那一件也得能再卖。这个场景允许把钱合成一笔退。先把一次执行拿到的资料抄下来，后面谁都不许再动这张订单。</p>
+<pre aria-label="模拟运行 R8 的取证摘录">运行 R8 · A 单 · 计划第 7 版
+收款 P1  10 000 分　成功
+收款 P2   6 000 分　成功
+取消 K17  订单端确认已取消
+退款 F1  16 000 分　成功
+账务      净收 0 分
+库存      可售 9 → 10，已释放原占用</pre>
+<p>约定收款和退款按同一币种记账，流水按业务流水号核对过，清单覆盖结算点。库存用独占商品，释放记录也能循着 A 单找到。正常情况就这么简单。把两次收款相加，再减一笔退款，正好归零。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="同一份 R8，按金额通过，按笔数失败，可横向滚动"><svg role="img" aria-label="同一份 R8，按金额通过，按笔数失败" viewBox="0 0 360 330"><defs><marker id="end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="var(--muted)"/></marker></defs><g class="p"><rect class="box" x="28" y="6" width="304" height="66" rx="11"/><text x="180" y="32" class="top">R8 的原始材料</text><text x="180" y="56" class="sub">P1 ＋ P2 已收，F1 已退</text></g><path class="arr" d="M180 72V94H89V123"/><path class="arr" d="M180 94H271V123"/><g class="g"><rect class="box" x="5" y="125" width="168" height="66" rx="11"/><text x="89" y="151" class="top">批准的金额检查</text><text x="89" y="175" class="sub">100 ＋ 60 ＝ 160</text></g><g class="r"><rect class="box" x="187" y="125" width="168" height="66" rx="11"/><text x="271" y="151" class="top">草稿的笔数检查</text><text x="271" y="175" class="sub">2 次支付 ≠ 1 笔退款</text></g><path class="arr" d="M89 191v33"/><path class="arr" d="M271 191v33"/><g class="g"><rect class="box" x="5" y="226" width="168" height="66" rx="11"/><text x="89" y="252" class="top">通过</text><text x="89" y="276" class="sub">钱已退清</text></g><g class="r"><rect class="box" x="187" y="226" width="168" height="66" rx="11"/><text x="271" y="252" class="top">报错</text><text x="271" y="276" class="sub">多加了条件</text></g><text x="180" y="318" class="sub">两次计算，只有左边能进正式报告</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 1　把数据固定，沿两条线找出第一处不同。右侧是把草稿误接进评分的反例。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>翻开报告。第一份用了获批的金额检查。第二份把 AI 写的「每一笔支付都要找到一笔独立退款」转成了断言。两边计算都没算错，<b>第二份偷偷把题换了。</b>只看最后那个红点，提缺陷的人大概要把工单送到支付组。把两份断言的出处列出来，先要修的是用例生成和审批之间的那条线。</p>
+<p>再问一句，F1 能证明钱回到原来两张卡了吗？这份摘要连卡都没列。将来如果业务真要求逐渠道原路退，得补支付分摊和渠道到账凭证，另批规则。数一数有几行照样答不出来。</p></section>
+<section id="inside"><h2>把现有工具请回白板</h2>
+<p>用例管理里早就有标题、步骤、负责人，还有一格「预计结果」。增加一个 AI 帮忙写用例，再把跑出来的报告挂上去，不就够了吗？</p>
+<p>可能够。假设用例里已经有一个经过审核的脚本，能锁定本次用的规则、核对完整账本、指回原始凭证。人问起那 160 元从哪来，点一下就能找着。到这里我会把这个脚本留下。</p>
+<p>真正要试的是另一件事。把脚本换成模型刚提议的检查，<b>谁能拦下那条多出来的「两笔」？</b>先画一条能接回现有工具的路。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="管理工具给出用例，评测保存依据，执行器接订单，报告回填原结果，可横向滚动"><svg role="img" aria-label="管理工具给出用例，评测保存依据，执行器接订单，报告回填原结果" viewBox="0 0 360 443"><g class="p"><rect class="box" x="14" y="6" width="332" height="66" rx="11"/><text x="180" y="32" class="top">测试管理工具</text><text x="180" y="56" class="sub">用例修订、测试批次、负责人</text></g><path class="arr" d="M111 72v58"/><text x="59" y="106" class="sub">选定版本</text><path class="arr" d="M248 130V72"/><text x="300" y="106" class="sub">回填摘要</text><g class="g"><rect class="box" x="14" y="131" width="332" height="66" rx="11"/><text x="180" y="157" class="top">评测 · EvalHub</text><text x="180" y="181" class="sub">从批准的计划追到逐项结论</text></g><path class="arr" d="M92 197v46"/><text x="51" y="224" class="sub">指令</text><path class="arr" d="M259 244V197"/><text x="302" y="225" class="sub">凭据</text><g class="p"><rect class="box" x="14" y="245" width="332" height="66" rx="11"/><text x="180" y="271" class="top">执行器与采集器</text><text x="180" y="295" class="sub">按计划操作，再去各处查证</text></g><path class="arr" d="M92 311v51"/><path class="arr" d="M259 362V311"/><text x="175" y="341" class="sub">取消查询／原始回执</text><g class="g"><rect class="box" x="14" y="364" width="332" height="66" rx="11"/><text x="180" y="390" class="top">订单 · 账务 · 仓库</text><text x="180" y="414" class="sub">业务事实由各自的系统确认</text></g></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 2　从左边往下委托，沿右边回看凭据。上下两个系统都能独立保存自己的记录。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>上面的用例库回答「这次回归选了哪一版，谁来跟进」。最下面的系统各管一段事实，订单能认 K17，账务能认 F1，库存能认原来的占用。中间这层把几段材料对到同一张卷子上。一个工程里的三个模块就能这样分工。</p>
+<p>拿一个公开接口试着对照。Azure DevOps Test REST API 7.1 可以按组织、项目、运行号和结果号取一条测试结果，里面有 <code>testCaseRevision</code>、<code>outcome</code>，手工测试还可指定 <code>detailsToInclude=Iterations</code> 取迭代明细。你完全可以把报告链接放回现有工作流。只拿一个 <code>Passed</code> 值给我，里面那条金额断言有没有经过批准，还得看产生这条记录的人或程序。</p>
+<h3>钻进绿色方框，跟着 R8 走一遍</h3><p>假如今天要联调，我会请两边各拿出一个编号。管理工具给出本次选择的用例及修订，评测端给出运行号 R8。用例修订描述「普通单可取消」，批准的计划进一步约定合并退是否允许、查账截止点和库存隔离条件。两者的版本可以独立变化。</p>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="装载批准稿，运行控制，证据核对，逐项判定，报告与回填，可横向滚动"><svg role="img" aria-label="装载批准稿，运行控制，证据核对，逐项判定，报告与回填" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">装载批准稿</text><text x="180" y="54" class="sub">用例 C12 第 4 修订 → 计划第 7 版</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">运行控制</text><text x="180" y="156" class="sub">绑定 A 单和环境，安排取消与取证</text></g><path class="arr" d="M180 70v34"/><text x="252" y="92" class="sub">冻结快照</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">证据核对</text><text x="180" y="258" class="sub">按运行、对象、时点和来源验收</text></g><path class="arr" d="M180 172v34"/><text x="252" y="194" class="sub">回执与清单</text><g class="g"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">逐项判定</text><text x="180" y="360" class="sub">算退款差额，对订单和库存</text></g><path class="arr" d="M180 274v34"/><text x="252" y="296" class="sub">可用观测</text><g class="p"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">报告与回填</text><text x="180" y="462" class="sub">原结果挂报告链接，保留修订</text></g><path class="arr" d="M180 376v34"/><text x="252" y="398" class="sub">结论和引用</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 3　箭头旁写的是下一手真正能拿到的东西。 · 放大后可在图内左右滑动</figcaption></figure>
+<p><b>装载。</b>用例 C12 的第 4 次修订，经过讨论可能产生好几份计划。选定第 7 版后，把批准内容连同规则版本、观察点和测试数据基线交给 R8。装载器要检查计划引用的用例修订是否一致。模型的草稿可以留给人看，没获批的断言进不了评分清单。</p>
+<p><b>执行。</b>运行控制模块记住进度，执行器核准当前授权后去取消。取证时只读订单、账本和库存。取消已确认，就把这个动作单独记为完成。退款和库存仍各有一题。假如只找到了本地领取记录，尝试号是 1，连有没有发出去都说不准，先查原操作 K17，别把问号改成对勾。</p>
+<p><b>核对。</b>一条退款凭证至少要能找回原记录、所属订单、币种、成功状态和业务发生时间。采集器还要说明查询覆盖到哪里。翻了第一页看见 160 元，下一页仍有数据，这时总计就可能变成 220 元。另一个常见坑是把相同的 F1 回调算两遍。同来源同流水号同内容计一次，同号金额冲突就挂起核对，留住两份原件。</p>
+<p><b>判定。</b>以分为单位算 <code>10000 + 6000 - 16000 = 0</code>。通过的退款项记下规则版本、期望 16000、实际 16000 和引用 P1、P2、F1。订单项引 K17 和状态观测，库存项引占用与释放记录。模型要解释「为什么通过」，给它这几行已经对好的材料。把解释删掉，数字照样能复查。</p>
+<h3>只许往旧工具写一个状态，怎么办？</h3>
+<p>假设现有看板只能表示通过、失败和受阻。我会事先跟测试负责人约好，这轮三项必须都通过才能亮绿灯。有已证实的业务失败就标失败，同时把缺证项数放进摘要；没有已知失败但规定的材料收不全就映射为受阻，并写清缺哪份。执行阶段被权限挡住也可能映射为受阻，详情保留具体原因。</p>
+<pre>给管理工具的一条摘要（示意）
+组织 demo / 项目 shop-demo
+批次 16 / 结果 42
+关联 R8 · 报告第 2 版
+通过 3　失败 0　缺证 0
+详情 → R8 / 报告第 2 版 / 退款项</pre>
+<p>这里给完整取回账单后的正式报告留了第 2 版的位置。第 1 版查账超时，后来补齐材料再发布。这条时间线会在<a href="/posts/evalhub-04">第 04 篇</a>展开。开头那两份互相打架的报告，则都拿同一份完整材料计算，右边的误判只留作对照。</p><p>这四个外部定位值一起保存。写回断网，先读原位置核对，确认同一份已写好就收工。若已经是更新的修订，旧消息停下，保留待核记录。读完再写仍有竞争，能用条件写就让对方校验版本，做不到就让一个写入方串行回填、核对人工改动。<b>回填失败只修回填。</b>重跑取消拿到的会是另一份现场。</p></section>
+<section id="lab"><h2>试着把一份好报告弄坏</h2>
+<p>拿两把尺量同一张回单，最容易发现谁偷换了刻度。先保留完整材料，勾上草稿。然后去掉勾，再把账本换成第一页。最后试一次库存失联。</p>
+<div class="sandbox"><h3>报告复核台 · 本地演算</h3><small>第一项沿用 R8，其他选项是假设只改变一处的对照样本。订单均已确认取消。</small>
+<div class="options"><button data-i="0">一笔退清</button><button data-i="1">账本只到首页</button><button data-i="2">完整账本少退</button><button data-i="3">仓库查询超时</button></div>
+<label><input type="checkbox" id="draft"> 展示草稿误入评分的后果</label>
+<div aria-live="polite"><p id="fact"></p><div class="line"><span>退款判定</span><b id="money"></b></div><div class="line"><span>库存判定</span><b id="stock"></b></div><div class="line"><span>管理摘要</span><b id="out"></b></div><p id="extra"></p></div></div>
+<p>只到首页时，就算金额正好是 160 元也先留空。把这份材料交给人复核，第一件事是要下一页。改成已对完的完整清单，里面只有 100 元，下一件事就变成追那 60 元。两种情况写成同一个「没过」，接手的人得从头查一遍。</p>
+<p>再试一个容易忽略的反例。选「完整账本少退」，勾上草稿。你会看到两个失败碰巧重合。如果只看总状态，那条坏断言能在错误版本上表现得很称职。<b>要抓住这种错题，得给它一张应该通过的合并退款单。</b></p></section>
+<section id="cost"><h2>开发时间只够改一个地方</h2>
+<p>我会去找看板上最近一次被人质疑的结果，让当事人当着我的面，从那一格点到当时的规则，再找到那一笔钱。能做到，只缺对账计算，就给现有脚本补计算和反例。材料齐全、点起来费劲，就补索引和链接。</p>
+<p>如果不同执行器各自保留一截，模型能临时改断言，报告链接还总指向最新一轮，就值得抽出共享的计划、取证和判定模块。代价也具体。采集器要跟着账本字段变化，旧报告要保留受控的凭据，规则换版得能回看，回填出错得有人接。原工具已经管得好的排期、责任人和缺陷流转继续用。</p>
+<p>我会拿两条验收题决定这笔投入值不值。第一条，把测试管理工具暂时断开，拿已归档的 R8 重算，三项应能各自指回依据。第二条，模拟报告写回成功、响应丢失，再同步一次。检查原结果的链接、修订和业务端取消记录，预期仍指向同一版，新增取消为零。</p></section>
+<section id="short"><h2>那两份报告，哪一份该留下？</h2>
+<figure><div class="drawing" tabindex="0" role="region" aria-label="一次执行，两份报告。谁出题，批准稿锁定金额规则，谁作证，订单、账本、库存，谁打分，逐项对照，缺证单列，谁跟进，原工具按结果号回查，可横向滚动"><svg role="img" aria-label="一次执行，两份报告。谁出题，批准稿锁定金额规则，谁作证，订单、账本、库存，谁打分，逐项对照，缺证单列，谁跟进，原工具按结果号回查" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">一次执行，两份报告</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="52" y="115" class="branch g">谁出题</text><text x="148" y="115" class="branch">批准稿锁定金额规则</text><path class="arr" d="M19 161h24"/><text x="52" y="167" class="branch g">谁作证</text><text x="148" y="167" class="branch">订单、账本、库存</text><path class="arr" d="M19 213h24"/><text x="52" y="219" class="branch g">谁打分</text><text x="148" y="219" class="branch">逐项对照，缺证单列</text><path class="arr" d="M19 265h24"/><text x="52" y="271" class="branch g">谁跟进</text><text x="148" y="271" class="branch">原工具按结果号回查</text></svg></div><button type="button" class="zoom" aria-pressed="false">放大图示 ＋</button><figcaption>图 4　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>两份都留。用批准稿算出来的那份作正式结论。另一份标明用了草稿，把多加的那条条件圈出来，连同合并退款的反例，拿去验收下一版用例生成器。这样修好一次，后面才有题考它。</p>
+<details><summary>面试官追问，只给半分钟怎么说？</summary><p>测试管理工具能记录用例和执行结果。我会从现有结果挑一条反查，看看能不能找到批准的规则、这次运行的原始观测，以及每个结论的计算过程。两次支付一笔退清，金额合规，模型自加笔数条件却会报错。缺哪一段就补哪一段，结果挂回原工具，已有能力齐全就直接复用。</p></details>
+<details><summary>管理工具也能放附件，直接传一个压缩包呢？</summary><p>小团队可以。把批准稿、逐项结果和可核验的证据索引一起归档，保留访问控制，挑一张单试着离线重算。如果每次得靠原作者回忆哪张截图属于哪轮，接下来要补的是归属和规则版本。换个地方存压缩包仍然缺这两项。</p></details>
+<details><summary>模型今天写出一条更严格的断言，难道不能用？</summary><p>先让它给出依据和能区分新旧规则的样本。例如逐渠道退回要求会改变哪些订单的预期？业务确认后再形成新版本，用它重评时另记结论。原计划口径下的成绩仍有复盘价值。</p></details>
+<details><summary>技术出处与示例边界</summary><p>可对照 <a href="https://learn.microsoft.com/en-us/rest/api/azure/devops/test/results/get?view=azure-devops-rest-7.1">Microsoft Learn · Azure DevOps Test REST API 7.1，Results – Get</a> 的 URI Parameters、Sample response 和 TestCaseResult 定义。文中项目、回填策略、三态映射与批准流程都是教学约定。公开案例见<a href="/posts/evalhub-01">系列第 01 篇</a>。</p></details>
+<p>有人从看板里翻出了第三个问题。退款那项能找到 F1，库存这一栏却整个消失了。<a href="/posts/evalhub-03">下一篇，从取消订单出发，找回漏掉的库存题。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-01" class="internal internal-link alias" data-slug="posts/evalhub-01"><span>上一篇 01</span>带你设计 EvalHub：退款一分没少，AI 却想给它判错</a><a href="/posts/evalhub-03" class="internal internal-link alias" data-slug="posts/evalhub-03"><span>下一篇 03</span>改的是取消订单，怎么知道库存也要测？从业务树到影响图</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#slip">翻原始回单</a><a href="#inside">顺着一条结果走</a><a href="#lab">重判这张单</a><a href="#cost">算建设成本</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const el=id=>document.getElementById(id);
+let current=0;
+function show(){
+ const [amount,complete,stock]=[ [160,true,true],[160,false,true],[100,true,true],[160,true,false]][current];
+ const money=!complete?'缺证':amount===160?'通过':'失败';
+ el('fact').textContent='已见一笔成功退款 '+amount+' 元，'+(complete?'账已核全':'仍有下一页')+'。'+(stock?'原占用释放，9 → 10。':'库存未取到。');
+ el('money').textContent=money;
+ el('stock').textContent=stock?'通过':'缺证';
+ el('out').textContent=money==='失败'?'失败 · 差 60 元':!complete||!stock?'受阻 · 待补证':'通过 · 三项齐全';
+ el('extra').textContent=el('draft').checked?(complete?'草稿按笔数报错。'+(amount===160?'这会误报已退清的订单。':'恰好也报错，却没有算出少退多少。'):'清单不全，连最后有几笔都不知道。'):'当前仅采用获批的检查。';
+ document.querySelectorAll('[data-i]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===current)));
+}
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{current=+b.dataset.i;show()});
+el('draft').onchange=show;
+show();
+
+})()
+</script></body></html>
