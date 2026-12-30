@@ -6,6 +6,55 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>用一场盲测验证评测系统本身</title>
+    <link>https://guobang1998.github.io/posts/evalhub-29</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-29</guid>
+    <description><![CDATA[ 遮住答案，独立判六张材料卡。交卷后核对资金、库存与锁单判据，再检验评测员的引用和解释。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>漏测的题算在哪？从分母看准确率</title>
+    <link>https://guobang1998.github.io/posts/evalhub-28</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-28</guid>
+    <description><![CDATA[ 从批准的十二个题位回查计划、可比结果和漏放记录。看看少一行题目，分母和结论怎样变化。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>从结论沿 Trace 找回原始证据</title>
+    <link>https://guobang1998.github.io/posts/evalhub-27</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-27</guid>
+    <description><![CDATA[ 一条引用为什么指向了上轮的退款？沿运行、操作和凭证逐层核对，把跟踪路径与业务归属分开。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>哪些题可以请大模型当裁判？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-26</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-26</guid>
+    <description><![CDATA[ 先核事实，再把两份稿子交换位置。用十题对照看懂九成一致为什么仍会漏掉唯一该退回的稿子。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>失败、缺证、受阻，为什么不能只存一个布尔值？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-25</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-25</guid>
+    <description><![CDATA[ 同样没拿到退款明细，什么时候继续等，什么时候判缺证？沿准备、取消和取证三个环节辨认受阻与失败。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>Schema 过了，业务怎么还会错？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-24</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-24</guid>
+    <description><![CDATA[ 复制题号也能凑够两道题。保留每道题的来源，再对照业务范围，找出漏掉的检查。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>为什么不能让出题的模型独自给自己打分？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-23</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-23</guid>
+    <description><![CDATA[ 出题建议能否直接变成失败判据？沿同一轮的支付、退款和账务凭证核对一次有争议的判卷。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>数据中台怎样把可信证据交给评测系统？</title>
     <link>https://guobang1998.github.io/posts/evalhub-22</link>
     <guid>https://guobang1998.github.io/posts/evalhub-22</guid>

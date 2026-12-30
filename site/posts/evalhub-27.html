@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>从结论沿 Trace 找回原始证据 · 工程实践笔记</title><meta name="description" content="一条引用为什么指向了上轮的退款？沿运行、操作和凭证逐层核对，把跟踪路径与业务归属分开。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="从结论沿 Trace 找回原始证据 · 工程实践笔记">
+ <meta property="og:description" content="一条引用为什么指向了上轮的退款？沿运行、操作和凭证逐层核对，把跟踪路径与业务归属分开。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-27">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-27"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 42</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>从结论沿 Trace 找回原始证据</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　27 带着一条红字回到现场</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>「你们写了少退 60 元，我点开引用，明明是 160 元全退。」</p>
+<p>我先看那行金额。对，160。再看屏幕左上角，A 单，也对。旁边有一长串 Trace ID，点进去，支付、退款的查询都找得到，耗时还挺快。</p>
+<p>我请他把链接复制出来，链接末尾写着「查看最新退款」。</p>
+<p>我问他：「你要解释的是哪一天那份报告？」</p><nav aria-label="本文速览"><a href="#s0">沿红字往回走</a><a href="#s1">分开两种编号</a><a href="#s2">把线剪三刀</a><a href="#s3">四句话复原</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先照着值班人的手点一遍</div><h2>点了一份昨天的报告，怎么走进了今天的账本？</h2>
+
+<p>为方便对照，测试环境准备两份隔离的等价订单，显示名都叫 A。都成功支付 100 元和 60 元，之前没有退款。第 7 版普通单要求取消后全额退清，允许合并。到约定结算点拿完整成功清单，还要查独立账务和库存。这里没有手续费、历史退款或其他调账。</p>
+<p>昨天 R7 到结算点只退 100 元，净收 60 元，库存没取到。今天 R8 第三步 S3 的取消 K17 已核实，一笔合退 160 元，净收零，隔离库存从 9 回到 10。看两轮测同一题，很容易把样本名当成能唯一找回材料的号码。</p>
+<p>先用最简单的查询复原页面错误。举例我们存了一张观察表。展示层收到点击，拿到「A」「退款」两个词。排序时想帮读者省一步，就取最新的一份。</p>
+<pre>-- 示意，假定只显示当前教学空间
+SELECT run_id, amount_cents
+FROM observation
+WHERE display_name = 'A'
+  AND kind = 'refund'
+ORDER BY collected_at DESC
+LIMIT 1;</pre>
+<p>把两张纸摆在桌上，R7 的 100 比 R8 的 160 早了一天。点 R7 进来，照这条查询也会拿到 R8 的 160。把「最新」拿掉只留 A 呢？你会得到两位同名同学的答卷，问题还是一样。点一条结论时，系统其实早知道第一次判题拿了哪一张卷子。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 417" role="img" aria-label="图 1　左边跟判定当时采用的引用，右边找当前最新值。两份凭证都可能完全真实，只有左路能够回答原问题。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">报告第 1 稿 · 少退 60 元</text><text class="sub" x="190" y="58">读者点开 R7 的资金断言</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="g"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">按当时引用走</text><text class="sub" x="91" y="165">找 R7 的原记录</text></g><g class="r"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">按名字查最新</text><text class="sub" x="289" y="165">同名 A 的最后值</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">旧轮 F1</text><text class="sub" x="91" y="268">成功 100 元</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">新轮 F2</text><text class="sub" x="289" y="268">成功 160 元</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">原判可解释</text><text class="sub" x="91" y="371">实付减实退差 60</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">正文与附件冲突</text><text class="sub" x="289" y="371">读者怀疑账算错</text></g></svg></div><figcaption>图 1　左边跟判定当时采用的引用，右边找当前最新值。两份凭证都可能完全真实，只有左路能够回答原问题。</figcaption></figure>
+<p>一个有意思的检查是，把页面调换一下，点进 R8。右边那条错查询此刻也给出一条看起来正确的引用。上线验收时若只从最新一轮点进去，这个问题可以藏很久。最早的检查就是今天跑完以后，回去点昨天那张失败报告。</p>
+<h3>报告里补一个 run_id，就能回到原件吗？</h3>
+<p>先给刚才的查询加 <code>run_id = 'R7'</code>。两轮终于各自找到自己的材料。接着把 R7 一轮里的两个时点摊开。取消前采清单还没有退款，结算后成功退了 100 元。这两份材料都写 R7，也都写 A。有人把后一份换成了前一份，读者会以为 A 从头到尾没收到过钱。</p>
+<p>再加步骤。拿到本次步骤，仍能有第一次采集和截止补采两次观测。再加截止时间。如果报告后来出了第 2 稿，把补到的新材料也记在同一处，旧报告又能被换掉。这次我会反过来问，判定时能否顺便把亲自使用过的凭证和版本记下来？</p></section><section id="s1"><div class="tag">挑一条引用拆到底</div><h2>一长串 Trace ID 里，哪一段代表你看见的 100 元？</h2>
+
+<p>先画一份能从下往上读回来的小账。报告读它，判定器写结论，采集器在那之前已经保存观测。按时间看，先取料，再算差额，最后显示。读者按相反方向打开，从报告的一句话开始，穿过算式才到原页。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 523" role="img" aria-label="图 2　按读者的点击方向走。F1 的页行号按冻结清单解释，示意中第一页是原支付关联，第二页才列退款。另一路独立核净收。"><g class="p"><rect class="box" x="18" y="5" rx="10" width="344" height="69"/><text class="top" x="190" y="32">R7 报告第 1 稿 · 资金失败</text><text class="sub" x="190" y="57">报告保留断言标识与判定编号</text></g><path class="arr" d="M190 74v34"/><g class="g"><rect class="box" x="18" y="108" rx="10" width="344" height="69"/><text class="top" x="190" y="135">判定 D7 · 金额少 6000 分</text><text class="sub" x="190" y="160">读取规则、实付和成功退款引用</text></g><path class="arr" d="M190 177v18H91v20"/><path class="arr" d="M190 195H289v20"/><g class="p"><rect class="box" x="6" y="215" rx="10" width="170" height="69"/><text class="top" x="91" y="242">计划快照</text><text class="sub" x="91" y="267">第 7 版要求退清</text></g><g class="g"><rect class="box" x="204" y="215" rx="10" width="170" height="69"/><text class="top" x="289" y="242">观测清单</text><text class="sub" x="289" y="267">本轮步骤和时刻</text></g><path class="arr" d="M289 284v34"/><g class="g"><rect class="box" x="204" y="318" rx="10" width="170" height="69"/><text class="top" x="289" y="345">其中两份观测</text><text class="sub" x="289" y="370">P7 实付，F1 实退</text></g><path class="arr" d="M204 352H176"/><g class="p"><rect class="box" x="6" y="318" rx="10" width="170" height="69"/><text class="top" x="91" y="345">凭证库读固定版</text><text class="sub" x="91" y="370">F1 第 2 页，第 1 行</text></g><path class="arr" d="M91 387v34"/><g class="g"><rect class="box" x="6" y="421" rx="10" width="170" height="69"/><text class="top" x="91" y="448">原件可核</text><text class="sub" x="91" y="473">成功 100 元</text></g><g class="r"><rect class="box" x="204" y="421" rx="10" width="170" height="69"/><text class="top" x="289" y="448">找不到原件</text><text class="sub" x="289" y="473">显示复核缺口</text></g><path class="arr" d="M91 387v17H289v17"/></svg></div><figcaption>图 2　按读者的点击方向走。F1 的页行号按冻结清单解释，示意中第一页是原支付关联，第二页才列退款。另一路独立核净收。</figcaption></figure>
+<p>先放一张平常用的报告列表。格子里「少退 60」可以来自一段自然语言，点击时却要指向 D7 里那条确定的金额差。人为了读起来通顺，完全可能把报告标题换成「一小笔退款怎么没回来」。只改标题，原断言和原件还要能照常打开。</p>
+<pre>选择         报告 7 / 第 1 稿 / 退款金额
+判定         D7 / refund.total
+预期         第 7 版，实付 16000 分
+实际         F1 第 2 页第 1 行   10000 分
+上下文       R7 / S3 / 取消后的结算点
+前提         来源齐、终账完整、同单同轮
+独立旁证     L7 净收 6000 分
+处理口径     入账成功，金额单位为分
+结果         16000 − 10000 = 6000 分</pre>
+<p>这里只有一条成功退款，可以指向一行。把 F1 改成六笔，就得能列清六笔分别来自哪儿，同时标出为什么这一组已经齐备。没有成功退款的分支，连一行可点的流水都没有，点进去应该看到一份完整清单、取数边界和成功计数为零的依据。点不开明细和成功集合为空有非常不同的含义。</p>
+<h3>张开白板，刚才有两条路径被画成了一条</h3>
+<p>现在说标题里那个英文。想象执行 K17 的同事问，「那次查退款花了几秒，时间耗在请求上还是解析上？」一串分布式跟踪能帮他找到请求在执行器、采集服务和账本读取之间的经过。一次局部操作可以记成一个小段，英文叫 Span，相关的小段能串成一条 Trace。</p>
+<p>如果用 W3C Trace Context 2021 版，HTTP 的 <code>traceparent</code> 可以携带这趟跟踪的标识、调用方传过来的父标识和标记等信息。OpenTelemetry 的跨度结构里也有它所在的 Trace、当前 Span 和上一层标识。用这组标识可以把同一趟调用前后的步骤连起来，查现场时很方便。</p>
+<p>但「为什么少退」还得走另一条路。它想知道 F1 哪一版有效、当时用哪个计划、实付是哪两条、观察窗口是否结束。一条采集调用可以成批取回三张订单，只有其中一行属于 A。动作和取证也可能相隔很久，等任务醒来时，它可能在另一条 Trace 上继续。把整段 Trace 直接贴给读者，检索范围仍然太大，偶尔又太小。</p>
+<pre>按业务归属
+  R7 → S3 → 退款观察 → F1 第 1 版
+  D7 → 用 F1 和 P7 算金额
+
+按调用找时间
+  取消调用   跟踪甲 / 片段甲一
+  后续采集   跟踪乙 / 片段乙一
+  打开 F1    可以找到采集时的片段乙一</pre>
+<p>文中「跟踪甲」用简称。在线路上，W3C 第 1 版的版本 00 有明确长度，<code>trace-id</code> 是 32 个小写十六进制字符，<code>parent-id</code> 为 16 个，不能全是零。业务上，F1 是昨天 R7 的退款清单，K17 是今天 R8 的取消操作号。两轮各有自己的材料，别把这几串短名塞进跟踪协议的标识格。</p>
+<p>这轮假设每个采集批次先登记原件，再把业务引用和对应的跟踪标识关联起来。一次批量取证连上多个原件，下次补采再加一条连接。读报告，从业务凭证号出发，能沿跟踪标识找当时有没有超时。查一条慢请求，也可以倒过来找这一批究竟影响了哪几个报告。</p>
+<h3>给读者两条查询，让他自己试一下差别</h3>
+<p>第一条就是开头那句按最新读。第二条沿当时用料查。下面假设在服务端核实读者能看该稿后，已经从报告记录取到 D7、运行号和步骤。为了让短代码装得下，省掉各表的测试空间条件，实际查询须在同一授权空间内执行。</p>
+<pre>SELECT u.kind, u.step_id, u.evidence_id,
+       u.revision, o.origin_ref, o.at_point
+FROM used_evidence u
+LEFT JOIN observation o
+  ON o.run_id = u.run_id
+ AND o.step_id = u.step_id
+ AND o.evidence_id = u.evidence_id
+ AND o.revision = u.revision
+WHERE u.decision_id = $1
+  AND u.run_id = $2;</pre>
+<p>把金额断言的 D7 放进 $1，R7 放进 $2。假设每份观测在这一组编号下唯一。左边的 <code>used_evidence</code> 是判定记录当时列出的逐份用料，它会记支付基线、退款清单、齐备证明各自的角色。若基线来自准备步骤，就让那条引用带上自己的来源步骤，别强迫所有证据都改成第三步。</p>
+<p>坏掉一份右侧原件，再试直接内连接。只剩 P7 的行，看上去这张卷子一开始就只要一张纸。左连接把 F1 的引用还留下，右边为空，页面能明确说「用了这条材料，现已无法回读」。原件引用指向的具体内容能否再次打开，还要另做一次检查。</p>
+<p>再往前想。若写 D7 时压根漏登记 F1，左连接也变不出一行。按第 7 版的金额断言另查需要的材料角色，和用料清单做一次比对。缺了引用、引用还在但目标丢失、材料在却归错轮，这三种故障的修法都不同。</p></section><section id="s2"><div class="tag">只动一个编号</div><h2>所有链接都点得开，证据还能假吗？</h2>
+
+<p>把 R7 的 F1 换成本轮复测的 F2，显示名还是 A，金额变 160。页面能打开，数据库能查到，时刻看起来也像结算点。沿着 F2 的真实样本编号回看，它归 R8 的 K17。旧报告要的是上次取消，入口就得把它挡下。这时重新计算差额只会给一张错卷算出一个很准的零。</p>
+<p>再把 F1 放回来，保持 R7 正确，只换时点。R7 取消前本来没有退款，采集结果是零。若用这张图解释结算时刻少退，程序能算出少退 160。动作是同一个，观察方向错了。材料上除了采集序号，还得有业务时刻、阶段和币种单位。时间相近只是线索。</p><div class="lab sandbox"><h3>报告里写少退 60，点一份附件试试</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">原稿 F1</button><button type="button" aria-pressed="false" data-i="1">同名 F2</button><button type="button" aria-pressed="false" data-i="2">取消前零元</button><button type="button" aria-pressed="false" data-i="3">只有请求跟踪</button></div><div aria-live="polite"><div class="line"><span>先核哪件</span><b>R7 终账，成功 100</b></div><div class="line"><span>能做什么</span><b>能复算少退 60</b></div><p>两笔付款 100、60，清单完整，另有净收 60。点 F1 看当时唯一的成功笔。</p></div><script type="application/json">[["原稿 F1","R7 终账，成功 100","能复算少退 60","两笔付款 100、60，清单完整，另有净收 60。点 F1 看当时唯一的成功笔。"],["同名 F2","R8 的足额合并凭证","拦下串轮","附件能打开，也确实有 160。把它留给 R8，返回查 R7 第 1 稿需要的凭证。"],["取消前零元","阶段不符","找结算点的全量清单","基线能证明取消前没有退。把它当终账会把缺口从 60 改成 160。"],["只有请求跟踪","能定位一次查询","还缺原件或受控副本","跟踪上可以看到接口结束，但清单未必留在跟踪里。把无法回读的部分标在这一版旁。"]]</script></div>
+<h3>明细一直留在原系统，明天再读不行吗？</h3>
+<p>试着把故障时点换到开票后的第二天。上游材料做了冲正，今天打开订单 A，当时少退的部分已经补完。若你能按确定的账本版本读回规定观察点的清单，留版本和定位就很好，省下拷贝和保留材料的成本。若上游只提供当前值，原来的 F1 从哪儿还原？</p>
+<p>在这道白板题里，由获准的采集端把本次用到的原件存入受控凭证库，附上来源、抓取时间、材料版本和单位。转换后的金额记录指回实际原件位置。保存输入视图的代价是留存期、访问权限和容量。来源已经能稳定按版回查时，没必要再让每个人各存一份。</p>
+<p>先分清两个按钮。一个叫「看当时」，拿同一版依据和原件核一遍决定过程，不重新取消。另一个叫「查现在」，有权才读当前状态，单独标当下的读取时间。有人点前者却在原件丢失时自动走了后者，开头那句「明明已经退足」就又回来了。</p>
+<h3>为什么还有一份报告说和第一次不一样？</h3>
+<p>另开一个材料迟到的对照。第 1 稿只看见 100，窗口尚未核清，应写金额缺证。后来找到一条在原截止前已成功的 60 以及完整清单，核对相应净收也确实为零，追加第 2 稿。它带上旧材料、新流水和修订依据。原件第 1 页还是那一页，报告多了一份支持后续结论的来源。</p>
+<p>这次刻意把第 1 稿设成缺证。开场那道少退故障已有完整原件，若事后发现原来凭证覆盖声明有误，必须交待哪份完整性假设被推翻。若 60 元在原结算点之后才到账，还应区分「届时没退够」和「现在退清」。同一次点击不该在今天批量重写昨天所有的红字。</p>
+<h3>日志找不全，报告还值得读吗？</h3>
+<p>假设排查台只保留部分调用信息，一些调用没有采样，或存储早已按周期清理。若 F1、P7、独立净收、窗口说明和规则快照都在，少退仍能复算。这时「采集为什么比平时慢了三秒」也许解释不了。反过来，调用时间线一条都不少，返回内容却只有「查账成功」四个字，哪一分退给了哪张单仍然查不出来。</p>
+<p>取证原件能核金额，跟踪能帮忙找接口和时间。界面把两种入口放在一起很好用，沿其中一个进入时要说明在看哪种材料。没有本轮读原件权限的值班人可以看获准展示的摘要和缺口，不能因为手里有跟踪号就自动看见原始支付详情。服务端收到核查请求要重新核实可见范围。</p>
+<h3>把同一条说明抄到另一道题，看看能不能挡住</h3>
+<p>把引用改成一张锁定单拒绝取消的步骤。那道题按约返回 409，证明它为什么遭到拒绝，要看业务原因和订单状态。若本次没有净收观测，在解释里加上「商家净收为零」就拿错了材料。即使那串金额在 A 单上完全正确，也该让锁单这句停在没有依据。</p>
+<p>这是首篇很值得保留的一组公开合成试验经验。模型能在同一张答题纸上把别题的数抄得非常像。审核人先把报告位置和引用对象摆在一起核对，再去通读措辞。看起来十分具体的一句话，往往只差一个步骤号就会说到隔壁。</p>
+<h3>你会怎么验收这条路？</h3>
+<p>我会先关掉所有解释文字，只留一个「少 60」和一个入口。打开 R7 原稿，期待能看回实付两张、原清单 100、净收 60 和结算窗口。再补跑 R8，打开同一入口，凭证仍应指回 F1。最后只拿走那一页已留存材料，原指针应该显示无法核实，不能悄悄把它替成最新版本。</p>
+<p>换一个只获准看金额摘要的人重复上述动作，能读报告结论和范围，点开原件需要另核权限。再用「仅跟踪信息过期、凭证还在」的样本验证一项，金额仍可现场重算。这样既知道什么时候追查业务，又知道什么时候要找采集与留存环节。</p></section><section id="s3"><div class="tag">给「查看最新退款」换个入口</div><h2>再有人说「你看，钱明明退齐了」</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">点中哪句</text><text class="sub" x="150" y="54">报告修订和断言号</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">怎么算的</text><text class="sub" x="150" y="130">规则、单位和观察窗口</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">原件在哪</text><text class="sub" x="150" y="206">本轮步骤、版本与清单</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">慢在哪儿</text><text class="sub" x="150" y="282">沿对应跟踪再查调用</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">回查</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我拿起开头那个链接，问同事想看今天的 A，还是想问昨天为什么报错。他说问昨天。我给他的第一个入口改成「当时的成功退款清单」，旁边另留「当前状态」。他一眼就能看明白，那两张相隔一天的 160 和 100，各自在回答哪一件事。</p><details><summary>面试官问，一次调用有了 Trace ID，为什么还要业务号？</summary><p>调用号帮我沿某趟请求找上下游。R8/S3 说明哪轮哪一步，K17 指发生的业务动作，F2 说明这次采到的凭证。一趟调用可能读多张单，一次操作也会被不同调用观察。引用按具体原件定位，再借跟踪找调用位置。</p></details><details><summary>材料过期以后是否要把旧报告改成失败？</summary><p>保留当时的结果，标记目前哪件原件不能复核、还能看到什么依据。若重新发现原判存在事实错误，按流程另存修订和理由。不能为了今天的存储到期给昨天订单添一条业务错误。</p></details><details><summary>如何证明助手没有编一个存在的引用？</summary><p>先看它是否出现在本次实际交付的材料里，再打开对应版本，按当前运行、步骤、观察时点和对象核对。最后检查这份材料能否推出引用附近的陈述。流水能证明少退，通常不能单独证明是哪个后台任务出的问题。</p></details><div class="sources"><h3>原文与推演范围</h3><a href="/posts/evalhub-01#part-2">01 · 分支与版本</a><a href="/posts/evalhub-01#part-5">01 · 材料归属与混题</a><a href="/posts/evalhub-01#part-6">01 · 复测与回归</a><a href="/posts/evalhub-05#inside">05 · 评测运行与证据归属</a><p>公开首篇「场景与版本」按运行读历史，「模型与上下文」要求点开引用核对步骤，「复测与回归」区分回放与重跑。05 的采集器保留原件，判断按本轮证据。本篇的 F1、D7 和关联 SQL 采用教学记录。</p><a href="https://www.w3.org/TR/2021/REC-trace-context-1-20211123/#traceparent-header">W3C Trace Context 2021-11-23 · §3.2，版本 00 的字段与含义</a><a href="https://github.com/open-telemetry/opentelemetry-proto/blob/v1.3.2/opentelemetry/proto/trace/v1/trace.proto#L75-L110">OpenTelemetry Proto v1.3.2 · Trace、Span 和父级标识</a><a href="https://www.postgresql.org/docs/17/queries-table-expressions.html">PostgreSQL 17 §7.2.1.1 · 保留缺少对应项的左侧引用</a></div><p>从九份结论都能点回凭证，审核人称准确率百分之百。最早答应的十道题里，那张从未生成的锁单跑哪儿去了？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-26" class="internal internal-link alias" data-slug="posts/evalhub-26"><span>上一篇 26</span>哪些题可以请大模型当裁判？</a><a href="/posts/evalhub-28" class="internal internal-link alias" data-slug="posts/evalhub-28"><span>下一篇 28</span>漏测的题算在哪？从分母看准确率</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">沿红字往回走</a><a href="#s1">分开两种编号</a><a href="#s2">把线剪三刀</a><a href="#s3">四句话复原</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

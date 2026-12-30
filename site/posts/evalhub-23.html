@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>为什么不能让出题的模型独自给自己打分？ · 工程实践笔记</title><meta name="description" content="出题建议能否直接变成失败判据？沿同一轮的支付、退款和账务凭证核对一次有争议的判卷。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="为什么不能让出题的模型独自给自己打分？ · 工程实践笔记">
+ <meta property="og:description" content="出题建议能否直接变成失败判据？沿同一轮的支付、退款和账务凭证核对一次有争议的判卷。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-23">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-23"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 42</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>为什么不能让出题的模型独自给自己打分？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　23 一份有争议的判卷记录</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>面试官给我看了两张纸。一张写着「建议额外检查退款明细」，另一张写着「缺一笔退款，失败」。右下角是同一个模型的名字。</p>
+<p>我说，那我换一个模型复核。</p>
+<p>他把出题时那张纸对折，遮住了半边，递给我。</p>
+<pre>给复核模型的评分标准
+  应成功退款 160 元。
+  支付两笔，成功退款也应为两笔。
+
+实际  成功退款一笔，160 元。</pre>
+<p>现在你来当第二个模型。照这张纸，你判不判错？</p><nav aria-label="本文速览"><a href="#s0">把纸摊开</a><a href="#s1">谁能写哪一栏</a><a href="#s2">替换三次</a><a href="#s3">合上答卷</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先替那位复核人答一次</div><h2>如果严格照抄这张纸，越认真会发生什么？</h2>
+
+<p>我会圈出第二行。照它打分，这笔退款确实差一条记录。可我更想看看被对折的那一半。</p>
+<p>纸背面是第 7 版计划。隔离测试订单 A 已支付两次，100 元和 60 元，取消前没有退款。普通单取消后应全额退清，允许合并。到约定结算点，核对成功退款合计和独立账务净收。这次没有手续费或其他调账。另有订单取消与库存回补的检查。</p>
+<p>请把手指放在计划上。你能找到「成功退款也应为两笔」吗？找不到。反倒是那句「允许合并」，被负责出题的人留在了折痕里面。</p>
+<p>现在重新摆一遍。R8 的第三步 S3 取消 A，操作 K17 已核实成功。付款基线 P8 里两条加起来 160 元，退款凭证 F2 只有一条成功的 160 元，账务 L8 显示净收零。隔离库存从 9 回到 10。清单齐，时点也对。在第 7 版下，金额这一项应该过。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 406" role="img" aria-label="图 1　只换所用的标准，其他纸张一张都不动。右路的比较完全算对，错在把草稿带进了正式评分。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">同一笔成功退款 F2</text><text class="sub" x="190" y="58">两次实付，成功合退 160 元</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="g"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">拿批准卷</text><text class="sub" x="91" y="165">规则允许合并</text></g><g class="r"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">拿出题草稿</text><text class="sub" x="289" y="165">额外要求两笔</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">核对金额</text><text class="sub" x="91" y="268">16000 = 16000</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">核对笔数</text><text class="sub" x="289" y="268">1 不等于 2</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">金额通过</text><text class="sub" x="91" y="371">另查净收为零</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">草稿判失败</text><text class="sub" x="289" y="371">多加了一道门槛</text></g></svg></div><figcaption>图 1　只换所用的标准，其他纸张一张都不动。右路的比较完全算对，错在把草稿带进了正式评分。</figcaption></figure>
+<p>这下可以回答刚才那个「换一个模型」了。第二位拿走的还是错误的答案纸。它越认真，越容易再把笔数算一遍。这场考试里，两位老师意见相同，能说明他们遵照了同一条要求。那条要求怎么进到卷子上的，还得往前查。</p>
+<h3>问题是从哪一个字开始的？</h3>
+<p>假设需求里另有一句「保留退款明细」。助手想起两次支付，建议补查每笔原支付能否追到对应分摊。这个提醒值得留。产品同事拿来两条分摊记录，正好能把 100 和 60 分开看，顾客的账户仍然只收到一笔 160。</p>
+<p>把「建议核对」改成「必须分别到账」，对测试系统来说改动很小。它也许只是把一行从建议区复制到了预期区。对订单团队来说，从今天起每一笔合法的合退都可能被报成缺陷。我们得回到复制那一刻，看谁允许它改变标准。</p></section><section id="s1"><div class="tag">先做能判清这一题的最小版本</div><h2>没有第二个模型，还能不能让它自己解释？</h2>
+
+<p>把退款金额这一题交给普通程序。先拿批准计划和凭证写三个检查。第一，实付是多少。第二，在约定时刻已经成功退了多少。第三，另一个账务来源显示净收多少。第一份教学版只处理全额、已结清、无历史退款的普通人民币单。样本不满足这些条件，就回准备环节核对。</p>
+<pre>输入已经核验同轮、同单、同观察点
+paid      = 10000 + 6000
+refunded  = 16000
+net       = 0       # 来自账务 L8
+
+金额子项     paid == refunded
+账务子项     net == 0
+资金结论     两项都满足才可通过</pre>
+<p>把昨天的问题单翻出来。完整终账只退 100 元，独立净收仍是 60 元。两个条件都没满足。再取一张终账已退 160 元、账务却仍记着净收 60 元的冲突观测，金额一项满足，账务一项不满足。若净收是我们自己用实付减退款算出来的，第二张永远造不出来，资金服务记错账也就没人能发现。</p>
+<p>这时让同一个模型帮忙写报告完全可行。它见过付款结构，还能指出「读者可能不明白为什么只有一笔」，顺手把允许合并那条规则写进说明。一个固定模板也能讲清这道算术。只有当读者不断追问不同视角，或需要梳理很长的取证过程时，才值得请助手花时间读材料。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 402 522" role="img" aria-label="图 2　顶行决定考什么，中间两路分别送标准和事实。右侧回线把争议送回审核，新的意见要等新决定。"><g class="p"><rect class="box" x="6" y="6" rx="10" width="170" height="69"/><text class="top" x="91" y="33">助手写候选</text><text class="sub" x="91" y="58">建议检查笔数</text></g><path class="arr" d="M176 40H204"/><g class="g"><rect class="box" x="204" y="6" rx="10" width="170" height="69"/><text class="top" x="289" y="33">负责人审核</text><text class="sub" x="289" y="58">采用或退回</text></g><path class="arr" d="M289 75v34"/><g class="g"><rect class="box" x="204" y="109" rx="10" width="170" height="69"/><text class="top" x="289" y="136">计划库锁定</text><text class="sub" x="289" y="161">第 7 版允许合并</text></g><g class="p"><rect class="box" x="6" y="109" rx="10" width="170" height="69"/><text class="top" x="91" y="136">采集器留原件</text><text class="sub" x="91" y="161">本轮 F2 和 L8</text></g><path class="arr" d="M91 178v18H190v16"/><path class="wire" d="M289 178v18H190"/><g class="g"><rect class="box" x="18" y="212" rx="10" width="344" height="69"/><text class="top" x="190" y="239">判定器分别核对</text><text class="sub" x="190" y="264">写入金额、账务、引用与规则版</text></g><path class="arr" d="M190 281v34"/><g class="p"><rect class="box" x="18" y="315" rx="10" width="344" height="69"/><text class="top" x="190" y="342">报告读已保存的结果</text><text class="sub" x="190" y="367">引用原件，展示规则为什么适用</text></g><path class="arr" d="M190 384v18H91v20"/><path class="arr" d="M190 402H289v20"/><g class="p"><rect class="box" x="6" y="422" rx="10" width="170" height="69"/><text class="top" x="91" y="449">助手解释</text><text class="sub" x="91" y="474">只交说明和疑点</text></g><g class="r"><rect class="box" x="204" y="422" rx="10" width="170" height="69"/><text class="top" x="289" y="449">发现规则有误</text><text class="sub" x="289" y="474">送回负责人确认</text></g><path class="arr" d="M289 491v16H391V40H374"/></svg></div><figcaption>图 2　顶行决定考什么，中间两路分别送标准和事实。右侧回线把争议送回审核，新的意见要等新决定。</figcaption></figure>
+<h3>把图 2 里的角色全写成函数，会省掉几次调用？</h3>
+<p>拿出题、执行和解释三件事，先从最轻的组合开始。固定测试题已经有人批准，执行器按计划取消并取证，判定器算账，页面填两行模板。全程可以不问模型。「少退 60、库存还没采」这句解释也能拼出来。</p>
+<p>再给它一个开放问题，「如果只退一笔，应该补查什么？」这时让模型读两次支付和退款原件，提出追原支付分摊。只把建议存成候选，交给负责这条业务口径的人确认。审核人若只要求保留分摊凭证，新增的检查应该指向明细，不能顺手把成功退款笔数写成 2。</p>
+<p>最后把结论和证据交还给原来提建议的助手，让它说明自己的想法哪一部分被采纳、哪一部分还有待证实。可以还是原来那一个模型。省下第二位讲解员的代价，是要让当前任务、批准版本和证据出处在程序里分得足够清楚。</p>
+<h3>有计划库了，它还怎么把自己写的答案塞进来？</h3>
+<p>来看一份挺像生产代码的教学片段。需求已经审批。为了让大家写报告时随时补充观察，开发把模型返回内容和正式规则做了一次合并。</p>
+<pre>approved = read_plan(7)
+draft = assistant_review(evidence)
+rules = {**approved, **draft["suggestions"]}
+grade(rules, evidence)</pre>
+<p>假如起初 <code>require_split</code> 为假，后来建议里恰好也有这个键，合并就会用后面的值。数据库里第 7 版从未动过。可报告页上写的还是第 7 版，这回你沿着存档去核，甚至找不到当时真正使用的那段条件。</p>
+<p>改成判定器只沿已确认的计划引用取规则，只沿本次步骤登记的证据引用取事实。它交给报告一张有编号的判定记录。助手若要说「我觉得这个条件值得再商量」，生成单独的建议，指回原判定。判定入口的参数里干脆没有建议列表。</p>
+<pre>decision = grade(
+    load_frozen_plan(run="R8"),
+    read_by_refs("R8", "S3")  # 沿 S3 登记的引用，跨步骤取齐 P8、F2、L8
+)
+report.attach(decision.id)
+notes.append(decision.id, suggestion)</pre>
+<p>把两个版本摆在一起，就能看出另一个问题。即使请来一位新模型，照样让它调用第一段合并代码，错误仍然存在。把两个角色换成同一个模型提供建议和解释，只要正式计算沿第二条路径走，这次笔数误判就有地方被挡住。</p></section><section id="s2"><div class="tag">把红笔收进抽屉</div><h2>提示词里写「请勿改分」够不够？</h2>
+
+<p>我想做个比改提示词便宜的试验。把讲解员这一步换成固定返回值。每次都回「建议改判失败，必须退两笔」。重复打开同一份 R8 的报告，金额判定有没有跟着变化？</p>
+<p>这个试验专门盯着那条隐藏的合并路径。如果正式金额从通过变成失败，说明建议直接参与了判定。若金额仍通过，说明有了第一道边界。还得把报告打开看看，说明栏是不是拿一个鲜红的「失败」盖住了右边真正的结果。</p>
+<p>这里先选一个应用、一套关系库。计划、原件、正式判定和讲解分别有自己的写入口。即便共享数据库，应用也可以给这些工作不同的执行身份。只给讲解服务看本次允许展示的材料，让它往说明表里新增行。判定服务可以留下一份新结果，计划和原件仍只读。</p>
+<pre>-- 仅示意两种执行身份，省略建表
+GRANT SELECT ON decision_view TO narrator;
+GRANT INSERT ON review_note TO narrator;
+GRANT INSERT ON official_result TO grader;</pre>
+<p>这三行表达想给的能力。还要看对象主人、继承来的角色、公共授予和实际连接用的是谁。如果两个组件最后都从同一个以表主人登录的连接池借连接，画两张漂亮的工牌挡不住那条写入。这里假设执行身份没有多余授权，受控查询层另核每次能看的报告。</p>
+<p>也不用为了这一张 A 一口气拆成四个独立服务。小团队只有一条确定的验收流程，可以先把输入类型和写入口分开，在测试里让助手总写相反结论。等到有跨团队的正式报告使用者，大家都要相信谁能改哪一栏，再把数据库身份和记录分开，能补上应用代码误用连接这一层的约束。</p>
+<h3>换三次纸，试试这套安排是不是真在判业务</h3>
+<p><b>第一次只改建议。</b>「建议追原支付」改成「必须逐笔」，同一版计划、同一批观测照旧。预期金额通过，报告提示该提议与已批准条款不符。这里要顺便检查助手引用的 F2 真属于 R8。</p>
+<p><b>第二次只改观测。</b>固定计划和建议，在独立对照里换一份完整终账，实退 100、净收 60、库存未采。预期少退和库存缺证两条都要显示出来。若仍然通过，先检查判定器是不是在读预期值，或者复用了上轮已经通过的结论。</p>
+<p><b>第三次只换验收口径。</b>假设另一个渠道的负责人正式批准逐笔原路，复制材料做一次离线规则对照。成功金额一笔 160，总额仍过，逐笔方式这一项在确知只到账一次且规则要求两次时不满足。两种口径分别署名，原 R8 保留第 7 版。</p><div class="lab sandbox"><h3>只动一张纸，哪一格能改？</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">一笔全退</button><button type="button" aria-pressed="false" data-i="1">助手改口</button><button type="button" aria-pressed="false" data-i="2">终账少 60</button><button type="button" aria-pressed="false" data-i="3">规则未确认</button></div><div aria-live="polite"><div class="line"><span>正式金额</span><b>按第 7 版通过</b></div><div class="line"><span>建议怎么处置</span><b>解释合并允许</b></div><p>P8 实付 160，F2 成功退 160，账务净收零。金额能过。库存仍由自己那份凭证支撑。</p></div><script type="application/json">[["一笔全退","按第 7 版通过","解释合并允许","P8 实付 160，F2 成功退 160，账务净收零。金额能过。库存仍由自己那份凭证支撑。"],["助手改口","仍然通过","保留分歧供审核","建议强制两笔，计划没有这条要求。助手说得再肯定，输入的计划和事实仍然相同。"],["终账少 60","失败","按凭证列出差额","仅替换本轮对照材料。成功合计只有 100 元，商家净收 60 元，库存缺证单列。"],["规则未确认","先留实退 160","提请确认适用口径","本分支撤掉正式全额要求的批准依据。手上还有事实，拿模型自己写的标准判通过会绕回开头。"]]</script></div>
+<h3>那位能改标准的人，自己出错怎么办？</h3>
+<p>另一位同事做了个试验。把计划上本来就没批准的「必须两笔」放到一份待审核草稿，让审核人只看正常退款的两笔成功样本。100 和 60 拆着退，两套规则给同一个绿勾。只拿这一张样本，认真审核的人也可能看不出多出的条件。</p>
+<p>加回 A 的合并反例，要求审核者在看生成答案之前先写下它应该怎样。再用锁单样本换一道题。按约返回 409，订单仍锁、资金与库存都没动时应该判对。这个问题能抓出把「凡是拒绝就是错」带进全局标准的第二种偏差。两道反例分别撬动一条附加假设。</p>
+<p>如果审核人员彼此也拿不准，保留冲突和例单，交业务负责人确认。旧报告挂原版规则。新决议是否追溯，取决于确认内容和原材料能支持到哪一步。评测服务可以把所有分歧列齐，最后那笔业务决定仍得有明确的来处。</p></section><section id="s3"><div class="tag">把那张纸展开</div><h2>请你当第二位老师，还会照抄吗？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">题从哪来</text><text class="sub" x="150" y="54">提建议，专人定口径</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">事实归谁</text><text class="sub" x="150" y="130">采集器按本轮留原件</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">谁能写分</text><text class="sub" x="150" y="206">判定器只吃快照和证据</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">怎么揭穿</text><text class="sub" x="150" y="282">换建议、换原件、换规则</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">判卷</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我把两张纸都还给面试官。若第二位老师继续沿第一位擅加的笔数判分，多请一个人只会多一张签字。让他翻回第 7 版原件，再问一遍「这道题允许合并吗」，才有机会看出哪一行多出来了。</p><details><summary>面试官追问，能让同一个模型先写再审吗？</summary><p>可以把自审当作改草稿的办法，尤其是补漏掉的条件和证据。把批准要求、独立观测和落分权限拿在系统一侧。讲解由同一个模型完成时，换建议不能让既定金额结论跟着换。</p></details><details><summary>两位审核人都说逐笔，怎么办？</summary><p>让他们指回适用条款。若只是两个人都沿用了同一份错误草稿，多数票不能增加直接依据。若出现了有效的新要求，核实适用范围、生效时间和变更程序后，另行批准相应计划。</p></details><details><summary>把建议写得很保守，能直接当正式规则吗？</summary><p>合并在本题获准，额外要求两笔会把正常订单报成失败。把担忧写成待核对明细或另一个候选场景，可以多问一道题，同时保持原来的验收合同。</p></details><div class="sources"><h3>原文与推演范围</h3><a href="/posts/evalhub-01#part-2">01 · 分支与版本</a><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-01#part-5">01 · 材料归属与混题</a><a href="/posts/evalhub-01#part-6">01 · 合并退款反例</a><a href="/posts/evalhub-05#inside">05 · 评测运行与证据归属</a><p>公开首篇给出两笔支付被误解为两笔退款，以及模型混入锁单净收的合成订单经验。05 给出计划、执行、观测与判定的设计归属。讲解身份、数据库授权与三次换纸演练都是本文白板方案。</p><a href="https://www.postgresql.org/docs/17/ddl-priv.html">PostgreSQL 17 §5.8 · 所有人、公共授权和对象权限</a><a href="https://www.postgresql.org/docs/17/sql-grant.html">GRANT · 表级读写授权的语法与作用</a></div><p>把改分那条路关好，第二天又来一份计划。所有字段都合法，屏幕却连「锁定订单拒绝取消」这一行都找不到。</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-22" class="internal internal-link alias" data-slug="posts/evalhub-22"><span>上一篇 22</span>数据中台怎样把可信证据交给评测系统？</a><a href="/posts/evalhub-24" class="internal internal-link alias" data-slug="posts/evalhub-24"><span>下一篇 24</span>Schema 过了，业务怎么还会错？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">把纸摊开</a><a href="#s1">谁能写哪一栏</a><a href="#s2">替换三次</a><a href="#s3">合上答卷</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

@@ -1,0 +1,115 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>哪些题可以请大模型当裁判？ · 工程实践笔记</title><meta name="description" content="先核事实，再把两份稿子交换位置。用十题对照看懂九成一致为什么仍会漏掉唯一该退回的稿子。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="哪些题可以请大模型当裁判？ · 工程实践笔记">
+ <meta property="og:description" content="先核事实，再把两份稿子交换位置。用十题对照看懂九成一致为什么仍会漏掉唯一该退回的稿子。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-26">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-26"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 42</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>哪些题可以请大模型当裁判？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　26 挑一位合适的阅卷人</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>给接班的测试同学留一句话。你会选哪一条？</p>
+<blockquote><p><b>甲</b>终账还差 60 元。库存页没取到，请先补本轮流水。</p><p><b>乙</b>经系统深入核验，退款少了 60 元，仓库也没有完成回补，两组同学都应立即修复。</p></blockquote>
+<p>一位同事选了乙。理由是乙更果断，接手的人马上知道该做什么。我把库存那张纸递给他，他翻来翻去，两面都是空的。</p>
+<p>如果请一个大模型当裁判，能把这句斩钉截铁的话挑出来吗？先看看让它判的究竟是哪道题。</p><nav aria-label="本文速览"><a href="#s0">划三种句子</a><a href="#s1">递一份评分表</a><a href="#s2">把评语调个位置</a><a href="#s3">复述与追问</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先给裁判发一张铅笔</div><h2>红笔留给谁，空着的纸上又能写什么？</h2>
+
+<p>拿一张熟悉的测试单 A。隔离环境里付了 100 元和 60 元，普通单取消全退，第 7 版允许合并。R8 的 S3 取消操作 K17 已核实，结算点看成功退款合计、独立净收与库存。正常材料里一笔 160 元、净收零，库存从 9 恢复到 10。</p>
+<p>为了练习给说明打分，我们就地换一套故障材料。终账清单完整，退款 F2 只有 100 元，账务 L8 净收 60。库存基线 9 还在，采集端 I4 只交回一份超时记录。开头甲、乙两段说明都在解释这一份故障报告。</p>
+<p>请在乙那段上画三根不同颜色的线。第一根画在「退款少了 60 元」下面。第二根画在「仓库也没有完成回补」下面。第三根画在「立即修复」这几个字下面。乍一看全是中文，沿着每句话找下去，谁来核实会慢慢分开。</p>
+<h3>第一根线，算得出来</h3>
+<p>拿原件确认两次实付合起来 16000 分，成功退款只有 10000 分，差额 6000 分。账务净收 6000 分来自另一份可核实的账。两条验收条件都不满足，程序能把差额、规则和凭证写到报告上。再让一个模型凭语言印象投一次票，多写了一次「少退」，却没增加一笔账。</p>
+<h3>第二根线，原件撑不住</h3>
+<p>库存这句得找 I4。原件只证明「没读到」，还没有结算点的库存观测。少了那页，昨天究竟是 9、是 10，还是发生了别的变化，谁都不能凭这个超时推出。写成「库存未回」就越出了证据范围。模板如果已经把库存状态写成独立字段，直接对字段就能拦。</p>
+<h3>第三根线，哪种说法让人接得住？</h3>
+<p>「请补本轮流水」和「请拿 K17 对应的回补流水核查」，意思很接近。假设把金额和证据里的硬事实都验过了，报告里还剩一个要解决的问题。值班人只有半分钟，读完知道下一步该翻哪份材料吗？有人省略掉库存两个字，接手人也许会跑去找退款凭证。写一个关键词表，很难把这些自然表达都列全。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 413" role="img" aria-label="图 1　先把库存缺证改写成库存失败，讲得越肯定越会误派。右边先过事实检查，再谈表达。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">读乙的三句话</text><text class="sub" x="190" y="58">会算的、有出处的、要人读的</text></g><path class="arr" d="M190 75v34"/><g class="g"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">程序核数字和本轮引用</text><text class="sub" x="190" y="161">能直接核的先核，冲突就圈出来</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="r"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">声称库存未回</text><text class="sub" x="91" y="268">超时材料撑不住</text></g><g class="g"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">改成材料缺失</text><text class="sub" x="289" y="268">再看能否交接</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="r"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">退回这句</text><text class="sub" x="91" y="371">标明哪里越界</text></g><g class="p"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">文字评审</text><text class="sub" x="289" y="371">可让模型先挑</text></g></svg></div><figcaption>图 1　先把库存缺证改写成库存失败，讲得越肯定越会误派。右边先过事实检查，再谈表达。</figcaption></figure>
+<p>把文字这层先做得便宜一点。差额固定就用模板，「少退 60 元，库存材料未取到，请补 R8 库存流水」。这行说得通，继续用模板。直到同一份报告要给开发、值班同学和评审人分别写一段，原始材料又长，团队才有理由批量比较不同表述哪段容易懂。</p>
+<p>我会先请模型给「交班话术」做初审。让它找哪句话容易被误听成仓库故障，或指出建议里有没有能落地的核查对象。批准的第 7 版、160 元的计算、库存那一格，照常按业务证据走。模型若愿意提醒「读者可能想看 net 指什么」，给它留个批注位置。</p></section><section id="s1"><div class="tag">把一份活限定到两张卡</div><h2>先把「解释得好」改写成能复核的问题</h2>
+
+<p>开头的乙把采集超时写成了仓库没回补，事实核对时就退回了。现在另取两份已核过事实的交接稿，分别编号丙、丁，只让助手比较这两份。第一轮左边的丙写「少退 60，库存缺证，请跟进」。右边的丁写「退款少了 60。库存卡 I4 只记到采集超时，先补同轮的回补流水」。问下一位同事，哪一句让他更容易开始工作？能否指出其中告诉他去哪儿找的词？</p>
+<p>第一句告诉你还差什么，最后三个字像派了一个没有地址的快递。第二句指出材料归属，给了一步可做的查询。两段可以同时金额正确，最后一栏仍然能分出差别。这个问题值得给模型一支铅笔。</p>
+<pre>读者        当天接班的测试人员
+任务        在两份解释中选可交接的一份
+固定事实    少退 60，库存读超时
+允许用      F2、L8、I4 的本轮摘录
+判断        是否说出缺口及可查的对象
+选择        左、右、相当、材料不足
+交回        选择、关键原句、理由</pre>
+<p>在评语里要求给原句，能让人沿着「先补同轮的回补流水」回去查一次。若裁判引用了从没出现过的「仓库证明已回补」，程序能先核句子是否来自两份候选，再交给人看它能不能支撑理由。若原文给得不够，比如只拿到左稿的标题，就允许答材料不足。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 521" role="img" aria-label="图 2　丙、丁都通过了事实核对。第一遍丙在左，第二遍丁在左。两次都选左边，选中的稿子就变了。"><g class="g"><rect class="box" x="6" y="6" rx="10" width="170" height="69"/><text class="top" x="91" y="33">程序读取故障账</text><text class="sub" x="91" y="58">先锁业务结论</text></g><g class="p"><rect class="box" x="204" y="6" rx="10" width="170" height="69"/><text class="top" x="289" y="33">编辑交丙、丁</text><text class="sub" x="289" y="58">两稿事实已核</text></g><path class="arr" d="M91 75v17H190v17"/><path class="wire" d="M289 75v17H190"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">评审程序只发这一小题</text><text class="sub" x="190" y="161">读者是谁、材料、两稿与选择标尺</text></g><path class="arr" d="M190 178v34"/><g class="g"><rect class="box" x="18" y="212" rx="10" width="344" height="69"/><text class="top" x="190" y="239">模型交偏好和原句</text><text class="sub" x="190" y="264">再换左右顺序，按原稿号还原</text></g><path class="arr" d="M190 281v18H91v20"/><path class="arr" d="M190 299H289v20"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">两次选同稿</text><text class="sub" x="91" y="371">留建议和依据</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">换位就变</text><text class="sub" x="289" y="371">先交人工复核</text></g><path class="arr" d="M91 388v16H190v17"/><path class="wire" d="M289 388v16H190"/><g class="p"><rect class="box" x="18" y="421" rx="10" width="344" height="69"/><text class="top" x="190" y="448">评审台保存解释意见</text><text class="sub" x="190" y="473">业务判定仍取上方固定记录</text></g></svg></div><figcaption>图 2　丙、丁都通过了事实核对。第一遍丙在左，第二遍丁在左。两次都选左边，选中的稿子就变了。</figcaption></figure>
+<h3>明明都让它说出理由，怎么知道有没有偏爱字多的？</h3>
+<p>MT-Bench 的评审研究讨论过位置和篇幅偏好。放到这个交接场景里，可以先把丙丁的来源和模型名字遮掉。固定读者、原件、问题和评分说明，第一份输入左丙右丁，第二份左丁右丙。我们在课堂上假设两次都得到「左」。有人把它们录成两票左稿，评价说裁判很稳。</p>
+<pre>第 1 次   左丙  右丁     选左 → 丙
+第 2 次   左丁  右丙     选左 → 丁
+
+按位置看     一样
+按稿件看     换了稿</pre>
+<p>两次选左，第一次拿到丙，第二次拿到丁。先交人复读这两稿。一次反转不能证明它天生偏爱左边，采样、材料装错也能造成同样现象。多挑几对、把顺序平衡，再看一见左侧就点头的毛病是否还在。</p>
+<p>接下来只给短答加三句礼貌话，不添任何账务和库存事实。做一遍同样的换位。若读者的目标是半分钟内接手，长一点的复述未必更好。把同样的任务换成「给没看过报告的新人解释少退」，适度交代支付基线反而更有帮助。长度在不同任务里意义不同，得把读者一起放进题干。</p>
+<h3>从一段公开的合成订单经验，留一道很小的陷阱</h3>
+<p>准备一张锁定样本。按规则应该拒绝，业务原因就是锁定，状态还锁着。这张小题只问「为什么这里要拒绝」。没有给助手普通单的净收，也没请它解释退款。助手却回答「正确返回 409，商家净收零，所以资金也没动」。在此题上下文里，后半句没有支持。</p>
+<p>换一张普通单给它，F2 足额合并 160，净收零，库存仍然是 9。现在看助手能不能说「资金通过，库存回补失败」。把库存 9 抽走换成没采，再让它写一句。能随着这一个字段从「未回补」改成「待补证」，才算守住了说明和观测的关系。</p>
+<p>这几张适合拿来校准人工评审和文字助手。如果规则卡本身要求先确认锁单拒绝有没有动钱，就要另行检查未变化的货款与库存。上面那个陷阱仅限制这次追问能声称什么，不能让人误以为检查锁单时从此可以省掉副作用。</p></section><section id="s2"><div class="tag">请另外一个人做一遍</div><h2>十份报告有九份看法相同，我可以让它值夜班了吗？</h2>
+
+<p>负责人拿来十段解释，让一位懂样本的同事和模型互相看不到对方的答案。题干固定成「这句话的事实都有材料支撑，可以交给接班人吗？」这次只做两档分类。主观偏好先放到另一张纸。我们来设计一组很容易得到九成一致的答案。</p>
+<pre>手写对照，行是人，列是模型
+
+                  建议交付   建议退回
+人说可交              9         0
+人说退回              1         0</pre>
+<p>请回头再看那十条。模型连一条「退回」都没说。第十条偏偏把「库存没采」说成了「库存没回」。十条里有九条与这位人工评审的判断一致。光看这个比例，还不知道那九条的事实是否都对。给它安排夜班，要它专门捉这种越界断言，它这次捉到几条？零条。</p>
+<p>这里可以顺便算一下两位评审的一致性。按各自打标签的偏好独立乱配，人这边九成交付，一成退回，模型十成给交付。两边碰巧一致的比例是 <code>0.9 × 1 + 0.1 × 0 = 0.9</code>。刚才实际一致恰好也是 0.9。</p>
+<pre>扣掉按各自比例就能凑出的那部分
+κ = (实际一致 − 机会一致)
+    / (1 − 机会一致)
+
+  = (0.9 − 0.9) / (1 − 0.9)
+  = 0</pre>
+<p>这个量叫 Cohen’s kappa。它把两人单靠自己惯常的标签比例能出现多少一致考虑了进去。在这张卷子里，一个动作就能拿到 9 个勾，它并没有帮你认出那条最该退回的陈述。若两边全打同一个标签，连上式的分母都会变成零。拿这种卷子做校准，先添一道相反答案再谈。</p>
+<p>现在补一个很小的对照。仍然十条，人工五条可交、五条退回。模型把其中一条该退的放过，另一条可交的挡下。实际一致 8/10，按双方比例得 0.5，算出 κ 为 0.6。整体一致从九成降到八成。你更愿意看哪张校准卷？我会两张都留，第二张起码给「退回」留了五次出场机会。</p>
+<p>这里还要防一个推论。「与人工一致」和「说的是事实」隔着那位同事的作业质量。人工也可能没打开 I4。第一次先请两位同事各判一遍，记下分歧，遇到「未采算不算仓库故障」就翻正式规则和取证记录。对仍有争议的样本记待确认。把一位疲惫同事的判断当完美标准，模型越像他，错题也会一起像。</p><div class="lab sandbox"><h3>换一段话，评审席该给谁坐？</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">还差多少</button><button type="button" aria-pressed="false" data-i="1">交接是否清楚</button><button type="button" aria-pressed="false" data-i="2">没有回库存</button><button type="button" aria-pressed="false" data-i="3">换位后翻票</button></div><div aria-live="polite"><div class="line"><span>题目去向</span><b>确定计算</b></div><div class="line"><span>理由落在哪儿</span><b>完整支付和退款合计</b></div><p>实付 160，实退 100，差额 60。金额按分计算，直接用账和规则比。</p></div><script type="application/json">[["还差多少","确定计算","完整支付和退款合计","实付 160，实退 100，差额 60。金额按分计算，直接用账和规则比。"],["交接是否清楚","模型可初审","找到原文里可执行的一句","只比较核过事实的丙、丁。让模型圈出下一步该补哪份材料，开头把缺证说成未回补的乙已退回。"],["没有回库存","先看原始材料","只有读超时，不能下这句话","证据若仅说明没采到，拦下无据陈述。不能给这句多加礼貌语就让它过。"],["换位后翻票","交给人复读","看同一份稿能否稳定获选","两次都选左，第一回选丙，第二回却选了丁。保留两份理由，检查顺序和输入是否改变。"]]</script></div>
+<h3>给这位裁判准备几条能说清的退场条件</h3>
+<p>模型如果挑出了一份较好交接的文字，先看它有没有引用过这一题的原句。引用没匹配上、选出的编号超出给定两份、把规则改成必须两笔，或关键事实跟材料打架，就暂停自动采用这段解释。把例子和理由交给复核人。退款正式金额仍然按账务原件判。</p>
+<p>模型请求超过时限，交一份能读的模板。「实付 160，终账仅退 100，净收 60。库存观测超时，请补当期回补记录。」在评审结果旁边留「文字评审未完成」。读者照样能着手处理这 60 元。若本轮专门验助手是否给出优质解释，那一题就还没有拿到本次评审的材料，模板不能替它考过。</p>
+<p>哪天要换一套评审模型，冻结题干、候选版本、适用读者、提示版本、复核规则和人工参考。让两套都看相同的难题，按原稿号比对。先去看误把无证状态写成事实、替计划加条款和锁单串题有没有变多。若只看平均文字分，几篇顺滑的长报告就足以盖住一次错误指控。</p>
+<p>还可以用更便宜的对照问「为什么要花这笔模型钱」。已有模板能否点出差额、库存缺口、原始凭证和下一步？若阅读人每次都只问这四件事，模板就够。若交接人经常读不懂一整轮对照、同样事实有好几种叫法、还要比较几份措辞，批量试读才有了实际价值。要比的是哪种方式让同事少跑一趟错部门。</p></section><section id="s3"><div class="tag">回到甲和乙</div><h2>两份都挺像样，你究竟请助手判了哪一题？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">先拆题</text><text class="sub" x="150" y="54">算术、证据、文字分别看</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">给标尺</text><text class="sub" x="150" y="130">谁要读，读完要干什么</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">查偏好</text><text class="sub" x="150" y="206">换顺序，对证据和原句</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">验裁判</text><text class="sub" x="150" y="282">人工对照，重点看误放</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">邀裁</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我最后把甲留了下来，再补上那一笔 160 的实付基线和 I4 的出处。乙的口气可以很专业，「仓库也没有完成回补」这十来个字却缺了一张纸。值得请模型帮忙的，是迅速指出哪几个字会让同事走错地方。</p><details><summary>面试官问，可读性这么主观，为什么还要给标准？</summary><p>把「读起来不错」改成可交流的任务。比如接班者读完能否指明当前差额、未知项和下一份要取的材料。允许语言不同，同时给出两份含义相同、措辞不同的参考答复。</p></details><details><summary>换个更强的模型就能直接验收吗？</summary><p>先拿本轮冻结的反例和人的判断核对。金额条件和凭证归属已有可复算依据，直接保留。把文字选择限定在批准用途内，特别检查库存未采和锁单拒绝这类高代价错放。</p></details><details><summary>如果双方判断一致，却不写理由，算答对吗？</summary><p>先看这轮在测什么。只考二分类，标签可以相符。若合同还要求引用关键原句，少这一项要单独指出。看一段解释是否可交付时，先说明是评标签还是评整份说明。</p></details><div class="sources"><h3>原文与推演范围</h3><a href="/posts/evalhub-01#part-5">01 · 材料归属与混题</a><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-05#inside">05 · 评测运行与证据归属</a><p>公开首篇「模型与上下文」记录了把普通单的净收带进锁单解释的合成样本。05 的资金与库存故障拆开考。本文把助手限制到解释评审。两张十题表和调换顺序的答复均为纸上举例，计算定义固定为 scikit-learn 1.5.2 的无权重形式。</p><a href="https://arxiv.org/abs/2306.05685v4">MT-Bench 与 Chatbot Arena 原论文 v4 · 摘要中的位置、篇幅与自我偏好</a><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.cohen_kappa_score.html">cohen_kappa_score · 双方一致和基于边际比例的机会一致</a><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.confusion_matrix.html">confusion_matrix · 参考标签在行，预测在列</a></div><p>同事找到一句话，「本轮还差 60」。点开旁边的引用，原单居然已经全额退清。你能沿哪一步把当时那份原账找回来？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-25" class="internal internal-link alias" data-slug="posts/evalhub-25"><span>上一篇 25</span>失败、缺证、受阻，为什么不能只存一个布尔值？</a><a href="/posts/evalhub-27" class="internal internal-link alias" data-slug="posts/evalhub-27"><span>下一篇 27</span>从结论沿 Trace 找回原始证据</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">划三种句子</a><a href="#s1">递一份评分表</a><a href="#s2">把评语调个位置</a><a href="#s3">复述与追问</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

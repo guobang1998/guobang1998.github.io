@@ -1,0 +1,128 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>失败、缺证、受阻，为什么不能只存一个布尔值？ · 工程实践笔记</title><meta name="description" content="同样没拿到退款明细，什么时候继续等，什么时候判缺证？沿准备、取消和取证三个环节辨认受阻与失败。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="失败、缺证、受阻，为什么不能只存一个布尔值？ · 工程实践笔记">
+ <meta property="og:description" content="同样没拿到退款明细，什么时候继续等，什么时候判缺证？沿准备、取消和取证三个环节辨认受阻与失败。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-25">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-25"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 42</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>失败、缺证、受阻，为什么不能只存一个布尔值？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　25 把一张红卡交给谁</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>下班前，我把两张红卡分别派给了退款同学和仓库同学。</p>
+<pre>A 单退款检查     false
+A 单库存检查     false</pre>
+<p>第二天第一封回信附了流水，「少退了 60 元，能复现」。第二封只附了一句，「把库存数字发给我看看」。</p>
+<p>我去问采集器。它说连库存页都没打开。我又问，昨天那张连订单都查不到的卷子，最后记了什么？</p>
+<p>它说：「也填了 false。」</p><nav aria-label="本文速览"><a href="#s0">先看一颗勾</a><a href="#s1">掀开三张红卡</a><a href="#s2">让两个问题并存</a><a href="#s3">交班怎么答</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先保住最朴素的办法</div><h2>哪一张小纸片，写一个对勾就够了？</h2>
+
+<p>给你一张有确定答案的卷子。订单 A 已成功付款 100 元和 60 元，取消前未退。第 7 版允许合并，结算点检查成功退款总额、账务净收和库存。R8 第三步 S3 的取消 K17 已核实。没有其他调账，样本独占，库存理应从 9 回到 10。</p>
+<p>假定本轮清单完整、观察点已到。F2 只有一笔成功退款 160 元，独立净收为零，库存流水证实回补一件。在「退款金额」这一行，程序两边都是 16000 分，<code>16000 == 16000</code> 给出真。库存另开一行，<code>10 == 10</code> 也是真。两格都能打上勾。</p>
+<p>现在换一份终账。成功只退了 100 元，商家净收 60 元，其他条件相同。<code>16000 == 10000</code> 是假。这条 false 写得非常准确，开发拿到原账就能接着查少退的那部分。</p>
+<p>问题出在下一格。翻开库存那张纸，最后一个数是空白。你想写 <code>10 == ?</code>，却连等号右边都抄不齐。刚才那把只能圈对错的笔，突然少了一种用法。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 420" role="img" aria-label="图 1　左下把少退交给业务，右下请人补材料，右中先修样本。只看一颗红点，三份工单会进同一个收件箱。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">把昨天的三条 false 展开</text><text class="sub" x="190" y="58">一条有反证，一条没材料，一条没做</text></g><path class="arr" d="M190 75v34"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">先问依赖动作有没有发生</text><text class="sub" x="190" y="161">这次检查站到了观察点吗？</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">取消已完成</text><text class="sub" x="91" y="268">再找当时材料</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">样本不存在</text><text class="sub" x="289" y="268">取消受阻</text></g><path class="arr" d="M91 285v34"/><g class="r"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">账齐，少 60</text><text class="sub" x="91" y="371">金额失败</text></g><path class="arr" d="M176 250H190V353H204"/><g class="p"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">库存到期未采</text><text class="sub" x="289" y="371">库存缺证</text></g></svg></div><figcaption>图 1　左下把少退交给业务，右下请人补材料，右中先修样本。只看一颗红点，三份工单会进同一个收件箱。</figcaption></figure>
+<h3>那就给第三种结果一个空值</h3>
+<p>先用数据库那套熟悉的三值逻辑。真代表满足，假代表不满足，未知留空。用逻辑与合起来，假和未知得到假。值班同学确实能一眼看出来，整张单目前没法全过。接下来让他回答一句「库存是没采，还是根本没拿到可取消的样本？」</p>
+<p>你发现，单独一个空格装不下这个差别。如果退款已经明确少了，汇总值还会把这个空格整个吞掉。他只看到假，连还有人该去看库存都不知道。</p></section><section id="s1"><div class="tag">掀开红卡看发生到哪一步</div><h2>把同一场故障往前拨一分钟，谁接手会变吗？</h2>
+
+<h3>第一分钟，门口那位同事拿不到样本</h3>
+<p>假设这次探测拿到的 HTTP 响应状态码是 200。打开返回内容，业务码写着样本不存在。第 7 版这道普通取消题的前提是读到确实可取消的普通订单 A。前提没有成立，编排器停在样本检查。S3 和后面依赖此次取消的退款、库存核对还没做。</p>
+<p>这里要保留两层说明。前面那条探测有真实回应，作为准备动作它没找到资源。后面的金额断言叫「受阻」，记上游哪个条件没成立，后续先补样本或检查环境。若这道题本身就专门考「不存在的样本是否返回约定业务码」，相同回应又可能是正确的业务答案。先说清正在给谁改卷。</p>
+<h3>第二分钟，取消成功，仓库页打不开</h3>
+<p>现在只把故障移到采集。K17 已确认，本轮已经进入结算观察，取库存时读接口超时。拿到一份昨天的库存回补流水，查一下，动作号属于另一轮。隔离那份材料，保留一次采集已经尝试的事实，到截止仍拿不到当前回补，库存一项写「缺证」。</p>
+<p>若还在等待窗口内，约好 10:05 再查，那张纸此时先写「等待观测」。等到这次取证截止，确认无法补到本轮材料，再落缺证。这样晚一点才更新的库存不会在第一秒被判成仓库事故。同样，没到截止，页面也不能提前写「采集最终失败」。</p>
+<h3>第三分钟，数字到了，偏偏还是 9</h3>
+<p>继续推演。已到约定观察点。来源能证明这是 A 的独占样本，基线 9，验收要求补 1 件，完整观测仍是 9。现在比较 <code>9 == 10</code>，结论为假，库存失败。把这条转给负责回补的人，附上基线和到期记录。</p>
+<p>换成共享样本，数字恰好是 10，却没有能认出原占用的关联流水。同一时刻也可能是别的订单回来了 1 件。若计划要求关联这笔占用，只有总数仍然缺证。能用哪个数来判，和谁还能改动这张样本有关。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="-16 0 396 506" role="img" aria-label="图 2　取消成功已确认，才沿右路核对退款。观测时缺页，先等到下一次复查，截止仍缺才记缺证。截止还不知道取消是否成功，依赖它的退款检查走左路，记受阻。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">编排器看前置与依赖</text><text class="sub" x="190" y="58">读场景约定、步骤进展和观察时钟</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="r"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">前置明确不成立</text><text class="sub" x="91" y="165">受阻，记上游</text></g><g class="g"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">前置已满足</text><text class="sub" x="289" y="165">到点再交材料</text></g><path class="arr" d="M289 182v34"/><g class="p"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">判定器核齐备</text><text class="sub" x="289" y="268">缺项继续复查</text></g><path class="arr" d="M204 251H91v68"/><path class="arr" d="M289 285v34"/><g class="p"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">未能按时采齐</text><text class="sub" x="91" y="371">缺证，记来源</text></g><g class="g"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">材料可比</text><text class="sub" x="289" y="371">写通过或失败</text></g><path class="arr" d="M91 388v15H190v16"/><path class="wire" d="M289 388v15H190"/><g class="g"><rect class="box" x="18" y="419" rx="10" width="344" height="69"/><text class="top" x="190" y="446">报告逐条存状态和原因</text><text class="sub" x="190" y="471">同时汇报上游受阻及下一步负责人</text></g><path class="arr" d="M6 147H-9V452H18"/></svg></div><figcaption>图 2　取消成功已确认，才沿右路核对退款。观测时缺页，先等到下一次复查，截止仍缺才记缺证。截止还不知道取消是否成功，依赖它的退款检查走左路，记受阻。</figcaption></figure>
+<h3>还有一个格子，不能靠「有没有报错」挑答案</h3>
+<p>拿一张对照样本。订单已锁定，测试协议要求拒绝取消。实际返回 409，业务原因是锁定，订单仍锁，钱与库存都没变。你会在「锁单应拒绝」旁写什么？我会打勾。收到 409 说明这项拒绝检查有了可以核实的结果。</p>
+<p>若业务码相同，拒绝理由却是准备环境没有权限，就要再往前找测试前提。若本来没资格发这次动作，连锁单规则也没有走到，记录受阻。若授权充足、已到业务判断，返回原因明确违背了本题要求，就把拒因这一项记失败。同样三个数字在屏幕上闪，接手人能差两组。</p>
+<p>还有一类纸片看上去也很空。锁单拒绝这道题压根不要求核「成功退款合计等于实付」。想验证的是原账户没有被动过。给普通全退这一项写「本场景不适用」，把原因连到锁单场景规则。若下游产品只展示适用项，也可以在冻结题单时就把它放在适用集合外，别凭空添一个绿色通过来凑数。</p></section><section id="s2"><div class="tag">要让两件事一起留下</div><h2>金额已经失败，库存还要继续看吗？</h2>
+
+<p>先尽量省字段。假设把整张计划只存一列状态，取最严重的那个写进去。A 单退 100、净收 60、库存没查，选失败就把库存缺口覆盖了，选缺证又像是没有看到退款问题。再添一个 <code>reason</code> 字段，似乎终于能说清。</p>
+<p>明天库存材料回来，报告要把「库存缺证」改成「库存通过」，少退证据不能动。得从这串理由里准确抠出库存那一段，还要能指回它在昨天到底用了什么。到这一步，我会给每个能独立回答的问题单留一行。下面是这次失败变体的纸面记录。</p>
+<pre>第 1 稿    R8 / S3 / 第 7 版
+取消动作    已执行   回执 C9
+金额合计    失败     应 16000  实 10000
+账务净收    失败     应 0      实 6000
+库存回补    缺证     基线 9    终值未采
+
+汇总       有确定失败，另缺一项
+接手       核退款与账务，补库存观测</pre>
+<p>有人提醒首篇沙盘里只写了「一项失败，一项缺证」。两种记录都说得通。那里金额与净收合成一道资金题，再加一道库存。这里为了分工，把资金这一题下钻到两个子条件。把两项失败展示出来可以让人查账，不该据此宣布新发现了两个独立缺陷。要比较两个版本，先把统计单位对齐。</p>
+<h3>请给我看这行的最少字段</h3>
+<pre>run_id        R8
+step_id       S3
+assertion     stock.restore
+plan_version  7
+report_rev    1
+status        MISSING_EVIDENCE
+reason        STOCK_READ_TIMEOUT
+expected      10
+actual        null
+refs          [本轮基线, 本轮超时记录]
+depends_on    S3 的取消成功</pre>
+<p><code>actual</code> 空着，仍然有两份材料。一个证明起点是 9，一个证明为什么拿不到终值。不能把抓取错误吞掉再把零填进去。另有库存完全采齐、终值确为零的故障单，此时写 <code>actual=0</code>，让零参加比较。</p>
+<p>再试一组。金额合计只采到第一页的 100，账务明确是最终净收 60。不能把「第一页 100」当最终缺口 60 的证明。这时金额合计缺证，账务独立失败。按两项都要满足的资金规则，只要有一项确凿不满足，已经无法通过。解释时可以报净收不符，不能顺势说少退就一定是第二笔支付出了问题。</p>
+<h3>把写入条件贴在那份报告旁边</h3>
+<p>想象我们已经拿到通过、失败、缺证、受阻四类正式结果。这里再单列不适用，保留一个等待中的中间状态。判定器每次写一行，先问这几个问题。文字故意按执行先后写，少打一个分支，去向就会改变。</p>
+<pre>对于计划中已登记的一条检查
+  已知不适用？记录约定理由，停止这一项
+  前置明确没有成立？受阻，挂到上游步骤
+  必需的取消结果还未知？
+    截止前等上游，截止仍未知则受阻
+  前置已成立，还没到观测点？
+    保存进展，等到观测点再查
+  已到观测点，本轮材料还缺？
+    取证未截止，等待并安排复查
+    到截止仍缺，记缺证并列出来源
+  材料可比？核对规则，落通过或失败</pre>
+<p>假设 10:00 该看退款，10:05 取证截止。10:00 已确认取消成功，退款清单还缺一页，先约好 10:03 再查。补齐了就按结算点的材料核对，到 10:05 仍缺页才记退款缺证。</p><p>把时钟拨回去，只换一份回执。取消究竟有没有成功还查不清，动作上记「待查证」。下游先等这份结果。到 10:05 仍查不清，依赖成功取消的退款核对就记受阻，写明上游结果未知。先看这一步有没有资格取证，才能分清两种「没拿到」。</p>
+<p>再把新需求「本轮必须看锁单」加进任务，出题阶段根本没列那道题。这里连步骤行都没有。应该让范围差异直接显示「漏测锁单」，别给它编一个取消失败、缺证或受阻的现场。首篇里说计划格式合规也会漏一支，漏掉的这一支得在拿到完整范围时另查。</p><div class="lab sandbox"><h3>在同一份报告里，拿掉一份材料</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">少退且没采</button><button type="button" aria-pressed="false" data-i="1">钱够货没回</button><button type="button" aria-pressed="false" data-i="2">钱够货没采</button><button type="button" aria-pressed="false" data-i="3">准备单不存在</button></div><div aria-live="polite"><div class="line"><span>退款与账务</span><b>金额失败，净收失败</b></div><div class="line"><span>库存检查</span><b>缺证</b></div><p>到截止少退 60 的事实能复核，另保留库存采集超时。两件事都要有人接。</p></div><script type="application/json">[["少退且没采","金额失败，净收失败","缺证","到截止少退 60 的事实能复核，另保留库存采集超时。两件事都要有人接。"],["钱够货没回","均通过","失败","完整观测显示仍为 9，样本独占。回补没达 10 与根本不知道终值走不同的路。"],["钱够货没采","均通过","缺证","一笔 160 合规且净收零。库存只拿到上轮记录，截止前继续复查，到截止仍缺本轮材料才记缺证。"],["准备单不存在","后续受阻","后续受阻","准备动作看到了业务拒绝，取消没有进入执行。保留原响应，转查隔离样本。"]]</script></div>
+<h3>后来库存到了，那一声报警删不删？</h3>
+<p>让采集器按原操作和观察时点补回库存流水。若能确认那时已经回到 10，出第 2 稿，库存通过，退款仍然失败。第 1 稿保存未采的材料和当时截止时间，点开旧报告还能解释当时为什么叫了人。要是只有今天的实时库存 10，连昨天几点回补都不知道，库存缺口继续留着。</p>
+<p>再考虑一项麻烦事，老客户端只有一个绿勾。给它一个收窄的问题，「所有必验都已经通过，可以按这条验收条件放行吗？」本文要求必验范围齐、至少有适用项且都通过，才给是。剩下情况一律先不给绿勾，同时展示原因入口。保留底层明细，旧客户端还能继续工作。以后有人分配工单，就从那几行里读原因。</p>
+<h3>数据库本身能表达未知，为什么不直接让 SQL 算？</h3>
+<p>PostgreSQL 17 的逻辑与里，<code>FALSE AND NULL</code> 得假，<code>TRUE AND NULL</code> 得空。第一种适合解释一个确定反例足够推翻一个合取，第二种适合解释一半通过时仍缺判断条件。数据库里一个 NULL 没写哪一个采集器、哪个时点、哪个步骤没有材料。</p>
+<p>假设图方便，统计表用 <code>count(actual)</code> 数总题量。刚才库存那条因为实际值为空，计数时已经消失。换成 <code>count(*)</code> 能数到存下来的行，题单上连行都没生成的锁单依然不在里面。要找漏题，得把批准清单摊开，逐个看有没有对应的记录。</p>
+<p>最后请值班同学做一次调换。固定一份实退 100 的账，只把库存从「完整观测为 9」换成「最终没采到」。退款和账务的两个失败照旧，库存从失败变缺证。报告标题可能仍显示有失败。若你只验那个标题，刚才整次调换会从测试里完全隐身。</p></section><section id="s3"><div class="tag">重新分一遍工单</div><h2>第一行叫谁来，第二行交给谁？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">题成立吗</text><text class="sub" x="150" y="54">不适用与缺前提分开</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">何时去看</text><text class="sub" x="150" y="130">等待时留进展和时点</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">材料够吗</text><text class="sub" x="150" y="206">过期仍缺就列来源</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">能计算吗</text><text class="sub" x="150" y="282">逐项判，再汇总和派工</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">红卡</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我给退款同学留了完整终账和 60 元差额。给采集同学留了本轮库存基线和超时记录。准备阶段就找不到的那张单，退回样本准备。桌上三个接手人终于各拿到了一件自己能做的事。</p><details><summary>面试官说，能不能直接用三态 Boolean？</summary><p>只有对、错、暂时不清楚的单个表达式可以。准备不成立和采集没完成要分给不同的人。即便用三态存比较值，也得另有执行阶段、原因和凭证去向。</p></details><details><summary>退款已经失败，为什么还要继续花钱查库存？</summary><p>如果第 7 版允许、只读取证仍有预算且两项独立，库存可能揭出另一条问题。若继续需要未经许可的动作或超出窗口，就按事实保留未完成项和停止原因。</p></details><details><summary>一张报告能既失败又缺证吗？</summary><p>原题就是对照。金额和净收已经说明有不符合，库存仍不清楚。报告可以先显示有失败，同时保留缺证数量和明细。无需用一个枚举把另一项遮住。</p></details><div class="sources"><h3>原文与推演范围</h3><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-01#part-5">01 · 材料归属与混题</a><a href="/posts/evalhub-01#part-6">01 · 复测与回归</a><a href="/posts/evalhub-05#inside">05 · 评测运行与证据归属</a><p>公开首篇判定沙盘把少退和未采放在同一张卷子里，模型与上下文一节对照锁单拒绝和准备异常。05 的收尾样本同时有资金失败和库存缺证。本文展开为多个子项和六个教学状态。SQL 只用来说明未知与计数。</p><a href="https://www.postgresql.org/docs/17/functions-logical.html">PostgreSQL 17 §9.1 · 三值逻辑的与、或、非</a><a href="https://www.postgresql.org/docs/17/functions-aggregate.html">§9.21 · count(*) 和 count(expression) 的输入范围</a></div><p>确定少退后，助手写了两段解释。一段短而准，另一段声情并茂，却把库存没采说成没回。你会请谁帮忙挑一段？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-24" class="internal internal-link alias" data-slug="posts/evalhub-24"><span>上一篇 24</span>Schema 过了，业务怎么还会错？</a><a href="/posts/evalhub-26" class="internal internal-link alias" data-slug="posts/evalhub-26"><span>下一篇 26</span>哪些题可以请大模型当裁判？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">先看一颗勾</a><a href="#s1">掀开三张红卡</a><a href="#s2">让两个问题并存</a><a href="#s3">交班怎么答</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

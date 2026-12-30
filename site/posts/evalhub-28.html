@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>漏测的题算在哪？从分母看准确率 · 工程实践笔记</title><meta name="description" content="从批准的十二个题位回查计划、可比结果和漏放记录。看看少一行题目，分母和结论怎样变化。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="漏测的题算在哪？从分母看准确率 · 工程实践笔记">
+ <meta property="og:description" content="从批准的十二个题位回查计划、可比结果和漏放记录。看看少一行题目，分母和结论怎样变化。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-28">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-28"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 42</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>漏测的题算在哪？从分母看准确率</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　28 从一张满分成绩单追起</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>周会投屏，三个大字「全答对」。</p>
+<pre>积极交卷版     5 / 8   = 62.5%
+谨慎交卷版     5 / 5   = 100%</pre>
+<p>测试同学举手说，她昨天提了一道「订单锁定时能否取消」，想看看是怎么答对的。负责报表的同事往下翻，翻了两遍也没找到。</p>
+<p>这两版都恰好答对五道。把 8 换成 5，胜利就来得这么容易？</p><nav aria-label="本文速览"><a href="#s0">把题目摆满</a><a href="#s1">手算一张表</a><a href="#s2">拿走一张答卷</a><a href="#s3">复述与追问</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先问测的到底是谁</div><h2>原来有十二个位置，八份卷子从哪儿来？</h2>
+
+<p>从 A 单开始。两次支付 100 元和 60 元，普通单按第 7 版允许取消并合并退清。R8 的第三步 S3 取消 K17 成功，完整结算材料里一笔 160 元、独立净收零，库存从 9 回到 10。现在换成一份错误材料，实退 100 元、净收 60。真正要检验的评测助手，应当能指出少退。</p>
+<p>注意桌上有两种分数。被测订单满足了第几项要求，算业务检查结果。评测助手有没有对这份材料作出正确判断，才是今天要算的准确率。故意给它看一份少退的坏单，它把坏单指出来，这题它得分。</p>
+<p>怎样才知道助手答对了？先请懂规则的人逐题看原件，写好参考答案。本篇默认每题只问一个指定的业务要求，答案是「有违约」或「符合」。题目可以要求金额，也可以要求库存。另存材料是否足够和助手实际交了什么。样本相近不妨碍手算，例子用来说明分母。</p>
+<h3>把十二张纸先编号，再发给评测程序</h3>
+<p>假设评审人根据业务范围列出十二道应查题，每题一个位置。其中包含普通单、分次支付、库存变化、锁单拒绝和关联凭证。先看编号，再看有没有人交卷。</p>
+<pre>01—08   材料具备，有独立答案，助手已交二选一
+09      取消和核款已做，库存最终观测缺失
+10      准备时就找不到样本，后续受阻
+11      锁单拒绝原因与响应，未出题
+12      答案引用是否属于本轮，也根本没出</pre>
+<p>这里的 09、10 是有计划条目的题。11、12 来自事先登记的业务清单，在生成的计划里完全没有对应条目。若你先打开「所有已执行记录」，再从里面搜「这轮漏了什么」，11 和 12 都不会出现。出题的人和查漏的人一起拿了同一张缺两行的纸。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 437" role="img" aria-label="图 1　从顶上开始，每次把一个集合拆开。计划里 10 道等于有机会观察的 9 加上受阻的 1。观察过的 9 又拆成 8 和 1。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">评审人先登记 12 个必查位置</text><text class="sub" x="190" y="58">一格对应一个验收问题</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="g"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">计划里已有 10</text><text class="sub" x="91" y="165">能查到对应题号</text></g><g class="r"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">两道没入卷</text><text class="sub" x="289" y="165">拒因响应、引用归属</text></g><path class="arr" d="M91 182v18H91v20"/><path class="arr" d="M91 200H289v20"/><g class="p"><rect class="box" x="6" y="220" rx="10" width="170" height="69"/><text class="top" x="91" y="247">9 道到过观察</text><text class="sub" x="91" y="272">有一题库存缺证</text></g><g class="r"><rect class="box" x="204" y="220" rx="10" width="170" height="69"/><text class="top" x="289" y="247">1 道受阻</text><text class="sub" x="289" y="272">没拿到样本</text></g><path class="arr" d="M91 289v34"/><g class="g"><rect class="box" x="6" y="323" rx="10" width="170" height="69"/><text class="top" x="91" y="350">8 道可评分</text><text class="sub" x="91" y="375">能和标准比对</text></g><path class="arr" d="M91 289v17H289v17"/><g class="r"><rect class="box" x="204" y="323" rx="10" width="170" height="69"/><text class="top" x="289" y="350">余下 1 道</text><text class="sub" x="289" y="375">缺证单列</text></g></svg></div><figcaption>图 1　从顶上开始，每次把一个集合拆开。计划里 10 道等于有机会观察的 9 加上受阻的 1。观察过的 9 又拆成 8 和 1。</figcaption></figure>
+<p>读到这里，先给今天的报告补一句：「总共承诺 12 项，计划覆盖 10，达到观察阶段 9，能和标准直接比的 8」。<b>11、12 两道漏题，首先算在 12 的那本总账里。</b>以生成出来的 10 当全集，写个满覆盖很容易。</p>
+<p>这张纸有个特意设计的前提，12 道每一道都适用。若事前已按批准口径确认某渠道不在本次范围，记录剔除依据再决定分母。看见锁单太难，等大家交完卷才把它挪到下次，这轮到底完成了多少，又成了一场无法复算的口头约定。</p></section><section id="s1"><div class="tag">摊开能点开的八份</div><h2>说自己找到了问题，几次是真的？</h2>
+
+<p>现在请你当会计。把「实际有违约」当作要找的那一类。我们在八道材料完整的题上逐一登记手算答案。表里每一行是一道业务问法，金额和库存的判定都要从相应的订单现场独立取证。</p>
+<pre>编号  手里的题             参考    助手
+01    普通单合退 160       符合    符合
+02    终账只退 100         违约    违约
+03    应回补，终值仍 9     违约    符合
+04    库存从 9 回到 10     符合    符合
+05    足额分两笔退清       符合    违约
+06    应无净收，仍收 60    违约    违约
+07    普通单已按约取消     符合    符合
+08    应保持锁定却被解锁   违约    符合</pre>
+<p>第 08 题检查的是状态不该变化，第 11 题专门问拒绝是否符合锁单原因和约定响应。我们假定已为 08 准备一张独立、材料齐全的答案纸。单问状态没有覆盖拒绝理由。若把这两题在批准时合为一题，后面所有数字都得跟着改。</p>
+<h3>先用有颜色的铅笔画四个格子</h3>
+<p>把 02 和 06 压到左上。确实存在违约，助手也指出了。把 03 和 08 摆右上。应该被发现，助手却说可以。把 05 放左下。其实退清了，助手多派了一张问题单。最后三个位置编号 01、04、07，正确地放过了合规订单。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 373" role="img" aria-label="图 2　真实结果按行排，助手的回答按列排。左上命中 02 和 06。右上是被放过的两件事，03 库存与 08 锁单状态。"><text class="top" x="222" y="24">助手交的答案</text><text class="top" x="144" y="60">报错</text><text class="top" x="295" y="60">放过</text><text class="top" x="36" y="123">违约</text><g class="g"><rect class="box" x="73" y="82" rx="10" width="142" height="69"/><text class="top" x="144" y="109">报对 2</text><text class="sub" x="144" y="134">02、06</text></g><g class="r"><rect class="box" x="230" y="82" rx="10" width="142" height="69"/><text class="top" x="301" y="109">漏过 2</text><text class="sub" x="301" y="134">03、08</text></g><text class="top" x="36" y="226">正常</text><g class="r"><rect class="box" x="73" y="185" rx="10" width="142" height="69"/><text class="top" x="144" y="212">误报 1</text><text class="sub" x="144" y="237">05</text></g><g class="g"><rect class="box" x="230" y="185" rx="10" width="142" height="69"/><text class="top" x="301" y="212">放对 3</text><text class="sub" x="301" y="237">01、04、07</text></g><text class="top" x="190" y="293">数对角线　2 + 3 = 5</text><text class="sub" x="190" y="325">看上面一排　真问题有 4 道</text><text class="sub" x="190" y="351">看左边一列　一共报了 3 道</text></svg></div><figcaption>图 2　真实结果按行排，助手的回答按列排。左上命中 02 和 06。右上是被放过的两件事，03 库存与 08 锁单状态。</figcaption></figure>
+<p>第一位同事问「这八道答对几道」。数对角线，报对两次，放对三次，五次答对，准确率是 5/8，也就是 62.5%。四道实际违约，屏幕只亮了三次红，而且那三次还有一次叫错人。</p>
+<p>开发同学接着问：「每次它把我从工位喊起来，几次值得我赶过去？」沿左边那列，助手一共报警三次，两次真。叫精确率，算 <code>2 ÷ 3</code>，约 66.7%。多派出来的那张 05 是误报。</p>
+<p>负责人沿上面那一排问：「实际四道违约，它拦下几道？」四个问题里抓住两道，召回率 <code>2 ÷ 4</code>，50%。因此报告可以同时写，八题里五题答对，三声报警里两声为真，四个真问题漏了两个。三个问题都在读同一格里的 2，周围搭配的东西不同。</p>
+<h3>第 09、10 两道究竟有没有正确答案？</h3>
+<p>回来看库存未采。若题目是「实际库存回了吗」，评测端没有独立材料，无法核出真回还是没回。这一道在业务对错那张二选一表外。若题目改成「材料没采齐应该如何报告」，正确回答可以很确定，写缺证。让它在状态识别卷里作答，并另外算这类题的正确数。</p>
+<p>第 10 题同理。准备接口业务响应说找不到样本，允许判定准备动作未达到要求。你问这张无法开始的 A 取消后钱退了多少，谁也拿不出完整终账。前置未成立这一点可以核，产品金额对错还没有考试机会。把「库存缺证」当作系统识别题的正确答案，可以奖励它的诚实，又不必替仓库编一个最终值。</p>
+<h3>把没考到的两道也全算错，有什么代价？</h3>
+<p>如果老板的问题是「答应我测的这十二件事，拿到正确业务答案的占多少」，就给一个严格的交付数值。这里按题目登记情况预先约定，只有已取得确定业务结论而且与独立参考相符才得一分。答对五道，除以十二，约 41.7%。没拿到材料也没有拿到这一分。</p>
+<p>把 41.7% 写成「缺陷率」就闹笑话了。余下七格里有两项根本没进卷，库存缺证一项，准备受阻一项，另外三项是系统判错。把它们一包全扔给产品团队修，接手人看见的是一份把评测问题和订单问题混在一起的工单。</p>
+<pre>范围对齐    10 / 12  ≈ 83.3%
+到过观察     9 / 12  = 75.0%
+确定业务答卷  8 / 12  ≈ 66.7%
+有答案时判对  5 / 8   = 62.5%
+承诺内答对    5 / 12  ≈ 41.7%</pre>
+<p>最后一行还能用倒数两项交叉核算。<code>(8/12) × (5/8) = 5/12</code>。这道乘法要求两项中间的「八份」确实是同八份，同一轮、同一题单、同一个统计单位。把「执行过的场景数」乘上「已判的断言准确率」，两边单位不同，分母消不掉。</p></section><section id="s2"><div class="tag">把答错的纸抽掉</div><h2>从 62.5% 跳到 100%，究竟改进了什么？</h2>
+
+<p>该轮到开场的谨慎版上桌了。它遇到 03、05、08 三份难题，全都表示没有把握。沿用相同的题单和原件，这三道专家有确定答案，谨慎版却没有交付明确结论。其余五道和上一个版本一模一样。</p>
+<pre>                     积极版    谨慎版
+事先承诺              12        12
+有独立参考的业务题       8         8
+交出二选一结论           8         5
+交卷且答对               5         5
+已交答案准确率         5/8       5/5
+承诺内答对             5/12      5/12</pre>
+<p>能不能说谨慎版更好？值班同学少了 05 那次误报。库存和锁单那两项，从错误放过变成显式待查。如果缺结论会强制转给人看，谨慎版可能替你挡掉两次危险放行。代价也明显，今天得再安排人复看这三道，而且它自己没有多解出一题。</p>
+<p>你可以把三张待查的纸递给一个忙得要命的负责人。假设三张都能在有效期内审完，且审核结果正确。最终工作流总共得到 8 份正确业务答卷，承诺内变成 8/12。助手独立交出的仍然是 5 份。把复核同事的工作统统挂到模型的正确率里，预算表上很快就会少掉三次真实的人力。</p><div class="lab sandbox"><h3>给谨慎版加一个动作，看哪条数先变</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">积极版</button><button type="button" aria-pressed="false" data-i="1">谨慎版搁三题</button><button type="button" aria-pressed="false" data-i="2">三题人工补齐</button><button type="button" aria-pressed="false" data-i="3">都不敢答</button></div><div aria-live="polite"><div class="line"><span>已给答案</span><b>5 / 8 正确</b></div><div class="line"><span>承诺内答对</span><b>5 / 12</b></div><p>两次漏放，一次误报，八份业务结论有五份对。未进计划的两格仍算在承诺里。</p></div><script type="application/json">[["积极版","5 / 8 正确","5 / 12","两次漏放，一次误报，八份业务结论有五份对。未进计划的两格仍算在承诺里。"],["谨慎版搁三题","5 / 5 正确","5 / 12","条件准确率满分，另有三份人工可判而系统没交的题。承诺内正确数没变。"],["三题人工补齐","合计 8 / 8 正确","合计 8 / 12","假设三道都由人独立复核正确。模型部分单列 5 道。受阻、缺证、漏测仍占四格。"],["都不敢答","0 道，比例不适用","0 / 12","只撤掉本可答的八份判断。已答分母为零，不往看板填 100%。"]]</script></div>
+<h3>程序里最容易让两道题消失的一句查询</h3>
+<p>一套脚本按 <code>result</code> 表聚合，错单和通过各有一行。它算不出 11、12。换成先从批准的必测清单出发，按题号把本次每一格的去向接过来。下面写一份 PostgreSQL 17 的课堂示意，假设已经为每个位置选好一个报告修订中的结果。</p>
+<pre>SELECT t.case_id, p.case_id AS planned,
+       r.run_state, r.grade, r.reason
+FROM required_case t
+LEFT JOIN planned_case p
+  ON p.scope_rev = t.scope_rev
+ AND p.case_id = t.case_id
+ AND p.plan_id = $1
+LEFT JOIN report_item r
+  ON r.plan_id = p.plan_id
+ AND r.case_id = p.case_id
+ AND r.run_id = $2
+ AND r.report_rev = $3
+WHERE t.scope_rev = $4;</pre>
+<p>四个参数分别从这次报告找到的计划、运行号、展示修订和必测范围取。空间已授权且绑定，题号非空，三个表各按相应键唯一。执行时还要确认计划与范围真的配套。先看第二列 <code>planned</code>。它空着，说明本次计划里没这道必测。题已列、右边没有报告行，就回去查还没开始、还在等、处理故障还是漏写结果。</p>
+<p>有人把 <code>r.run_id = $2</code> 挪到最后的 <code>WHERE</code>。没生成报告行的题，右侧各列都是空，跟 R8 比也得不到真。报表里那两张漏题从此连一个空格都没剩下。这类统计错误有一个很便宜的检查。把判定表抽空，仍应能从冻结的十二张题位读到十二个名字。</p>
+<h3>助手多生成了四十题，分母要一起涨吗？</h3>
+<p>让它把普通 A 的金额检查换四十种措辞，题号各不相同。业务要求还是那一项，按本篇事先定义的覆盖单位，只填一次。如果其中确有新场景，比如两份支付里一份在取消前已退，普通全额基线不适用，把这张提议交给范围负责人。批准纳入下一稿时，重新登记计划与参考，保留最初的十二张。</p>
+<p>再换个数字。某份大报告里普通金额九十题全对，锁单十题只对一题。按每题一票，整体 91/100。按两类业务各一票，先算普通 100%、锁单 10%，再平均得到 55%。如果今天要决定是否下掉锁单专项，屏幕上那行 91 很难让你做出好决定。分类下面还要写各自题量，别让读者以为十题足够代表所有锁单。</p>
+<p>老师还有一招很难对付。「你怎么知道十二张以外没漏？」换个假设，评审人起初只登记了十一格。08 仍查订单是否保持锁定，唯独漏写了原来第 11 题要核的拒绝原因和约定响应。拿这十一格去对计划，只能查出引用归属缺了一题。08 有状态观测，拒绝理由是否符合约定却仍然没人验。那道连清单都没进的题，靠这次做差怎么找得到？请业务负责人拿计划外的故障例、线下单据和状态分支再看一遍。发现缺题，记录当时的空白和新版范围，旧卷不悄悄多一项。</p>
+<p>最后说上轮补考。R7 在约定点只退 100，R8 合并退 160。我们拿它们作为两份不同问题记录时，可以分别查旧缺陷和新结果。统计本次清单覆盖时，退款这一格只跟本次有效运行对。不能把同一张题反复重跑，直到一百张回执都变成「新增覆盖」。</p></section><section id="s3"><div class="tag">开会前的最后一页</div><h2>两张满分截图，我会先让人补哪一排数字？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">题目哪来</text><text class="sub" x="150" y="54">先有完整的业务清单</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">谁能回答</text><text class="sub" x="150" y="130">列出缺证、受阻和漏题</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">谁真答了</text><text class="sub" x="150" y="206">标清答了几道、对几道</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">哪里错得贵</text><text class="sub" x="150" y="282">看误报、漏放和分场景</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">分母</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>值班同学重新给我打了一张截图。「确实答对五份，答出的五份全对，另有三份能判却没答、一份缺证、一份受阻、两份没出。」这次我没再追百分号，指着最下边那两格说：「咱们先把锁单那道找回来。」</p><details><summary>面试官问，漏测要不要算错？</summary><p>若衡量承诺范围里成功交付正确答案的比例，漏题占一个位置，不加正确数。若衡量已回答题的分类准确率，漏题进覆盖缺口。两张表写明分子分母，漏题不能变成对产品缺陷的指控。</p></details><details><summary>如果业务只关心少退款，正类怎么设？</summary><p>把确实少退定义为正类。助手声称少退，分母里混进了合并足额，那属于误报。真实少退的集合有几张、助手指出几张，决定少退款召回。库存和锁单另列。</p></details><details><summary>零道可评分的时候，准确率怎么展示？</summary><p>写「可评分 0，已答准确率无可用分母」。批准范围仍有题时，可以列承诺内答对 0/12 和各题未交原因。若本期本就零项适用，连承诺内比例也要说明无适用题。</p></details><div class="sources"><h3>原文与推演范围</h3><a href="/posts/evalhub-01#part-2">01 · 分支与版本</a><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-01#part-5">01 · 材料归属与混题</a><a href="/posts/evalhub-05#inside">05 · 评测运行与证据归属</a><p>公开首篇把计划缺锁单、库存没采与普通退款混题放在一起。05 区分少退和库存未知。十二张题位、交卷纪律、计分口径与 SQL 为教学设计，矩阵以违约为正类。分类公式对照 scikit-learn 1.5.2。</p><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.confusion_matrix.html">confusion_matrix · 实际类别的行和预测类别的列</a><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.accuracy_score.html">accuracy_score · 样本相符的比例</a><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.precision_score.html">precision_score · 报出来的有几条是对的</a><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.recall_score.html">recall_score · 真实目标里找到多少</a><a href="https://www.postgresql.org/docs/17/queries-table-expressions.html">PostgreSQL 17 §7.2.1.1 · 外连接条件与 WHERE 的区别</a></div><p>八张答卷里的参考结果，昨天还贴在办公桌上。助手如果早就看过这些题，今天的分数能说明什么？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-27" class="internal internal-link alias" data-slug="posts/evalhub-27"><span>上一篇 27</span>从结论沿 Trace 找回原始证据</a><a href="/posts/evalhub-29" class="internal internal-link alias" data-slug="posts/evalhub-29"><span>下一篇 29</span>用一场盲测验证评测系统本身</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">把题目摆满</a><a href="#s1">手算一张表</a><a href="#s2">拿走一张答卷</a><a href="#s3">复述与追问</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

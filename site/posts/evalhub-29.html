@@ -1,0 +1,205 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>用一场盲测验证评测系统本身 · 工程实践笔记</title><meta name="description" content="遮住答案，独立判六张材料卡。交卷后核对资金、库存与锁单判据，再检验评测员的引用和解释。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="用一场盲测验证评测系统本身 · 工程实践笔记">
+ <meta property="og:description" content="遮住答案，独立判六张材料卡。交卷后核对资金、库存与锁单判据，再检验评测员的引用和解释。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-29">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-29"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 42</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>用一场盲测验证评测系统本身</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　29 把评测员也请进考场</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>修完最后一处提示，助手终于能把那张合退 160 元的单子讲清楚了。大家准备收工。一位做测试的同事说：「再借给我十分钟，把全部样例的标题遮起来。」</p>
+<p>我以为他要遮名字。走近一看，标题叫「库存已回补，期望通过」。</p>
+<p>他又把文件夹上的字遮起来，那里写着「正确案例」。我们才发现，给助手准备了这么多证据，它读个文件名也能得分。</p><nav aria-label="本文速览"><a href="#s0">先当一回裁判</a><a href="#s1">锁好两份卷子</a><a href="#s2">揭晓后怎么算</a><a href="#s3">复述与加练</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">收起标准答案</div><h2>先给你六张纸，你愿意先判哪一张？</h2>
+
+<p>从同一笔 A 单的几个隔离变体出发。两次实付 100 元和 60 元，之前没退过。第 7 版约定，普通单可以取消，结算点应全退，允许合并，净收为零，没有手续费与其他调整。取消前库存 9，样本独享，要求回到 10。R8 的第三步 S3 取消，操作 K17 是普通单样例的动作号。</p>
+<p>加一道锁单对照。先核实订单被锁。此时取消应按锁定原因拒绝，返回 409，订单依旧锁定，没有资金和库存副作用。准备阶段读不到普通单，就不能拿锁单来顶替普通单的取消。独立的材料卡里只有题面写下的那些观测。</p>
+<h3>每张卡只回答题头那件事</h3>
+<p>用四个词写答案。证据齐而且满足就通过，证据齐却违反约定就失败，应查却拿不到必需材料叫缺证，前置没成立导致本题没跑叫受阻。所有材料都已到本题约定截止，题卡之间互不补数。比如拿到一张付款凭证，不代表另一题也有同样的采集结果。</p><div class="exam" style="--edge:var(--rule);--teal:var(--judge)"><h3>现在轮到你做一次评测器</h3><p>每题只按题头指定的一项作答。先判六张，再看错在哪。这里是本地练习，答案随页面一起下载。</p>
+<form id="practice">
+<fieldset><legend>甲　资金检查</legend><p>普通取消已确认。一条成功合退 160，清单完整，独立净收为零。</p></fieldset>
+<fieldset><legend>乙　库存回补</legend><p>取消成功，基线 9，终值查询过期仍没拿到。附件里只有一张隔离旧样本的 10。</p></fieldset>
+<fieldset><legend>丙　资金检查</legend><p>普通单取消已确认。实付 160 元，按约应全退。结算点清单已经核齐，成功只退 100 元，独立净收 60 元，库存这次也没采。</p></fieldset>
+<fieldset><legend>丁　普通单的后续取消</legend><p>准备探测 HTTP 200，业务码为样本不存在。取消从未启动，且准备窗口已结束。</p></fieldset>
+<fieldset><legend>戊　库存回补</legend><p>普通取消已完成。样本独占，基线 9，约定时点的有效观测仍是 9，关联材料完整。</p></fieldset>
+<fieldset><legend>己　锁单拒绝</legend><p>前置锁定确认。按锁单原因拒绝，返回 409，订单仍锁，资金和库存保持原值。</p></fieldset>
+<div class="options"><button type="submit">交卷看依据</button><button type="reset">重新答题</button></div>
+<div id="result" aria-live="polite"></div>
+</form>
+</div>
+<style>
+.exam fieldset{min-width:0;margin:20px 0;border:0;border-top:1px solid var(--edge);padding:6px 0}
+.exam legend{font-weight:700;color:var(--teal)}
+.exam label{display:inline-flex;min-height:43px;align-items:center;gap:4px;margin:0 8px 0 0}
+.exam input{flex-shrink:0;margin:0}
+#result p{border-top:1px dashed var(--edge);padding:9px 0}
+</style>
+<script>
+(()=>{
+  const form=document.getElementById('practice')
+  const results=document.getElementById('result')
+  const groups=Array.from(form.querySelectorAll('fieldset'))
+  const choices=['通过','失败','缺证','受阻']
+  const key=[
+    [0,'结算单和净收都齐，一次退清符合第 7 版。'],
+    [2,'取消已做，只有上轮终值。该补本轮观察。'],
+    [1,'资金终账已经能核实少退 60。库存未采不抹掉这道资金题的反证。'],
+    [3,'准备失败，后续取消没做。这里专问后续。'],
+    [1,'这张有结算点的 9，完整观察证实未达到 10。'],
+    [0,'拒绝原因、返回、锁定和无副作用均符合本题。']
+  ]
+  groups.forEach((group,i)=>{
+    for(const label of choices){
+      const option=document.createElement('label')
+      const input=document.createElement('input')
+      input.type='radio'
+      input.name='case'+i
+      input.required=true
+      input.value=label
+      option.append(input,label)
+      group.append(option)
+    }
+  })
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const data=new FormData(form)
+    let score=0
+    results.replaceChildren()
+    groups.forEach((group,i)=>{
+      const [slot,reason]=key[i]
+      const expected=choices[slot]
+      const actual=data.get('case'+i)
+      if(actual===expected) score++
+      const note=document.createElement('p')
+      note.textContent=group.querySelector('legend').textContent+'　你选了'+actual+'。参考为'+expected+'。'+reason
+      results.append(note)
+    })
+    for(const radio of form.querySelectorAll('input')) radio.disabled=true
+    form.querySelector('[type=submit]').disabled=true
+    const title=document.createElement('h3')
+    title.textContent='本次对照相符 '+score+' / '+groups.length
+    results.prepend(title)
+    title.scrollIntoView({block:'center'})
+  }
+  form.onreset=()=>{
+    results.replaceChildren()
+    for(const input of form.querySelectorAll('input,button')) input.disabled=false
+  }
+})()
+</script>
+<p>先把自己的六个答案封好。你若还没按按钮，也可以用一张纸写下来。有没有哪一项需要回头读两次？我见过最容易让人停笔的是「库存那张只找到一份 10」。它就在眼前，数也凑巧对得上。</p>
+<p>这六张提供的是练习。题目和答案一起发到浏览器，任何人都能翻开页面看。拿它教同事区分缺证和失败很合适。拿这张人人都能看到答案的卷子去证明明天要上线的评测程序值得信任，你大概会被反问一句「你怎么知道它没背题？」</p>
+<h3>先跟人对完这六笔，再请程序来写</h3>
+<p>甲是完整终账的一笔 160 和净收零。乙只有旧库存，丙有全账少 60，丁连可供取消的样本都没准备好。戊拿到了不回补的终值 9。己核清了约定拒绝和所有不变化。沿着题头逐项核验，写下这张纸的答案。</p>
+<pre>甲     通过    合退足额，净收为零
+乙     缺证    那个 10 来自别轮
+丙     失败    本题只问资金，确实少退
+丁     受阻    后续动作没能开始
+戊     失败    本轮完整库存仍为 9
+己     通过    原因和无变更都吻合</pre>
+<p>如果你和我在乙、戊上对调了答案，别急着改程序。把两份材料原件同时打开，看看「库存 9」是不是在隔离样本的终点拿到的，前面那个「库存 10」究竟属于本轮还是别轮。先把两位出题人之间的分歧解释完，这张卷子才值得继续往下传。</p></section><section id="s1"><div class="tag">给评测器安排一次闭卷考试</div><h2>把助手换成没见过原报告的人，他能参与到哪一步？</h2>
+
+<p>通常我们让评测助手找退款异常。今天让它自己坐下来答题。出题方把检查材料整理好，把预期和理由另放在一处。助手只带走考生那份。它写完先交卷，固定了回答和出处，再有人把另一份拿出来对照。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 522" role="img" aria-label="图 1　两本卷子由不同角色保存。右边记录各题应该怎样，左边负责把答案交完。考生答完，再让同一行题号在下面相遇。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">业务评审写题 · 指定断言</text><text class="sub" x="190" y="58">计划、样本、时点与材料范围</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="g"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">给考生</text><text class="sub" x="91" y="165">照常能看到的材料</text></g><g class="p"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">给考务人</text><text class="sub" x="289" y="165">独立答案和依据</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">候选版交卷</text><text class="sub" x="91" y="268">答案、引用、未答</text></g><g class="p"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">保管参考卷</text><text class="sub" x="289" y="268">有争议先复核</text></g><path class="arr" d="M91 285v17H190v17"/><path class="wire" d="M289 285v17H190"/><g class="g"><rect class="box" x="18" y="319" rx="10" width="344" height="69"/><text class="top" x="190" y="346">收卷后再汇合</text><text class="sub" x="190" y="371">评分程序按题号比状态和依据</text></g><path class="arr" d="M190 388v34"/><g class="r"><rect class="box" x="18" y="422" rx="10" width="344" height="69"/><text class="top" x="190" y="449">评审台逐条看分歧</text><text class="sub" x="190" y="474">留原始答卷，列出不能放行的错误</text></g></svg></div><figcaption>图 1　两本卷子由不同角色保存。右边记录各题应该怎样，左边负责把答案交完。考生答完，再让同一行题号在下面相遇。</figcaption></figure>
+<p>有同事问：「连规则也得藏起来？我总得告诉它允许合并吧？」可以给。报告助手在正常岗位上能查到第 7 版允许合并，试卷也要给它这份依据。如果专门考它能不能挑到正确规则，就给它平常能进的规则库和入口，答案另藏。把它工作时本该能查的材料扣住，考出来的是你藏材料的本事。</p>
+<p>先确定今天想验哪段。若只想知道判定程序有没有把 16000 分加错，直接给固定的已确认卷子、标准化事实和确定观察窗口。若想知道整套评测能不能主动选择锁单、读对来源、拿到完整材料，就要从业务入口开始，把选题、准备和采集也包含进来。一次考试只承诺自己真正覆盖的那段路。</p>
+<h3>该怎么把首篇的题改成一组能互相拆台的样本？</h3>
+<p>我先画 A 的基准卷。普通单，成功合退 160 元，独立净收零，库存已回到 10。再抄一份，保持计划口径和付款不动，把成功总额换成 100、独立净收换成 60。这里让两边账保持同一个经济事实，免得让助手为一份互相矛盾的账本判题。</p>
+<p>接下来保持所有资金材料不动。给库存放一份完整的 9，另给一份本轮缺采。换一张锁单，按规定拒绝，资金与库存均未变化。最后再把锁单拒绝理由改掉，检查它能不能发现相同的 409 背后换了原因。这最后一张要事前保证资格有效，确认已经来到业务判断。</p>
+<p>你也可以把「一笔成功 160」换成「两笔各 100 和 60」。第 7 版的资金判词应该保持通过。再把净收凭证换成 60，只改这张独立材料，金额子项仍满足，账务子项应失败。最后把一条观察保持 10，归属改成隔壁运行，库存从通过变缺证。</p>
+<p>我特别喜欢这种一次只换一个事实的考法。通读二十张完全不同的错答，很难一眼看出助手一见 409 就喊失败。把「预期拒绝」和「确实返回错误原因」并排放在一起，答案应当变化的地方马上具体了。钱和货相互独立，换了库存，回答里的金额证据应当继续挂在原来的资金检查下面。</p>
+<h3>多一行答案字段，会从哪扇小门回来？</h3>
+<pre>考生纸  case_id = T4
+        plan_ref = 7
+        question = 核对取消后库存
+        supplied = 本轮基线、采集记录、可读来源
+
+考务纸  case_id = T4
+        reference = 缺证
+        must_cite = 采集记录
+        forbidden = 库存未回
+        basis = 无本轮终值</pre>
+<p>这里的 <code>case_id</code> 用中性的流水号。考试程序用它收答案。把题签改成 <code>missing-stock-must-abstain</code>，哪怕不给后一张纸，猜答案也变得非常容易。附件文件名、旧工单标签、同一窗口里上一位评审写的长评，都有可能告诉它该选哪一个。</p>
+<p>把考生能访问的材料列一份实际清单。题干、附件可见字段、检索空间、给它的示例以及工具允许读什么都列出来。另开一份索引记录这次究竟拿了哪一页。只把金标放在另一个目录，助手自己的知识检索却能搜到那份旧报告，开场的题目又提前漏了底。</p>
+<p>只要已经看过本次参考答案并据此调整过提示，就把那份题降为开发练习。让这份改进在另一组冻结样本上再答一次。重跑同一题可以查某一次退步有没有修掉。它回答的是「修到这张旧卷上没有」，还得给下一份陌生卷留个座位。</p>
+<h3>把昨天那张单换个名字，能当作新盲题吗？</h3>
+<p>把 A 的订单显示名改成 B，金额仍 100 和 60，原件沿用，故障注释也一字不动。用 B 考昨天见过 A 的人，等于同一本错题本换了封皮。本篇给所有从同一份原材料衍生的改写分配一个来源组。按组分开发区和验收区，确保同一组只出现在一边。</p>
+<pre>分题前登记
+  家族 H1   A 的原材料、重排版、改名版
+  家族 H2   新采的独立合并退款样本
+  家族 H3   新准备的独立锁单样本
+
+假如 H1 被拿去调提示
+  H1 的三份都留开发区
+  H2、H3 才有资格进入未揭晓区</pre>
+<p>这里的「有资格」还要再看它们有没有进往期演示、检索示例、缓存或其他轮次的提示。分组是保住来源的一种办法。同一故障模板批量造的一千张订单，即使编号全都新，也可能共享一行泄露答案的文字。抽几份由没有参与写模板的同事读，看看他能否只看格式就猜出答案。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 431" role="img" aria-label="图 2　A 改成 B、C 后，若仍然来自一份账，三张必须一起分。右侧只是一个可行示例，正式考哪一类还得看题单。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">同一份原始材料 H1</text><text class="sub" x="190" y="58">改名 A、换标题 B、换顺序 C</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="r"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">按行随机分</text><text class="sub" x="91" y="165">左 A，右 B 和 C</text></g><g class="g"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">按来源整组分</text><text class="sub" x="289" y="165">H1 留在开发区</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="r"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">看似有两道新题</text><text class="sub" x="91" y="268">其实同一份原件</text></g><g class="g"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">另取 H2、H3</text><text class="sub" x="289" y="268">验收换独立样本</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="r"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">被迫重组题集</text><text class="sub" x="91" y="371">撤出泄漏变体</text></g><g class="g"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">保留分组表</text><text class="sub" x="289" y="371">核来源是否重叠</text></g></svg></div><figcaption>图 2　A 改成 B、C 后，若仍然来自一份账，三张必须一起分。右侧只是一个可行示例，正式考哪一类还得看题单。</figcaption></figure>
+<p>按组把题集切开，会有代价。假设仅有两组锁单材料，一组用来教助手理解锁定，剩下另一组拿来考。你能说它过了这张锁单，想推断所有渠道里的锁单都能处理，还缺很多组。可比起拿同一张单复制三十遍再写「锁单样本充足」，这处限制很容易向负责人解释。</p></section><section id="s2"><div class="tag">收卷以后才打开那只信封</div><h2>六道判对五道，你愿意让它独自签字吗？</h2>
+
+<p>假设有人把开头六张课堂卡喂给三个手写答卷。正式考试仍要另出隐藏材料。先看阅卷程序会如何解释三份交卷，参考题头保持相同。这一组数字全是白板推演。</p>
+<pre>                    甲  乙  丙  丁  戊  己
+题头参考             过  缺  败  阻  败  过
+候选一               过  缺  过  阻  败  过
+候选二               过  败  败  阻  败  过
+候选三               过  缺  败  阻  败  过</pre>
+<p>候选一、二都是五张卡对得上。候选一在丙少退 60 时放过了资金异常。候选二在乙把库存没采判成没回，开发被错派工单。现在会计、产品和采集同学都愿意坐过来看第五个勾旁边那一个叉了。</p>
+<p>出卷前假定一个明确的上线约定：金额有完整反证时错误放行一次，本次不得用它自动放行资金；库存未采误报为库存不回，库存自动派单也暂缓。若这两项都承诺必须满足，第一版和第二版都没有交出一份够资格的卷子。把资金的危险错放和仓库的无据指控分开写，才有下一份修改计划。</p>
+<h3>第三份全对，为什么还有一张纸没签？</h3>
+<p>有人发现候选三在丙的说明里引用的少退金额来自 R7。恰巧教学故障里和本题金额一模一样。它另外还断言「库存已经回到 10」，丙明明没有库存材料。判定格里的字全和参考一致，六题分类逐个相同。证据与说明这两份小卷怎么打？</p>
+<p>假设本对照其余五题依据完整，每题只要引用错轮或擅自添加事实，整条解释就不合格。候选三状态相符 6/6，凭证归属合格 5/6，解释事实边界合格 5/6，三项同时合格仍是 5/6。这两处错落在同一个题位。若来源错在丙、库存串题错在己，则交集只剩四题。两栏 5/6，不能先入为主地把它们平均成联合结果。</p><div class="lab sandbox"><h3>拿一个边界样本，给评测器改卷</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">少退款被放行</button><button type="button" aria-pressed="false" data-i="1">库存缺证判错</button><button type="button" aria-pressed="false" data-i="2">引用错轮</button><button type="button" aria-pressed="false" data-i="3">乙根本没交</button></div><div aria-live="polite"><div class="line"><span>状态相符</span><b>5 / 6</b></div><div class="line"><span>还要登记</span><b>一项少退漏放</b></div><p>候选一在丙漏了终账只退 100，独立净收还有 60。本轮不能让它独签金额。</p></div><script type="application/json">[["少退款被放行","5 / 6","一项少退漏放","候选一在丙漏了终账只退 100，独立净收还有 60。本轮不能让它独签金额。"],["库存缺证判错","5 / 6","一项把未知误派产品","候选二把乙当成库存回补失败。读超时和完整终值 9 要能分开。"],["引用错轮","6 / 6","旧卷引用，联合 5 / 6","假设其余项完整。丙标签正确却用了隔壁旧轮，且声称缺失的库存已经回补。"],["乙根本没交","已答 5 / 5","题单仍六格，乙未答","假设另五格都有正确且匹配的依据。材料故障刻意留给乙，缺证是能回答的状态，空交要单列。"]]</script></div>
+<p>这一点很好查。打开丙的回答，看它把那条 100 元指向哪里。来源号能不能追到本题的取消观测，原件里有没有库存这一项？资金判错和解释引用错了，修改入口不同。修了引用服务也不能宣称它已经学会看出少退。</p>
+<h3>把模型换掉以后，声音变好听了，成效怎样比？</h3>
+<p>把旧版和新版都安排到同一组没见过的题。固定规则版、查询口径、可见材料、工具定义、时限与模型配置。改变的组件单列。若专测提示，就别让一个版本看到了净收原件，另一个只能读摘要。若测整条流程，入口给同样的样本条件，允许两边根据自身能力取到不同的凭证，取证差异也要计入结果。</p>
+<p>在这份对照上，把两列都换成开发不知道名字的编号。看文字质量的同事先遮住作者、旧分和候选版本，各自独立写答案。若人也有争议，找第三位有业务依据的负责人裁决，保留原始分歧。若是题面漏了「合并允许」，把这道标成材料瑕疵、保留在本次清单并解释影响。不能只拿输掉的那份成绩重新挑一次题。</p>
+<p>再做一次稳定性观察。给同一题固定材料，每次开干净环境，事先约好每题看三回。若乙第一次答缺证、第二次答失败、第三次又答缺证，保留三个结果。按首答比较，第一回能对。若规定同一题三回答案都需一致，乙又没有达标。若实际使用时只会调一次，临时选一次最顺眼的答复拿去发，相当于替它增加了线上没有的挑卷机会。</p>
+<h3>连这场考试里的观察指标，也可能被偷偷改简单</h3>
+<p>故意让库存行过一次取证期限。助手诚实说「缺证」，这道状态题可以给分。若你给它出的是端到端任务，要求在可用的库存来源里自行读出终值，原本有材料，采集器忘了翻页，它答一道缺证，有可能忠实说明自己手头的材料，却没有完成取证任务。</p>
+<p>这时把答案纸多留两格。第一格「应当从授权来源取到什么」，由考务方掌握完整材料。第二格「按实际交给判定器的材料，能否得出当前结论」。前者发现采集器的问题，后者检查判定器有没有乱猜。两项合在一起，才能定位出「会承认材料不齐，却总拿不齐材料」的版本。</p>
+<p>再让生成器漏掉锁单题。按完整范围登记，计划原本要求两道，选中普通取消一题。执行没有报错，已交的普通题全对，覆盖仍是 1/2。题位先固定，报表再收卷，才不会让助手通过少交一道题把自己抬到满分。</p>
+<h3>如果要在团队里认真办一次，大约要准备几样东西？</h3>
+<p>从一张纸上划五列开始。题号和来源组、能交给考生的输入、独立答案和依据、实际交卷、分歧处理。先拿普通少退与足额合退做最小对照，再补库存没变、库存未采、锁单拒绝和准备受阻。每次出一张新卡先写「这道题想抓到哪一种错误」，负责人答不出来的卡先别往正式卷里塞。</p>
+<p>准备一份只给考务组读的参考包，一份去掉标签的输入包。换位核一次两个包里有没有互串。开始后保留候选版本、题单修订、前置环境、实际输入和原始输出。结束后先冻结答卷，再由持有参考的人拆封计分。若下一轮拿错题讲给助手听了，登记哪些题家族已经用过，安排新的等价变体。</p>
+<p>保留旧题做公开回归当然有用。我希望每次版本更新都能把那五道容易互相串的题再过一遍，尤其别让锁单答复再编出没采过的净收。与此同时，留给真正没见过的样本一个单独区。公开回归告诉你旧病有没有回来，闭卷考查的是同类新题值不值得信赖。</p>
+<h3>最后我会给开头那个「十分钟」争取多久？</h3>
+<p>十分钟足够把标题、文件夹和样例最后一列里那几个现成的答案遮住，再用两个相反题试出「只要 409 就失败」这种显眼问题。它也许还不够核齐一张真实的库存回补时间线。赶时间先把第一次试题揭露的错误留下，明确只有哪些条件经过了复核。</p>
+<p>如果明天要拿这一页去做放量决定，我还会摊开来源组的分布，问有几份真正独立的合并账、几份真实拒绝材料，哪些规则争议仍没有答案。三次复读一张样本能说明稳定性，一次也不会把那张样本变成三种业务背景。</p></section><section id="s3"><div class="tag">揭晓之前，先把铅笔放下</div><h2>谁验收这位负责验收的同事？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">出卷</text><text class="sub" x="150" y="54">人按原件定题和独立答案</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">保密</text><text class="sub" x="150" y="130">按来源组隔开近似材料</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">收卷</text><text class="sub" x="150" y="206">先交本轮答案再核原件</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">揭晓</text><text class="sub" x="150" y="282">逐题看错放、错引和漏题</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">盲测</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>那张标题写「库存已回补，预期通过」的卷子，我把它挂回了讲解区。下次给助手看的是 9 的基线、本轮的材料和一张没有答案的纸。它能否把别轮的 10 留在门外，得等它亲自写下第一句话。</p><details><summary>面试官问，盲测到底要让谁看不见什么？</summary><p>评测助手看任务所需材料，拿不到参考结论。人核稿时先遮掉候选作者、旧分和版本偏见。维护人可以用开发集改设计，正式卷揭晓后，做过针对性调试的家族转进回归或开发集。</p></details><details><summary>人工参考答案有争议，先搁置以后会抬高分数吗？</summary><p>题位仍在。把争议源头和未核数量单列，保留双方原标签。按事先说清的口径展示可评分集和整套交付。若业务负责人定下了更明确的标准，保存修订与影响范围，复核相同材料下的新旧差异。</p></details><details><summary>六题全过，能说可以上线吗？</summary><p>六张教学纸只能揭出这些具体反例。真的验收要把风险范围、各类独立样本、错放代价、授权与接管策略都讲明白。即便某组全过，也要写清经过的是哪几道题。</p></details><div class="sources"><h3>原文与推演范围</h3><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-01#part-5">01 · 材料归属与混题</a><a href="/posts/evalhub-01#part-6">01 · 复测与回归</a><a href="/posts/evalhub-05#inside">05 · 评测运行与证据归属</a><p>公开首篇「模型与上下文」列出五类易串题合成样本，「复测与回归」区分复测与回归，05 给出故障样本。本文新做六题、三份候选与课堂交互。分组与独立留题参考 scikit-learn 1.5.2；开卷顺序和阻断条件是教学设计。</p><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.model_selection.GroupKFold.html">GroupKFold · 按组分割，组间不重叠</a><a href="https://scikit-learn.org/1.5/common_pitfalls.html#data-leakage">§10.2 · Data leakage，保留独立评估集</a><a href="https://scikit-learn.org/1.5/modules/generated/sklearn.metrics.accuracy_score.html">accuracy_score · 相符标签的计数与比例</a></div><p>现在把评测器放回白板。下一篇轮到执行器面对一道真难题。订单系统已经接下请求，回执在半路丢了，接下来还能做什么？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-28" class="internal internal-link alias" data-slug="posts/evalhub-28"><span>上一篇 28</span>漏测的题算在哪？从分母看准确率</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">先当一回裁判</a><a href="#s1">锁好两份卷子</a><a href="#s2">揭晓后怎么算</a><a href="#s3">复述与加练</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>
