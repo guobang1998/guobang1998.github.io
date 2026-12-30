@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">两次签核 · 看谁生效</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">两次签核 · 看谁生效</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">从同一动作开始读</text>
+<text x="44" y="110" font-size="17">各框先读甲的尝试，再看乙的尝试</text>
+<text x="44" y="133" font-size="17">看的是当前生效记录</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="196" font-weight="bold" fill="#963e23" font-size="18">独验者 · 故意提交错误摘要</text>
+<text x="44" y="221" font-size="17">首次收到 409，仍无生效版本</text>
+<text x="44" y="244" font-size="17">再发时收到 409，甲继续生效</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">签核服务 · 正确独验成功</text>
+<text x="44" y="332" font-size="17">首次核对通过，仍无生效版本</text>
+<text x="44" y="355" font-size="17">再发时核对通过，仍是甲生效</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">发布人 · 确认上线时间</text>
+<text x="44" y="443" font-size="17">首次人工发甲，超时三笔</text>
+<text x="44" y="466" font-size="17">再由人工发乙，超时一笔</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">值班人 · 查当天口径</text>
+<text x="44" y="554" font-size="17">按当前发布记录找同批明细</text>
+<text x="44" y="577" font-size="17">要回退，发布人另发丙指回旧版</text>
+</g></svg>

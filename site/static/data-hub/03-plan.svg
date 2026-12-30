@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">一条规则，怎样变成一道练习？</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">一条规则，怎样变成一道练习？</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="85" font-weight="bold" fill="#963e23" font-size="18">规则负责人 · 确认差异</text>
+<text x="44" y="110" font-size="17">留好旧稿 A 和候选 B，固定单位</text>
+<text x="44" y="133" font-size="17">定位失败就退回确认，禁止猜值</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">出题人 · 登记依赖</text>
+<text x="44" y="221" font-size="17">一条规则字段可以被多道题使用</text>
+<text x="44" y="244" font-size="17">新题缺登记，列出交给人补查</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">计划负责人 · 选题</text>
+<text x="44" y="332" font-size="17">保留同一题面，逐行复算新旧答案</text>
+<text x="44" y="355" font-size="17">两道改判练解释，加一道反例防误用</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">计划服务 · 保存</text>
+<text x="44" y="443" font-size="17">交接时存题面、版本、路径和负责人</text>
+<text x="44" y="466" font-size="17">回包失联，凭交接引用先查结果</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">接班人 · 重开与验收</text>
+<text x="44" y="554" font-size="17">凭当前权限重读，核对依据和新答案</text>
+<text x="44" y="577" font-size="17">缺依据退回补证，规则仍待签核</text>
+</g></svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="517" viewBox="0 0 384 517" role="img" aria-labelledby="t">
+<title id="t">三笔还是一笔 · 按故障时点复述</title>
+<rect width="384" height="517" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">三笔还是一笔 · 按故障时点复述</text><path d="M14 45V102H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">预期从哪里来</text>
+<text x="44" y="110" font-size="17">先冻结样本标签与金额，再比对</text>
+<text x="44" y="133" font-size="17">交换两笔标签，总量仍可能相同</text>
+<path d="M14 102V213H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">独验绑定了什么</text>
+<text x="44" y="221" font-size="17">完整版本号与约定有序内容</text>
+<text x="44" y="244" font-size="17">紧凑 JSON、UTF-8、SHA-256</text>
+<path d="M14 213V324H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">明确拒绝后 · 哪版在用</text>
+<text x="44" y="332" font-size="17">错摘要触发 409，首次尚无生效版</text>
+<text x="44" y="355" font-size="17">已有甲时保留甲，核对通过也等发布</text>
+<path d="M14 324V435H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">答复中断后 · 先找什么</text>
+<text x="44" y="443" font-size="17">教学故障先查本次回执与发布历史</text>
+<text x="44" y="466" font-size="17">当前是丙，乙也可能曾经生效</text>
+</g></svg>

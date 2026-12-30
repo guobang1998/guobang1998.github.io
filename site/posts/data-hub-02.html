@@ -1,0 +1,116 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>七个样本只有四个能判，日报该怎么写？ · 工程实践笔记</title><meta name="description" content="七笔中只有一笔超时。把它分别除以七和四，再把三条例外放回各自的名单，检查日报里的分母。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="七个样本只有四个能判，日报该怎么写？ · 工程实践笔记">
+ <meta property="og:description" content="七笔中只有一笔超时。把它分别除以七和四，再把三条例外放回各自的名单，检查日报里的分母。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><link rel="stylesheet" href="/chapters.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-02">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-02"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 20</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>七个样本只有四个能判，日报该怎么写？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　02 排障篇</p>
+<div class="data-hub hub-chapter">
+<nav aria-label="本文速览"><a href="#part-1">换分母</a><a href="#part-2">三条例外</a><a href="#part-3">明细与汇总</a><a href="#part-4">发送前检查</a><a href="#part-5">沿图复述</a></nav>
+<p>早会上，两个人各带了一张截图。值班同学说：“七笔里只有一笔超时，十四个点左右。”写周报的同学说：“我这里是 25%。”</p>
+<p>两个人点开超时名单，指向了同一行。更奇怪的是，一边说还有六笔没超时，另一边只肯认三笔。</p>
+<p>我把两台电脑都停在同一批、同一截止、同一份 48 小时规则上。请他们各自把除号右边的名单打印出来。两张纸叠在一起，底下那张恰好多出三行。</p>
+<blockquote><strong>这张日报我会这样发</strong><br>本批按 48 小时统计 7 笔，可判 4 笔。超时 1 笔，未超时 3 笔，可判范围内超时占 25%。另有不适用、缺时间未知、业务待决各 1 笔。质量为部分可判（partial）。</blockquote>
+<p class="note">早会对白为演绎。七单分布据本机合成核验。两种比例由计数推算，本文给出的列名、分支优先级和接手分工用于教学。</p>
+<h2 id="part-1">只换一次分母</h2>
+<p>两份统计都先把超时的那一行圈出来。接下来，一份把圈出的行数除以本批行数，另一份只除以能作出超时判断的行数。现在把同一笔超时分别放回这两个集合。</p>
+<fieldset><legend>教学对照 · 同一份七行清单</legend><div class="choices"><button type="button" aria-pressed="true">全批</button><button type="button" aria-pressed="false">可判</button><button type="button" aria-pressed="false">用 7 减 1</button></div><output aria-live="polite">全批已有超时标签 1/7，约 14.3%。这个问题问的是七行中已有多少行能指认超时。</output></fieldset>
+<p>如果问题是“整批里已经标成超时的有多少”，1/7 有自己的用途。值班人问的是“按当前规则能判断的退款里，超时占多少”，这时应该用 1/4。标题只写“超时率”，下一次复制图表时，分母很容易跟着消失。</p>
+<p>百分比的争议到这里能收住了。那三条从除号右边拿走的记录，谁去查？</p>
+<h2 id="part-2">消失的三行，分别要等谁回来</h2>
+<p><strong>合成实测。</strong>固定同一批七单和截止，阈值从 24 小时调到 48 小时，再用新的发布号切回原规则。可判四笔里，超时 3 → 1 → 3，未超时 1 → 3 → 1。另三类每次各一，质量一直是 <code>partial</code>。这张表的超时栏有缺口，支付 23600 分、经营额 6700 分仍各自对齐。</p>
+<p><strong>教学拆解。</strong>给三行各放一张便签。今天负责接电话的人看的是下一步能做什么。</p>
+<table><caption>假设按 48 小时出表</caption><thead><tr><th>归处</th><th>笔数</th><th>接手人要做的事</th></tr></thead><tbody>
+<tr><td>超时</td><td>1</td><td>值班人查处理进度</td></tr>
+<tr><td>未超时</td><td>3</td><td>值班人按进度跟进</td></tr>
+<tr><td>不适用</td><td>1</td><td>规则负责人核范围</td></tr>
+<tr><td>缺时间</td><td>1</td><td>数据负责人找事件</td></tr>
+<tr><td>待决</td><td>1</td><td>业务方给结论</td></tr>
+</tbody></table>
+<p><strong>教学补录。</strong>先定更正办法。昨天发出的日报原样保留，仍是 1 笔超时、4 笔可判。只有业务允许按原截止时点补证，才另算一份更正结果。</p>
+<p>假设缺时间那笔的起算事件发生在原截止前，今天才采到。补齐后算到昨天原来的截止，耗时 49 小时，超过 48 小时。它从未知转进超时，分子和分母各加 1，更正结果为 2/5。若不允许追补，仍按原报的 1/4 解释。把缺时间填成 0 会误导接班人，以为是今天才跨线。</p>
+<p>把同样的补录动作放到待决行上试一次。业务方仍没定下来，哪怕起算时间齐全，练习仍要求留在待决。至于不适用的那行，先请规则负责人解释它为何要进入这项统计。追一个时间戳解决不了适用范围。</p>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="七行如何在汇总前分流"><img alt="七行如何在汇总前分流" src="/static/data-hub/02-route.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/02-route.svg">单看原图</a><br>图一 · 教学中的分支次序。每一步先处理能确定去向的行，剩余行才向下传。</figcaption></figure>
+<h3>回到那笔真的点开过的明细</h3>
+<p><strong>同批核对。</strong>先固定七行输入和截止，在规则预览里把 24 小时调到 48 小时，只有 I24P、I48 改判。再看两次 I48 的排障明细，进度两回都是 <code>processing</code>，超时标签从 <code>late</code> 变为 <code>ok</code>。所以这行在两个版本都能判，只是从分子退了出来。</p>
+<p>换成缺时间那行，独验者事先给两版都写了 <code>unknown</code>。不适用和业务待决也各有自己的预期。日报里对应的三栏都各留一笔。到这里，整批与可判两份名单能在同一截止解释清楚。列谁接手、谁先分流和用哪条 SQL，下面都按课堂方案讨论。</p>
+<h2 id="part-3">从一行记录写到一张表</h2>
+<p>先在后台确定这次统计的发布号、输入批次和截止。取出这七个样本，每个样本一行。若原始流水里同一笔有两次状态通知，直接把通知条数当样本数，连第一步的 7 都守不住。</p>
+<p>在教学接口里，日报服务拿到的是已经过业务判断的明细。<code>sampleId</code> 在该份报表内认行。<code>decision</code> 存这一项超时判断，<code>reason</code> 供值班人追原因。进度另存，前端只选择报表和查看范围。下面是缺时间的一笔。</p>
+<pre>{
+  "sampleId": "row-6",
+  "processingState": "processing",
+  "decision": "unknown",
+  "reason": "missingStart"
+}</pre>
+<p>缺哪一个时间要靠证据。这里特意缺起点。若同时遇到业务待决和时间不齐，练习让待决占主分类，缺时间记在附加原因里。否则这行会在两个例外栏各算一遍。本文的主分类优先级仅用于教学。业务一旦改变优先级，回头要改的就是图一的分支和对应练习。</p>
+<h3>为什么 1 加 6 对得上，名单却错了？</h3>
+<p>假设有人为了省一个字段，用 <code>late</code> 这个可空布尔值做日报。四行有真假值，三行留空。用 PostgreSQL 17 写个小对照。</p>
+<pre>SELECT
+  count(*) AS total,
+  count(late) AS known,
+  count(*) FILTER (
+    WHERE late IS TRUE
+  ) AS overdue,
+  count(*) FILTER (
+    WHERE late IS FALSE
+  ) AS within_limit
+FROM demo_rows</pre>
+<p>在教学输入里按序放进一个真、三个假、三个空，得到 7、4、1、3。<code>count(*)</code> 数输入行，<code>count(late)</code> 数有值的行，<code>FILTER</code> 只把条件为真的行交给对应的聚合。可查 <a href="https://www.postgresql.org/docs/17/functions-aggregate.html">PostgreSQL 17 聚合函数表</a> 和 <a href="https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-AGGREGATES">聚合表达式 §4.2.7</a>。</p>
+<p>现在把三个空全填成假。SQL 会回 7、7、1、6。最糟的是，1 + 6 = 7 仍然成立。如果只验总数，错误会带着一个漂亮的等式过关。</p>
+<p>小表只报已知总量时，一个可空字段够用。值班人要找谁接手，三个空已经丢了去向。这里选择保留五种 <code>decision</code>，汇总时分别计数，再由超时加未超时得到可判数。多存一个原因，换来的是能点开例外名单。</p>
+<h2 id="part-4">在发送前，给这张表出两道难题</h2>
+<p>第一道，保留原样本名单，故意把一条未超时复制一份，再删掉未知那行。行数仍是七。对同一报表逐行比较输入与输出的样本标识，未知那行缺失，另一行出现两次。先退回重建明细，再计算比例。只比较五栏之和，这次又会放过它。</p>
+<p>第二道，借三条例外单独组一批。这回 3 笔入表，0 笔可判。按本文建议，页上写“可判 0 笔，比例暂无”，同时保留三条去向。报 0% 会让读者以为已经检查过一批可以判断的样本。</p>
+<div class="context"><strong>带回早会的一句话</strong><br>“这一批七笔，四笔能判，一笔超时。你手里的六笔中，有三笔还要按原因分开处理。”</div>
+<p>再想想题里的 I48。它仍在处理中，换阈值能改超时标签。缺时间的那一行即使也在处理，却连拿来比较的时长都缺。下一次规则变更，值班人至少要练会把这两种情况分开。</p>
+<h2 id="part-5">合上笔记，沿图复述</h2>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="复述脑图"><img alt="复述脑图" src="/static/data-hub/02-map.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/02-map.svg">单看原图</a><br>沿左边的线挑一枝，讲出决定和反例。</figcaption></figure>
+<details><summary>把 1/7 和 1/4 各讲给谁听？</summary><p>前者说七笔中已标超时的占比，后者说四笔可判中的超时占比。给出原始笔数、截止和例外去向，读者才能复核。</p></details>
+<details><summary>补到 49 小时，什么条件下才会算出 2/5？</summary><p>先核事件发生在原截止前，再核是否允许按原截止时点补证另算。获准后把未知那笔移入可判和超时两份名单，另出更正记录。原报保留 1/4。</p></details>
+<details><summary>待决和模型请求没收到回答，可以一起等吗？</summary><p>待决要等业务裁定。模型调用若在传输中丢了答复，要另查调用凭据。两个等待各有责任人，后者不会增加这七行的待决数。</p></details>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/data-hub-01"><span>上一篇 01</span>同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？</a><a href="/posts/data-hub-03"><span>下一篇 03</span>规则改了一行，谁知道要重学什么？</a></div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#part-1">换分母</a><a href="#part-2">三条例外</a><a href="#part-3">明细与汇总</a><a href="#part-4">发送前检查</a><a href="#part-5">沿图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const outcomes = [
+  "全批已有超时标签 1/7，约 14.3%。这个问题问的是七行中已有多少行能指认超时。",
+  "可判样本中超时 1/4，即 25%。只换分母，名单上仍是同一行。",
+  "误用补集得到未超时 6。实际未超时 3，另三行分别不适用、未知和待决。"
+]
+const buttons = document.querySelectorAll('fieldset button')
+buttons.forEach((button, position) => {
+  button.addEventListener('click', () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    document.querySelector('output').textContent = outcomes[position]
+  })
+})
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = box.querySelector('img').classList.toggle('big')
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>

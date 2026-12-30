@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">一批七行，怎样各回各栏？</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">一批七行，怎样各回各栏？</text><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="85" font-weight="bold" fill="#963e23" font-size="18">入表 · 报表服务</text>
+<text x="44" y="110" font-size="17">同一批、发布、截止，每个样本一行</text>
+<text x="44" y="133" font-size="17">样本缺失或重复，退回核对输入</text>
+<path d="M95 145v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">适用范围 · 业务负责人</text>
+<text x="44" y="221" font-size="17">本例有一行不适用，登记后移出</text>
+<text x="44" y="244" font-size="17">余下六行查业务进度</text>
+<path d="M95 256v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="307" font-weight="bold" fill="#12635d" font-size="18">业务阶段 · 业务经办人</text>
+<text x="44" y="332" font-size="17">待决一行交还经办人，等裁定</text>
+<text x="44" y="355" font-size="17">其余五行再查时间证据</text>
+<path d="M95 367v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">计时依据 · 数据负责人</text>
+<text x="44" y="443" font-size="17">缺时间一行标未知，交人补证</text>
+<text x="44" y="466" font-size="17">余下四行才进入阈值比较</text>
+<path d="M95 478v17h-6l6 8 6-8h-6" fill="#12635d" stroke="#12635d" stroke-width="2"/><rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">判定与记录 · 报表服务</text>
+<text x="44" y="554" font-size="17">按教学条件分出超时 1、未超时 3</text>
+<text x="44" y="577" font-size="17">保存逐行原因，核对五栏合计为 7</text>
+</g></svg>

@@ -1,0 +1,20 @@
+.hub-chapter{overflow-wrap:anywhere}
+.hub-chapter h2{padding-top:1.1em;border-top:1px solid var(--rule)}
+.hub-chapter .choices:has(button:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+.hub-chapter button{line-height:1.55}
+.hub-chapter output{display:block;margin:15px 0 5px;font-weight:600;line-height:1.8}
+.hub-chapter caption{text-align:left;font-weight:600}
+.hub-chapter td,.hub-chapter th{text-align:left}
+.hub-chapter .frame img.big{width:760px;max-width:none}
+.hub-chapter .frame:has(img.big){max-height:68vh}
+.hub-chapter figure .note{margin-bottom:.5em}
+.hub-chapter figcaption button{margin:0 8px 4px 0}
+.hub-chapter figcaption a{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.hub-chapter details p{margin:.75em 0}
+.hub-chapter pre{tab-size:2}
+@media(max-width:500px){
+.hub-chapter figure .note{padding-inline:2vw;font-size:14px}
+.hub-chapter figcaption{font-size:14px}
+.hub-chapter figcaption button{padding:6px 9px;font-size:14px}
+.hub-chapter th,.hub-chapter td{padding-inline:3px}
+}

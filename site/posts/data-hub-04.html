@@ -1,0 +1,128 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>试算对了，为什么还拒绝签核？ · 工程实践笔记</title><meta name="description" content="把错摘要、独验通过、人工发布和回包丢失放在不同的时刻，分别核对签核依据、发布回执和当前生效版。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="试算对了，为什么还拒绝签核？ · 工程实践笔记">
+ <meta property="og:description" content="把错摘要、独验通过、人工发布和回包丢失放在不同的时刻，分别核对签核依据、发布回执和当前生效版。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><link rel="stylesheet" href="/chapters.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-04">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-04"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 20</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>试算对了，为什么还拒绝签核？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　04 故障时点篇</p>
+<div class="data-hub hub-chapter">
+<nav aria-label="本文速览"><a href="#part-1">签核前</a><a href="#part-2">核对依据</a><a href="#part-3">发布后</a><a href="#part-4">交班记录</a><a href="#part-5">沿图复述</a></nav>
+<p>发布人只问了我一句：“你说超时剩一笔，要是我现在接到电话，该照一笔催，还是照三笔催？”</p>
+<p>我桌上有一份 48 小时的试算，合计栏写着 1。另一边，固定在同一批订单、同一截止的日报却还写着 3。我又收到一条 <code>409</code>。把三件事摆在一起，最容易脱口而出的解释是“有人刚改过规则，等刷新就好”。</p>
+<p>在这轮合成核验里，验证人自己就能造出这个冲突。他故意提交了错误摘要。修正后独验通过，回头看生效记录，甲还在用。</p>
+<blockquote>此时值班人继续按甲的三笔处理超时名单。真正让名单换成一笔的是随后那次人工发布。把独验通过时间抄成生效时间，就会让下一班提前用上乙。</blockquote>
+<p class="note">电话和场景为演绎。甲乙丙给三次合成发布取别名。下文先按已核动作还原，再把故障挪到请求途中做纸上推演。页面按钮只切换题面。</p>
+<h2 id="part-1">先把故障放在发布之前</h2>
+<p><strong>合成实测。</strong>第一次准备发 24 小时规则时，现场还没有生效版。试算单项无法完成签核。故意交一份错误摘要，得到 HTTP 409。纠正后独验通过，仍找不到生效版。发布人手动发布甲，规则才首次生效。</p>
+<p>第二次把 48 小时候选送验时，已经有人在用甲。再交一份错误摘要，同样的冲突，甲继续生效。纠正后独验成功，甲仍然生效。人工发布乙，当前版才从甲换到乙。两次发布各自的日报观测是甲 3 笔、乙 1 笔。下面只比较操作后的生效状态。</p>
+<table aria-label="两轮生效状态对照"><caption>按每次操作之后可见的生效记录读</caption>
+<thead><tr><th>动作</th><th>首次准备甲</th><th>接着准备乙</th></tr></thead>
+<tbody><tr><td>错摘要</td><td>无</td><td>甲</td></tr>
+<tr><td>纠正并验过</td><td>无</td><td>甲</td></tr>
+<tr><td>人工发布</td><td>甲</td><td>乙</td></tr></tbody></table>
+<p>“首次准备甲”一列表明起步时怎样处理空白。若产品把“还没发布”显示成“今日超时 0 笔”，第一次签核冲突就能制造一份假喜报。“接着准备乙”一列说明已有使用者时，冲突和纠正这两个时刻都要交代旧口径。值班屏上，候选的核验进度和日报的当前发布应该分两行写。</p>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="两次错误摘要之后的当前生效记录"><img alt="两次错误摘要之后的当前生效记录" src="/static/data-hub/04-states.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/04-states.svg">单看原图</a><br>图一 · 只读合成操作前后的状态。每个框先读初次发甲，再读从甲改到乙。</figcaption></figure>
+<h2 id="part-2">要给那份 1 签字，得先知道它是哪一笔</h2>
+<p>拿走合计，换成逐笔催办单。假设原应超时的那行被漏掉，仍在处理的 I48 被误填进来。两张清单都是一笔。你签哪一张，客服就会按哪一张找人。</p>
+<p><strong>同批独验。</strong>先按确认过的要求给七个样本冻结预期标签和金额，之后才从待验服务取结果。独验人手里有一份运行前就能拿出来的答案，服务的输出只填到实算那一列。把同一接口调两次，能检查这两次返回有无差异。如果它把规则用错了两次，还需要从外面找一个对照。</p>
+<p>核对 48 小时候选时，先在独立答案里找 I48。应判 <code>ok</code>。明细里确实读到 <code>processing</code> 和 <code>ok</code>。再看规则预览，从 24 改到 48，只有 I24P 和 I48 改判。把其余例外一起带上，四笔可判里一笔超时，三笔未超时，另三类各一。支付 23600 分，有效撤销 16900 分，经营额 6700 分。金额依整批核对。</p>
+<p>这里藏着两个很便宜的反例。第一，报表与排障页都从同一个错函数取标签，会一起把 I48 报错。第二，两个页面都恰好只剩一笔超时，却列了不同的人。复用计算口径有助于解释同一份发布。独验还得另有能识别这两个错误的判断依据。</p>
+<h3>独立的答案怎样跟这次候选绑在一起</h3>
+<p><strong>同批独验。</strong>先冻结业务预期，拿到完整版本号后将其与验收内容按协议绑定。按约定排序，写成紧凑 JSON，取 UTF-8 字节，算 SHA-256 摘要。独验人拿同一版材料核对签核依据。<a href="https://www.rfc-editor.org/rfc/rfc8259.html#section-8.1">RFC 8259 §8.1</a> 说明了开放系统交换 JSON 的 UTF-8 编码要求。此处排序方法另由双方协议规定。即使两份候选都写着“48 小时”，也能按所验版本区分。</p>
+<pre>教学片段 · 同样两个字段
+
+{"hours":48,"row":"I48"}
+{"hours": 48, "row": "I48"}</pre>
+<p>两行都能读出 48，第二行多了空格。<a href="https://www.rfc-editor.org/rfc/rfc8259.html#section-2">RFC 8259 §2</a> 允许这些位置出现空白。若一边直接拿美化后的文本，一边按约定写紧凑文本，输入的字节就已经不同。排查时可以先比字段和类型，再比约定次序与实际编码。这两行只拿来说明表示差异，真正签核还要完整版本号及协议要求的其余内容。</p>
+<p>再把 I48 的答案故意写错。照样能把它排好、写成紧凑文本、算出摘要。就算两个人都拿到了这份错误材料，核对摘要也只能确认彼此手里这份内容相符。<strong>那张提前写好的逐行答案，才有机会揪出第一处业务错误。</strong></p>
+<h2 id="part-3">现在把故障往后挪一步</h2>
+<p>先看返回了明确拒绝的那次。<a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.10">RFC 9110 §15.5.10</a> 把 409 用于请求与目标资源当前状态的冲突。本例有“主动提交错摘要”这一项受控操作，返回后还能看到甲继续生效。若线上只递给你一张 409 截图，先取本次核验的候选与受检依据，再查错误说明。两个人同时动了草稿，需要另外的时间顺序证据。</p>
+<fieldset><legend>切换观察点 · 每次都从甲已经生效算起</legend><div class="choices"><button type="button" aria-pressed="true">错摘要</button><button type="button" aria-pressed="false">独验成功</button><button type="button" aria-pressed="false">人工发布</button><button type="button" aria-pressed="false">发布回包丢失</button></div><output aria-live="polite">提交错摘要，收到 409。候选未通过这次签核。仍按甲，推算超时 3 笔。</output></fieldset>
+<p><strong>教学故障。</strong>现在让请求在人工发布时失去回包。把断线位置向右挪一点点，看看接班人该做什么。</p>
+<p>如果发布人还没发出请求就关了页面，且本例里只有他有权切换，甲仍在用。若发布请求已发出，服务端还没写下结果时网络中断，服务端可能继续执行。若它已经写好乙，只差最后一个响应没送到，页面照样显示等待。<strong>后两次客户端看到同一个现象，业务结果却可能相反。</strong></p>
+<p>只查“现在是哪版”也会被骗。假设乙发布成功，随后另一位发布人又做了回退。今天查到的是丙。要知道乙有没有短暂生效过，还需要本次动作的历史凭据。才隔了几秒，问题就从“现在催谁”变成“刚才那一班究竟看到哪张单”。</p>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="发布回包丢失后先查本次操作，再查当前发布"><img alt="发布回包丢失后先查本次操作，再查当前发布" src="/static/data-hub/04-receipt.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/04-receipt.svg">单看原图</a><br>图二 · 教学设计。读者沿着同一个操作引用追查，凭据不足时暂停再次提交。</figcaption></figure>
+<h3>给值班人两处可查的入口</h3>
+<p>在白板上，我会请审核人确认候选和证据，再让发布人创建一个本次操作的引用。发布服务从会话和候选取操作人、权限与所验版本，保留一份可查询的结果。下面是教学接口，字段用短名展示。</p>
+<pre>POST /releases
+{
+  "candidateRef": "example-B",
+  "verificationRef": "check-2",
+  "operationRef": "desk-7",
+  "expectedRelease": "A"
+}
+
+GET /release-operations/desk-7
+{
+  "outcome": "applied",
+  "releaseRef": "B"
+}
+
+GET /reports/current
+{
+  "releaseRef": "C",
+  "timeoutCount": 3
+}</pre>
+<h3>两个操作引用，都要求从甲切换</h3>
+<p><strong>教学并发例。</strong>以下用 PostgreSQL 17 的读已提交（Read Committed）隔离级别。两位发布人在同一范围内分别使用 <code>desk-7</code> 和 <code>desk-8</code>，两份请求都写 <code>expectedRelease = A</code>，要求当前生效版仍是甲。两人更新的是同一行生效记录，操作引用各不相同。</p>
+<p>发布端按授权范围和操作引用认这一次意图。首次提交时核对候选与通过的独验是否仍匹配。练习把登记发布记录、更新当前生效指向和保存该次操作结果放在一次数据库事务内。若其中一步失败，整组撤回。这样多保留一条可查询记录，断线时值班人就能同时回答“乙发过”和“现在是丙”。</p>
+<p>把“当前还是甲”写进更新条件。假设第一笔先锁住这行，第二笔就等它结束。第一笔若提交乙，等待方会在更新后的行上重查条件。现在已经是乙，第二笔影响零行，服务撤回这次事务并请发布人重新确认。第一笔若回滚，第二笔仍有机会从甲切走。</p>
+<h3>换个条件 · 两边都用同一个引用</h3>
+<p>假设同一范围内两个窗口都交 <code>desk-7</code>。把范围和引用设为必填，给这个组合加唯一约束。若插入时发生唯一冲突，先回滚失败的事务，再用新事务核对已保存的意图与结果。意图一致就沿用已有结果，候选不同则停下确认。这里假设相关记录都在同一数据库内，跨系统通知另验。对应原文见 <a href="https://www.postgresql.org/docs/17/tutorial-transactions.html">事务教程</a>、<a href="https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS">多列唯一约束</a> 和 <a href="https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED">读已提交下的更新</a>。</p>
+<p>只看到请求超时，先保留这次操作引用，查权限范围内的回执和历史。若仍在处理，就等明确结果。<strong>回执查空，仍不能断定原请求没有执行。</strong>若查不到，先确认查的是哪个范围，记录是否可读，以及原请求是否还在途中。能确认原操作还没应用，或服务明确支持相同意图安全重试，才考虑补交。<a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110 §9.2.2</a> 给出了自动重试非幂等请求的条件。</p>
+<h2 id="part-4">交班时我会留哪三行</h2>
+<blockquote>看过哪份候选？写完整版本号与独验依据。<br>这次发布办成了吗？按操作引用找到当时的发布号。<br>下一通电话按哪份名单？当场核对当前生效发布和同次明细。</blockquote>
+<p>在七单核验中，人工发布乙后超时从 3 变成 1。要回到 24 小时，用新发布号丙指向旧规则版本，合计回到 3。甲和丙都能回答“三笔”。下次有人拿着那两张写着 24 小时的日报找来，还得有办法指定要看哪一次。</p>
+<div class="context"><strong>证据分界</strong><br>合成核验覆盖单项试算、独立预期、错误摘要拒绝、纠正后等发布，以及人工发布与回退。错换样本、并发提交、失去响应、操作回执接口和事务安排都是教学推演，项目对应实现与生产故障恢复另待核验。</div>
+<h2 id="part-5">合上笔记，沿图复述</h2>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="复述脑图"><img alt="复述脑图" src="/static/data-hub/04-map.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/04-map.svg">单看原图</a><br>沿左边的线挑一枝，讲出决定和反例。</figcaption></figure>
+<details><summary>只报一句“409”，我能说谁改了候选吗？</summary><p>先取冲突原因和所验版本。合成例里主动给错摘要已足以触发拒绝。若主张并发改稿，还要证明审核读取与提交之间发生了另一次写入。</p></details>
+<details><summary>只有一分钟，如何讲独验？</summary><p>先固定输入，独立写出标签和金额。再绑定完整版本号并按约定生成摘要。核对明细和金额，验完查发布。用甲仍有三笔、乙人工生效才剩一笔说明发布边界。</p></details>
+<details><summary>历史回执说乙发过，当前却是丙，要重发乙吗？</summary><p>先看丙的发布历史。若它是之后明确批准的回退，重发乙会覆盖更晚的决定。保留乙的回执给查旧账的人，按丙解释今天的日报。</p></details>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/data-hub-03"><span>上一篇 03</span>规则改了一行，谁知道要重学什么？</a></div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#part-1">签核前</a><a href="#part-2">核对依据</a><a href="#part-3">发布后</a><a href="#part-4">交班记录</a><a href="#part-5">沿图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const outcomes = [
+  "提交错摘要，收到 409。候选未通过这次签核。仍按甲，推算超时 3 笔。",
+  "纠正后独验成功。乙可以交给发布人，当前仍是甲，推算超时 3 笔。",
+  "在正确独验的基础上人工发布乙。乙的日报实测超时 1 笔。",
+  "教学故障。假设现场只有甲与乙。发布请求已发出，答复中断。甲和乙都可能，先查本次发布凭据和当前指向。"
+]
+const buttons = document.querySelectorAll('fieldset button')
+buttons.forEach((button, position) => {
+  button.addEventListener('click', () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    document.querySelector('output').textContent = outcomes[position]
+  })
+})
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = box.querySelector('img').classList.toggle('big')
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>

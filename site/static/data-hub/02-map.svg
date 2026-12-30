@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="517" viewBox="0 0 384 517" role="img" aria-labelledby="t">
+<title id="t">七单的日报 · 从两张截图讲起</title>
+<rect width="384" height="517" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">七单的日报 · 从两张截图讲起</text><path d="M14 45V102H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">先认人</text>
+<text x="44" y="110" font-size="17">同一行超时，两份名单分母各多大？</text>
+<text x="44" y="133" font-size="17">整批 7，可判 4，两边都圈中 1</text>
+<path d="M14 102V213H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="196" font-weight="bold" fill="#12635d" font-size="18">再问去向</text>
+<text x="44" y="221" font-size="17">不适用查范围，未知补时间</text>
+<text x="44" y="244" font-size="17">待决等业务，三条不能一律填假</text>
+<path d="M14 213V324H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="307" font-weight="bold" fill="#963e23" font-size="18">看一条反例</text>
+<text x="44" y="332" font-size="17">把三个空全改成假，合计还对吗？</text>
+<text x="44" y="355" font-size="17">1 加 6 仍等于 7，未超时虚增三笔</text>
+<path d="M14 324V435H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">最后查名单</text>
+<text x="44" y="443" font-size="17">每个样本恰好出现一次</text>
+<text x="44" y="466" font-size="17">可判为零时，比例留空并交代原因</text>
+</g></svg>

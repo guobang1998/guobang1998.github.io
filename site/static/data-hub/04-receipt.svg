@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="628" viewBox="0 0 384 628" role="img" aria-labelledby="t">
+<title id="t">失去回包 · 教学处置顺序</title>
+<rect width="384" height="628" fill="#f3f6f0"/>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#123e38">
+<text x="20" y="35" font-size="21" font-weight="bold">失去回包 · 教学处置顺序</text><path d="M15 102V546M15 102H30M15 213H30M15 324H30M15 435H30M15 546H30" stroke="#12635d" stroke-width="2" fill="none"/><rect x="30" y="60" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="85" font-weight="bold" fill="#12635d" font-size="18">操作者 · 留下本次提交依据</text>
+<text x="44" y="110" font-size="17">保留操作引用、候选和独验记录</text>
+<text x="44" y="133" font-size="17">以下按回执状态分别选择一条路</text>
+<rect x="30" y="171" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="196" font-weight="bold" fill="#963e23" font-size="18">情况一 · 读到回执</text>
+<text x="44" y="221" font-size="17">已应用就记下对应发布号，转查当前</text>
+<text x="44" y="244" font-size="17">若仍在处理就等结果，停止重发</text>
+<rect x="30" y="282" width="341" height="85" fill="white" rx="8" stroke="#963e23"/>
+<text x="44" y="307" font-weight="bold" fill="#963e23" font-size="18">情况二 · 尚未找到回执</text>
+<text x="44" y="332" font-size="17">查引用、读权、原请求是否尚在途</text>
+<text x="44" y="355" font-size="17">查空仍可能已执行，先停手核对</text>
+<rect x="30" y="393" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="418" font-weight="bold" fill="#12635d" font-size="18">情况三 · 确认原请求未生效</text>
+<text x="44" y="443" font-size="17">核候选、权限、前版和发布意图</text>
+<text x="44" y="466" font-size="17">条件仍成立，按重试约定办理</text>
+<rect x="30" y="504" width="341" height="85" fill="white" rx="8" stroke="#12635d"/>
+<text x="44" y="529" font-weight="bold" fill="#12635d" font-size="18">报表服务 · 另查当前指向</text>
+<text x="44" y="554" font-size="17">乙曾生效，今天可能已回退到丙</text>
+<text x="44" y="577" font-size="17">解释旧报看当次，交班看当前</text>
+</g></svg>

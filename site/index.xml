@@ -6,6 +6,27 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>试算对了，为什么还拒绝签核？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-04</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-04</guid>
+    <description><![CDATA[ 把错摘要、独验通过、人工发布和回包丢失放在不同的时刻，分别核对签核依据、发布回执和当前生效版。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>规则改了一行，谁知道要重学什么？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-03</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-03</guid>
+    <description><![CDATA[ 从 I24P 和 I48 的改判选两道题。试着只改标题、时长、等号或字段位置，看哪些练习需要重做。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>七个样本只有四个能判，日报该怎么写？</title>
+    <link>https://guobang1998.github.io/posts/data-hub-02</link>
+    <guid>https://guobang1998.github.io/posts/data-hub-02</guid>
+    <description><![CDATA[ 七笔中只有一笔超时。把它分别除以七和四，再把三条例外放回各自的名单，检查日报里的分母。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>模型说再查一次，谁来管循环和 Token 预算？</title>
     <link>https://guobang1998.github.io/posts/evalhub-10</link>
     <guid>https://guobang1998.github.io/posts/evalhub-10</guid>

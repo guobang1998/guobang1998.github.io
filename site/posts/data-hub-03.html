@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>规则改了一行，谁知道要重学什么？ · 工程实践笔记</title><meta name="description" content="从 I24P 和 I48 的改判选两道题。试着只改标题、时长、等号或字段位置，看哪些练习需要重做。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="规则改了一行，谁知道要重学什么？ · 工程实践笔记">
+ <meta property="og:description" content="从 I24P 和 I48 的改判选两道题。试着只改标题、时长、等号或字段位置，看哪些练习需要重做。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/data-hub.css"><link rel="stylesheet" href="/chapters.css"><script defer src="/ui.js"></script><link rel="canonical" href="https://guobang1998.github.io/posts/data-hub-03">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/data-hub-03"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 20</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/backend">后端工程</a><em>/</em><time>2026.12.30</time></div>
+ <h1>规则改了一行，谁知道要重学什么？</h1>
+<div class="markdown-preview-view markdown-rendered"><p><a href="/data-hub">← 数据中台系列目录</a>　／　03 方案取舍篇</p>
+<div class="data-hub hub-chapter">
+<nav aria-label="本文速览"><a href="#part-1">选两道题</a><a href="#part-2">手工标记</a><a href="#part-3">两班接手</a><a href="#part-4">验收练习</a><a href="#part-5">保存与接班</a><a href="#part-6">沿图复述</a></nav>
+<p>“把培训页里所有的 24 换成 48，午休前能发吗？”</p>
+<p>我试着换了第一道题。</p>
+<blockquote>旧题　退款还在处理，耗时 24 小时零 1 秒，按 24 小时的线要催吗？<br>批量替换后　退款还在处理，耗时 48 小时零 1 秒，按 48 小时的线要催吗？</blockquote>
+<p>按练习约定，严格超过就进超时栏。两题都答“要”。值班人满分通过，回到原来那张单子，遇到 24 小时零 1 秒的退款，他还会催。</p>
+<p><strong>替换时连题目的输入一起改掉了。</strong>把原来的时长留在纸上，单独换掉判定线，答案才从“要”变成“暂不进超时名单”。这是这次最值得教给值班人的一句话。</p>
+<p class="note">题目和对白是教学演绎。这里的“催”仅指列入练习的超时催办单。处理进度另看。下文分开说明本页草稿和另一轮离线验证能支持的结论。</p>
+<table><caption>从操作走到能够核对的结果</caption><thead><tr><th>在哪一轮</th><th>动作与能看到的结果</th></tr></thead><tbody>
+<tr><td>七单工作台</td><td>对照 24h 与 48h 预览，只挑出两行。练习留在本页草稿。</td></tr>
+<tr><td>离线候选</td><td>核对发现的变更，保存计划。用合成问题对照回答中引用的依据。</td></tr>
+</tbody></table>
+<p>手里的离线证据只到合成问答和引证。I48 是我们另外出的练习。练习有没有用，可以请接班人重开依据，对着一道没见过的题说出理由。</p>
+<h2 id="part-1">用两行改判选题</h2>
+<p><strong>本机七单合成核验。</strong>固定样本与统计截止，在工作台预览阈值从 24 小时改到 48 小时，把预览里的行名抄出来，只有 I24P 和 I48。再看 I48 两次排障明细，处理状态同为 processing，超时标签由 late 变为 ok。这就给出了第一道题的题干，为什么判定动了，进度却没动？</p>
+<p>这份预览能帮带班人挑练习。是否由工作台自动把这张题卡写进交接计划，手里的两轮验证尚不能回答。</p>
+<p>下面把差异抄成练习。先只用纸，再试着给接班人留一份能自己打开的依据。路径、题卡、接口和故障都是教学设计。</p>
+<h2 id="part-2">头一次改动，一张纸就够</h2>
+<p>只有我在带班时，我会把原题抄在左边，旧答案写中间，新答案写右边。再拿两支笔，一支圈出要改话术的题，另一支给答案不变、但容易误操作的题打星。</p>
+<table><caption>教学对照 · 状态与截止固定，按给定耗时判</caption><thead><tr><th>题面</th><th>旧线 24h</th><th>新线 48h</th></tr></thead><tbody>
+<tr><td>24 小时</td><td>未超时</td><td>未超时</td></tr>
+<tr><td>24 小时多 1 秒</td><td>超时</td><td>未超时</td></tr>
+<tr><td>48 小时</td><td>超时</td><td>未超时</td></tr>
+<tr><td>48 小时多 1 秒</td><td>超时</td><td>超时</td></tr>
+</tbody></table>
+<p>两个圈给第二、三行。星号我会给末行。假如有人听完课只记住“现在放宽了，处理中的一律不用催”，末行能当场把这句话驳回去。再拿一笔缺时间的记录试试，他还得知道应该回去补证。</p>
+<p>这张纸最方便的地方是可以当面争论。两个人若对“等于 48 小时”意见不同，先确认等号归谁。把没谈妥的边界印成标准答案，学得越牢，错得越整齐。</p>
+<h2 id="part-3">换成两班人，纸上的红圈不够用了</h2>
+<p>晚班接手时，文件夹里已经有两份都叫“退款超时”的讲义。第一份改了标题，第二份动了判法。交班人只写“请重学最新版”。晚班打开最晚保存的那份，偏偏是美化标题的那一次。</p>
+<p>如果变更很少，给纸张标上规则版本和题号，交班人手填差异就能继续。现在假设同一条规则供催办清单、日报解释和金额核对三套练习使用。每改一次都把三套题重做，值班人会多练金额算术，却可能漏掉“仍在处理”这一问。</p>
+<p>我会先加一张很小的对照表。由出题人登记每道题读了规则的哪一项，变更服务找出前后值，计划负责人据此挑题，最后给每题留一个能打开的依据。</p>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="由字段差异反查题目并交给下一班"><img alt="由字段差异反查题目并交给下一班" src="/static/data-hub/03-plan.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/03-plan.svg">单看原图</a><br>图一 · 教学设计。新题找不到依据时，审核人退回补证。移交以后仍需另做业务签核。</figcaption></figure>
+<h3>一个字段，为什么能找出两道题？</h3>
+<p>先把规则写成一小段教学文档。假设服务端给旧稿和候选分别留了 A、B 两份副本，下面展示 B。</p>
+<pre>{
+  "title": "退款催办",
+  "timeout": {
+    "hours": 48,
+    "comparison": "gt"
+  }
+}</pre>
+<p>按题设严格大于、时长给定，只在练习中给 I24P 登记 <code>/timeout/hours</code>，再给 I48 登记同一项。两题也都登记 <code>/timeout/comparison</code>，因为等号能影响判定。金额题只用撤销和支付金额，按练习独立放在另一份表。发现 <code>hours</code> 从 24 改成 48，查对照表就能找到两个题号。</p>
+<p>这种定位写法来自 <a href="https://www.rfc-editor.org/rfc/rfc6901.html#section-4">RFC 6901 §4</a>。从文档根沿路径逐段求值。它解决“去哪儿取值”。至于哪些题读这项、值变了要教什么，仍由题目负责人登记。文档换一版，同一个路径可能已经指向新值，所以查证时要带上副本标识。</p>
+<p>登记依赖有成本。假设题库里刚加了“待决结束后何时起算”，出题人漏登记了它。拿着变更单只查两条已登记的题，会漏掉第三题。小题库交班时，我会把未登记的题另列一行让负责人翻一遍。要是只有两道题，直接逐题复核更快。</p>
+<fieldset><legend>教学选题 · 每次只换一个条件</legend><div class="choices"><button type="button" aria-pressed="true">改标题</button><button type="button" aria-pressed="false">改小时数</button><button type="button" aria-pressed="false">改等号</button><button type="button" aria-pressed="false">字段搬家</button></div><output aria-live="polite">只改标题。交给编辑预览用词。演算依赖的字段都相同，原计时题可以保留。</output></fieldset>
+<p>这里最容易把“要重新检查”和“要重写答案”混为一谈。改等号时，两道登记过的题都会被找出来。I24P 在 48 小时线以内，复算后可以继续沿用答案。恰好卡线的 I48 才需要重写。若把字段从小时改成分钟，直接比较 48 和 2880 也会误报，先核对单位与指代，再谈差异。</p>
+<h2 id="part-4">一条变更怎样变成可以验收的练习</h2>
+<p>交班人把“阈值改成 48”发给晚班。晚班回了一个“收到”。现在我想知道他能不能答对 I48，可这两个字里找不到样本，也找不到他引用的规则。</p>
+<p>于是把交接拆成一个能当面重做的小任务。教学请求里，负责人选变更和练习。计划服务读取两份文档，把依赖和原题一同固化，再记下谁负责核对。这样下次有人改了题面，还能找回这一轮交接时用的题。</p>
+<pre>POST /practice-plans
+{
+  "changeRef": "A-to-B",
+  "exerciseRefs": ["I48", "I24P"]
+}</pre>
+<p>服务端按会话核对能否读取这两份材料，解析 <code>changeRef</code> 对应的源稿和候选。若接单前 B 已被新稿取代，保留旧练习用于复盘，提示另看新差异。若证据超出当前读取范围，返回补证提示，题面里也要避免泄露原文。下面是一张给带班人复核的题卡。</p>
+<div class="context"><strong>题卡 I48 · 解释一笔仍在处理的退款</strong><br>输入为同一截止下给定 48 小时，状态 processing。请指出新旧两栏的去向，并说出能否告诉用户退款已经完成。<br><br>只在本题中，<code>gt</code> 约定为严格大于。两份材料各查两项，另看题面给定的处理状态。<br>旧稿 A · <code>/timeout/hours</code> = 24，<code>/timeout/comparison</code> = gt。<br>候选 B · <code>/timeout/hours</code> = 48，<code>/timeout/comparison</code> = gt。<br><br>过关条件为说出旧超时、新未超时，且能解释 processing 仍在处理。若只答“48 小时”，请学员再解释等号和处理进度。</div>
+<p>如果想看这题有没有教会人，再把耗时往后推一秒，别的条件全留住。此时两套规则都会判超时。再把起算依据拿走，这回要先讲为什么无法计时。第二个变形能抓出一种死记法，看到 processing 就开始数小时。</p>
+<h2 id="part-5">点了保存，接班人能拿到哪一份？</h2>
+<p>我会请接班人现场做个对照。让他先指学习清单，再指当前发布号。若他能读到题，却说不清这道题来自哪版规则，交接还缺一份可定位的依据。若他拿着页内草稿去回答“日报什么时候切”，还得另查正式发布。真实推理质量、跨设备交接与线上使用都待验证。</p>
+<h3>有引用，为什么还得翻回题面？</h3>
+<p>教学推演中，拿这张卡模拟一轮问答。问“假如采用 48 小时的候选规则，I48 退完了吗？”若回答“退完了，证据是阈值 48”，引证确实能找到 48，但那段材料只管超时线。改为“进度仍在处理”，就要指到这次观测的处理状态。若连这个字段也拿不到，练习应回答进度缺证。题目负责人逐句对回引用范围，避免给带出处的错话打满分。</p>
+<p>在教学系统里，我会让值班人先把题写在草稿上。只有要交给别人时才保存计划。服务端回传计划号，接班人按自己的权限重新打开，核对题号、版本和依据。多这一步，才观察得到“别人能不能接过去”。保存时自动弹一个绿色提示，最多能说明这个页面打算告诉你什么。</p>
+<p>假如服务端已存好，回包却断了。交班人能断言的只有“我没收到确认”。练习中给计划附一个由服务端认可的交接引用，重试时先凭它查本次结果。查到一致内容就沿用，查到不同稿就停下来认版本，查不到且无法确认的交给负责人核对。这里的传输未知和退款业务待决各记各的。</p>
+<p>等晚班真的拿到了这张卡，他能指出 I48 应该移到哪一栏。接下来有人按着正确答案跑了一次试算，伸手去点签核，页面却拦下了他。</p>
+<h2 id="part-6">合上笔记，沿图复述</h2>
+<figure><p class="note">整图可直接读。点图下的“放大图”后，在图内左右滑动。</p><div class="frame" tabindex="0" role="region" aria-label="复述脑图"><img alt="复述脑图" src="/static/data-hub/03-map.svg"></div>
+<figcaption><button type="button" class="zoom" aria-pressed="false">放大图</button>放大后可在图内横滑。<a href="/static/data-hub/03-map.svg">单看原图</a><br>沿左边的线挑一枝，讲出决定和反例。</figcaption></figure>
+<details><summary>一句话交班会漏掉哪一个动作？</summary><p>保住原题输入。把 24 小时零 1 秒也一起改掉，旧题和新题都会答超时，学员没有经历那次改判。</p></details>
+<details><summary>字段搬了家，路径取不到值，按没变化处理行吗？</summary><p>先停下定位，找人确认新路径、单位与含义。取值失败时没有两个可比的值。两份规则的业务含义核清后再圈题。</p></details>
+<details><summary>怎么验这次学会了？</summary><p>先让接班人用同一证据复述 I48，再给刚过新线和缺时间两题。记录他用到的题面、规则和分支。练习合格只说明这轮学习有证据，发布还要走独验。</p></details>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/data-hub-02"><span>上一篇 02</span>七个样本只有四个能判，日报该怎么写？</a><a href="/posts/data-hub-04"><span>下一篇 04</span>试算对了，为什么还拒绝签核？</a></div>
+<p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a></p><p><a href="/data-hub">返回数据中台系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/data-hub">一张日报背后的数据中台 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/refund-cross-read">同一张退款单，两份工作 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/backend">后端工程 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#part-1">选两道题</a><a href="#part-2">手工标记</a><a href="#part-3">两班接手</a><a href="#part-4">验收练习</a><a href="#part-5">保存与接班</a><a href="#part-6">沿图复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+const outcomes = [
+  "只改标题。交给编辑预览用词。演算依赖的字段都相同，原计时题可以保留。",
+  "阈值 24 → 48。把 I24P 和 I48 放进改判练习，旧线与新线各留一道边界题。",
+  "阈值仍为 48，严格大于改成大于等于。I48 在练习中从未超时改为超时。刚过 48 小时的结果相同。",
+  "新稿找不到原路径。先让规则负责人确认迁移后的字段、单位和含义，本次暂停自动选题。"
+]
+const buttons = document.querySelectorAll('fieldset button')
+buttons.forEach((button, position) => {
+  button.addEventListener('click', () => {
+    buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)))
+    document.querySelector('output').textContent = outcomes[position]
+  })
+})
+document.querySelectorAll('.zoom').forEach(button => {
+  button.addEventListener('click', () => {
+    const box = button.closest('figure').querySelector('.frame')
+    const enlarge = box.querySelector('img').classList.toggle('big')
+    box.scrollLeft = 0
+    button.setAttribute('aria-pressed',String(enlarge))
+    button.textContent = enlarge ? '恢复图宽' : '放大图'
+  })
+})
+})()
+</script></body></html>
