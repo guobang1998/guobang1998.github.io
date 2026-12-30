@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>模型说再查一次，谁来管循环和 Token 预算？ · 工程实践笔记</title><meta name="description" content="预算还剩 800 个 Token，两个分支都想再查一次。给请求预留、结算，再试一次超时重启和重复回报。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="模型说再查一次，谁来管循环和 Token 预算？ · 工程实践笔记">
+ <meta property="og:description" content="预算还剩 800 个 Token，两个分支都想再查一次。给请求预留、结算，再试一次超时重启和重复回报。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-10">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-10"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 17</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>模型说再查一次，谁来管循环和 Token 预算？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　10 循环退出与用量控制</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>给模型三次机会查退款。半分钟后，它来申请第四次。</p>
+<blockquote><p><b>助手</b>前两次都返回处理中，第三次超时。算下来，我只拿到过两次结果。</p></blockquote>
+<p>这话听起来也有道理。可退款系统把三次查询都记上了。旁边写报告的助手还说，剩下的 800 个 Token 正好够它用。</p>
+<p>两位都很会算，拿的却是两本不同的账。我们把这一轮摊在桌上，看看还有没有钱再问一次。</p><nav aria-label="本文速览"><a href="#s0">跑一次查账</a><a href="#s1">手算余额</a><a href="#s2">试着并发</a><a href="#s3">面试复述</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先把模型晾一会儿</div><h2>如果 160 元一次就到了，还有第二轮吗？</h2>
+
+<p>订单 A 在测试环境分两笔付了 100 和 60 元。第 7 版计划准许 R8 取消 A，再核对订单、退款和库存。第三步 S3 的取消操作 K17 已核实成功。库存也已经按基线从 9 回到 10。现在只差账本回答，到了规定的结算点，A 一共退了多少钱？</p>
+<p>如果第一份材料就包含完整的结算记录，一笔成功退款 160 元，没有其他调整，直接用整数分比对 10000 加 6000。再核对独立账务记录显示净收为零，全额退清，合并笔数符合计划。连「下一步查什么」都不必请模型回答。</p>
+<p>麻烦出在早到了二十秒。账本显示正在处理。再查一次有意义吗？如果账本每十秒出一个版本，等到下一版确实可能看见变化。原地连按十下，大概率只拿到同一张纸十份。这里先假定服务能提供可信的下次更新时间和版本。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 421" role="img" aria-label="图 1　到点才登记本次查询，沿左侧回线把观测交给编排器。还能等就存下次时间。左上、右下都是出口。"><g class="g"><rect class="box" x="18" y="5" rx="10" width="344" height="69"/><text class="top" x="190" y="32">编排器读本轮证据</text><text class="sub" x="190" y="57">核对结算点、完整性与缺口</text></g><path class="arr" d="M190 74v18H91v20"/><path class="arr" d="M190 92H289v20"/><g class="g"><rect class="box" x="6" y="112" rx="10" width="170" height="69"/><text class="top" x="91" y="139">材料已齐</text><text class="sub" x="91" y="164">判定器存结论</text></g><g class="p"><rect class="box" x="204" y="112" rx="10" width="170" height="69"/><text class="top" x="289" y="139">仍缺材料</text><text class="sub" x="289" y="164">查下一版何时到</text></g><path class="arr" d="M289 181v34"/><g class="p"><rect class="box" x="204" y="215" rx="10" width="170" height="69"/><text class="top" x="289" y="242">预算账能放行？</text><text class="sub" x="289" y="267">时间、次数和额度</text></g><path class="arr" d="M204 249H91v64"/><g class="g"><rect class="box" x="6" y="313" rx="10" width="170" height="69"/><text class="top" x="91" y="340">允许且到点</text><text class="sub" x="91" y="365">执行器领一次查账</text></g><path class="arr" d="M289 284v29"/><g class="r"><rect class="box" x="204" y="313" rx="10" width="170" height="69"/><text class="top" x="289" y="340">条件无法满足</text><text class="sub" x="289" y="365">报告写缺口和原因</text></g><path class="arr" d="M91 382v24H2V39H18"/></svg></div><figcaption>图 1　到点才登记本次查询，沿左侧回线把观测交给编排器。还能等就存下次时间。左上、右下都是出口。</figcaption></figure>
+<h3>把「再查一次」改成一个能验的理由</h3>
+<p>问助手三个问题。缺哪一项？哪个来源有机会补上？什么时候再看，可能跟上一份不同？比如「A 的退款只有处理中，账本提示 10:00:10 再读」。这就能交给程序排时间。</p>
+<p>换成「也许还有第二笔退款，我再仔细想想」。同一个结算版本已经证明全部成功金额是 160，验收规则又允许合并，找第二笔不会改变结论。换个说法重问一次模型，只会让报告更长。</p>
+<p>把退款状态、金额、窗口完整性、来源版本和待补字段列出来，给这张 A 单做一个小摘要。去掉请求时间、流水查询号和助手换过的措辞。新旧摘要相同，就看有没有可信的未来变化点。若有，约到那时。若连变化点也没有，本文约定连续两次无新材料就停，把原因写入报告。</p>
+<p>这条规则也要看验收时刻。结算点没到，主流程仍要求做一次到点核验，就得给那次查询留位置。提早结束可选的模型讨论，调度器照样能按计划到点取账。前两次看见 100 元处理中，距离「结算时确认少退 60」还差很远。</p></section><section id="s1"><div class="tag">把额度写到纸上</div><h2>预算里的一轮，到底是哪一轮？</h2>
+
+<p>先为 R8 约一份教学额度。退款查询最多三次，模型请求最多三次，模型输入加输出合计最多 3000 Token。结算点为 10:00:20，停止新工作的时刻为 10:00:30。两者相差的十秒留给取回最后的账本和整理结果。数值只用来算题。</p>
+<p>模型每提一个候选动作，编排器决定接受、等候或结束。一个模型回答可能提两项查询，跑了两次工具。也可能在一次工具都没发之前，模型请求就超时了。把回答次数、模型请求和工具尝试都写在一栏，很难回答究竟谁用了最后一次机会。</p>
+<pre>R8 / 10:00:12
+模型请求   已启动 2 / 3
+退款查询   已发起 2 / 3
+结算时刻   10:00:20
+停止派发   10:00:30
+Token      总额 3000</pre>
+<p>这里一次查询占一个名额，从执行端为一次发送机会成功登记起占用。已经送出去却没拿到回包，也照占。确认没交给执行器且绝不可能再发，才按协议释放这份预留。客户端如果藏着两次自动重试，调用一次函数就能打三次接口。本文假设适配器关闭隐式重试，每次重新发送都重新申请。</p>
+<h3>图也能设步数上限，为什么另记三次？</h3>
+<p>假设一个节点选动作，下一个超步平行查退款和库存，最后一个节点评分。三次图推进可以只问一次模型，发两次工具。再把查退款写成节点里的一段循环，图还没走到下一步，内部就能多查好几次。</p>
+<p>LangGraph 的 <code>recursion_limit</code> 管图能走的步数，越界会遇到 <code>GraphRecursionError</code>。可以用它防止路线接错后一直绕圈。即使这个上限刚好等于三，仍然得单独约束每次工具和模型请求。恢复时还要沿用 R8 的累计账，新的一次图调用拿不到一份全新的业务预算。</p>
+<h3>轮到那个 800 了</h3>
+<p>Token 是模型处理文本等输入输出时使用的计量单位。我们把这一轮所有模型调用的输入和输出合起来记。工具返回的长流水一旦装进下一次模型输入，也会占掉下一次的输入份额。只读接口本身没有触发模型时，本例的 Token 账就没有新增支出。</p>
+<pre>第一次  输入 800 + 输出 450 = 1250
+第二次  输入 700 + 输出 250 =  950
+已结算                         2200
+可用      3000 − 2200 =         800</pre>
+<p>第一个助手想申请一次解释，最终输入上界 550，输出封顶 350，需要先留 900。可用只有 800。它反驳说，上回只写了 250，给它 800 大概就够。让它估计自己的下一句话长度，可以拿来优化措辞。真拿这句估计当封顶，等它写到 350 再看账，为时已晚。</p>
+<p>如果程序能从材料中提取订单、来源、版本、成功金额和字段引用，把包含说明与工具定义的完整输入上界压到 500，再把输出上限降到 300，刚好能装下。删掉证据只留「应该退清」四个字也能装下，却把一份复核任务变成了复读。</p>
+<p>这里假设能获得可信的输入上界，且调用端能限制总输出。输入须包含完整上下文开销。拿不到可靠上界时，只能说做了估算；这份要求硬上限的方案会停止新模型请求，改由确定的规则汇总。上下文窗口看单次能装多少，本轮余额还得扣掉前面两次。</p></section><section id="s2"><div class="tag">两个人同时看见 800</div><h2>要是解释和复核各来一趟呢？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 421" role="img" aria-label="图 2　先只看 Token，假设两项都是第三次模型请求的候选。解释拿到最后一个调用名额后，复核还会遇到次数限制。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">R8 共用 3000</text><text class="sub" x="190" y="58">已结算 2200 · 仍可用 800</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="p"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">解释申请 600</text><text class="sub" x="91" y="165">先取得本轮记录</text></g><g class="p"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">复核申请 500</text><text class="sub" x="289" y="165">等待前一笔提交</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">先留出 600</text><text class="sub" x="91" y="268">可用降到 200</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">只看到剩下 200</text><text class="sub" x="289" y="268">500 暂时拿不到</text></g><path class="arr" d="M91 285v34"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">实际用了 430</text><text class="sub" x="91" y="371">归还 170</text></g><path class="arr" d="M176 353H204"/><g class="p"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">现在可用 370</text><text class="sub" x="289" y="371">仍装不下 500</text></g></svg></div><figcaption>图 2　先只看 Token，假设两项都是第三次模型请求的候选。解释拿到最后一个调用名额后，复核还会遇到次数限制。</figcaption></figure>
+<p>先在白板上犯一次错。两个分支都读到剩 800。甲申请 600，乙申请 500，各自比一下，都够。多出来的 300 是谁批准的？谁也没有。两个分支只顾着看余额，谁都没在发之前占下自己的那一份。</p>
+<p>给 R8 一份持久账。已结算 <code>used</code>，还在等回报的预留合计 <code>held</code>，总上限 <code>cap</code>。能继续分出去的额度只有 <code>cap - used - held</code>。另记请求名额、查询名额和绝对截止时刻。每次模型请求有唯一的尝试编号，能找回最初预留的数量。</p>
+<pre>-- $1 为运行号，$2 为正的预留上界
+UPDATE run_budget
+SET held = held + $2,
+    calls = calls + 1
+WHERE run_id = $1
+  AND calls &lt; call_cap
+  AND clock_timestamp() &lt; deadline
+  AND cap - used - held &gt;= $2
+RETURNING held, calls;</pre>
+<p>这里假定计数初值为零，非负，使用能装下上限的整数。登记唯一的请求尝试、核对运行仍有效和更新总账放在同一个短事务里。并发进来时，按同一行串行修改。条件不满足就回滚这次登记。碰到原尝试号，读回已有结果。只有首次成功提交并且还在有效期内的发送者才可以出发。</p>
+<p>回来时按原尝试号找预留，核对来源和用量。只允许待结算转成已结算一次。同一事务把 <code>held</code> 减掉整份预留，给 <code>used</code> 加上实际用量，结束尝试。重复回报只引用已结结果。若实耗超过预留，照实记差额并停止扩支，回头检查输入边界和提供方约定，不能为了表面守住上限把数字截掉。</p>
+<h3>超时把余额吐出来了吗？</h3>
+<p>甲留了 600，客户端等到超时。它可能一个字都没收到，远端却已经生成了整段回答。现在从检查点恢复，账本里应该有 2200 已结算、600 待核对和 200 可用。若立即把 600 放回来，再起一条新请求，同一份额度会被花两次。</p><div class="lab sandbox"><h3>试着给甲的一次请求结账</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">等回包</button><button type="button" aria-pressed="false" data-i="1">甲用掉 430</button><button type="button" aria-pressed="false" data-i="2">甲超时重启</button><button type="button" aria-pressed="false" data-i="3">重复到达两次</button></div><div aria-live="polite"><div class="line"><span>已结 / 占用</span><b>2200 / 600</b></div><div class="line"><span>可用额度</span><b>200</b></div><p>已为本次留出 600。甲还占了第 3 次模型名额，乙的 500 无法通过。</p></div><script type="application/json">[["等回包","2200 / 600","200","已为本次留出 600。甲还占了第 3 次模型名额，乙的 500 无法通过。"],["甲用掉 430","2630 / 0","370","预留释放 600，实耗入账 430，净归还 170。模型次数已满。"],["甲超时重启","2200 / 600","200","从原账恢复。截止前能否读账，另外看查询次数和权限，不能抹掉在途预留。"],["重复到达两次","2630 / 0","370","同一尝试的 430 只结算一次。若第二份回报给了不同用量，则保留差异待核实。"]]</script></div>
+<p>拿到迟到用量可以照常结清，业务截止时间不会跟着往后挪。长期拿不到，就把可能消耗的上界按保守口径继续占住，报告并列写出已知与未知。拿到可核验的未发送记录并废止原发送资格，才释放相应预留。超时重问是新尝试，也得重新占次数和额度。</p>
+<h3>把退款那张纸拿回来，重新看一次钟</h3>
+<p>假设 10:00:12 已用两次查询，账本预计 10:00:20 给出最终版本，权限仍在，剩一次查账。让模型继续猜结果需要 900，余额 800。最省事的做法是把最后一次只读查询约在 10:00:20，别花模型额度。调度器到点唤醒，再核准读取条件，在截止前取回并校验证据。</p>
+<p>第三次查询拿到一笔成功 160 元、窗口完整、独立账务净收为零，写退款通过。若完整终账只有 100 元，净收 60 元且无其他调整，写少退 60。若像开头一样第三次超时，就记录三次查询都占了机会、两次有返回、最终账本缺失。保留已核实的取消和库存。这时助手申请第四次，新增发出次数应为零。</p>
+<p>再改一处。假设截止时刻只有 10:00:18，结算点在两秒以后。即使额度充足，也没办法提前看到完整的结算材料。报告写时间条件不足。把查询上限从三调到三十，只会多出二十七个提前返回的机会。</p>
+<h3>预算耗尽，连最后一句总结也写不起？</h3>
+<p>给结果存好三个字段就能出一条朴素的报告。<code>verified</code> 列已核实的 K17 和库存凭证，<code>missing</code> 列结算点退款记录，<code>stopReason</code> 记查询次数耗尽。报告模板读这三处就能收尾。若计划明确要求一段模型复核，那次请求也要预留，没做成就单独记复核缺失。</p>
+<p>用纸面数字做一组边界演练。可用 800 时申请 800 和 801，预期前者可入账、后者被挡，每组都从相同初值开始。并发测试把模型次数临时放宽到还剩两次，避免次数限制掩盖 Token 竞争。让 600 与 500 一起申请，预期只有一笔拿到。再在占用提交后重启，最后把相同的用量回报交两遍，检查占用只释放一次。</p>
+<p>有个更便宜的断言。造一份已经完整、已经退清的单笔退款凭证，让助手连续提五次「再查」。预期工具新增调用为零，原凭证仍在。即使还剩一大把 Token，缺口已经没了。</p></section><section id="s3"><div class="tag">面试复述</div><h2>给「再查一次」开张申请单</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">查什么</text><text class="sub" x="150" y="54">目标缺口和更新时刻</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">还剩几次</text><text class="sub" x="150" y="130">模型、工具、时间分开</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">还有多少</text><text class="sub" x="150" y="206">总额减已用再减占用</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">最后交什么</text><text class="sub" x="150" y="282">凭证、缺口、停止原因</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">停哪儿</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>回到开头。助手说自己只拿到两份结果，这话可以写进报告。工具已经用去三次机会，第四次停下。至于旁边那位要用剩余 800 写报告，我会请他先看一眼有没有别的请求已经把其中的 600 订走了。</p><details><summary>面试官问，一分钟讲完你怎么管这个循环？</summary><p>先判断有没有待补材料和新的取证机会，再看权限、截止时间、工具和模型次数。模型调用发前按输入上界加输出上限预留，回来按真实用量只结一次，超时占用跟着运行号走。能用固定公式判的直接判，到期或额度不足时保留已有证据，写清停因。</p></details><details><summary>输入 Token 里有缓存，输出里有推理，还要加一遍吗？</summary><p>本例采用 Responses 的输入总量加输出总量。缓存输入和推理输出分别在明细中，拿它们解释构成。比如输入 300 含缓存 100，输出 130 含推理 40，合计仍是 430。费用要另按适用的定价规则算。</p></details><details><summary>把模型替换成固定轮询，还需要留哪几道限制？</summary><p>撤掉模型调用后，这段轮询仍有读取权限、查询次数、到点条件和总截止时间。只要能按账本给的时刻等待，就不必为了等十秒反复调用模型。</p></details><div class="sources"><h3>原文与推演范围</h3><p>Python LangGraph 1.3.6 与 OpenAI Python 2.8.1 的公开类型。图 1 的三次查询、图 2 的预留与结算政策、所有额度和时刻均为本文推演。</p><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/pregel/_loop.py#L683-L695">图步数越界 · out_of_steps</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/pregel/main.py#L3161-L3171">GraphRecursionError · 终止分支</a><a href="https://docs.langchain.com/oss/python/langgraph/graph-api">Graph API · Super-steps 与 Recursion limit</a><a href="https://github.com/openai/openai-python/blob/v2.8.1/src/openai/types/responses/response_create_params.py#L93-L98">Responses · max_output_tokens 上界</a><a href="https://github.com/openai/openai-python/blob/v2.8.1/src/openai/types/responses/response_usage.py#L7-L35">ResponseUsage · 输入、输出、明细和总量</a><a href="https://www.postgresql.org/docs/17/transaction-iso.html">PostgreSQL 17 §13.2.1 · 并发更新条件重检</a></div><p>把这轮查账改成定时执行，模型一次都用不上。那一个 LLM 调用、一段工作流和一个 Agent，分别是从哪一步开始算的？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-09" class="internal internal-link alias" data-slug="posts/evalhub-09"><span>上一篇 09</span>从检查点恢复，怎么避免再点一次取消？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">跑一次查账</a><a href="#s1">手算余额</a><a href="#s2">试着并发</a><a href="#s3">面试复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+})()
+</script></body></html>

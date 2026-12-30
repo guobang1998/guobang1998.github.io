@@ -1,0 +1,105 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>有了 LangGraph，哪些控制还得自己写？ · 工程实践笔记</title><meta name="description" content="同样是 160 元，怎么区分模型的加法和本轮的退款凭证？把一张顺序清单拆成图，试着拿走运行记录。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="有了 LangGraph，哪些控制还得自己写？ · 工程实践笔记">
+ <meta property="og:description" content="同样是 160 元，怎么区分模型的加法和本轮的退款凭证？把一张顺序清单拆成图，试着拿走运行记录。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-06">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-06"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 17</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>有了 LangGraph，哪些控制还得自己写？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　06 图运行时与业务判断</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<blockquote><p><b>面试官</b>你说要加个运行库。把 LangGraph 的状态打出来看看。</p></blockquote>
+<pre>thread_id   R8
+next        ("grade",)
+refund      16000
+stock       "restored"</pre>
+<p>这是为面试手写的摘要，把线程配置、后继节点和两个业务字段排到了一起。下一站是打分，退款 160 元，库存也回来了。他指着屏幕问，哪一行能删？</p>
+<p>我想了想，把退款那行盖住了。接着请他猜，刚才的 16000 分，是账本里真的退了这么多，还是模型把两笔付款加了一遍？</p>
+<p>光看这个结果，我们俩都猜不出来。要决定还得写什么，先给这个数字找个来处。</p><nav aria-label="本文速览"><a href="#s0">看整条路</a><a href="#s1">拆开节点</a><a href="#s2">换一份证据</a><a href="#s3">面试复述</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先跑完一轮</div><h2>一笔退款，怎么走到打分那一步？</h2>
+
+<p>在测试环境里，给订单 A 先付 100 元，再付 60 元。测试人员批准了第 7 版计划，要求取消 A，等到约定的结算点，核对订单、退款和库存。允许合并退款。给这轮评测取个名字，叫 R8。</p>
+<p>最朴素的做法是按顺序写几个函数。第三步 S3 取消 A，收到订单系统确认这次操作 K17 成功的回执，再去查退款、查库存。账本只有一笔成功的 160 元，另有账务凭证确认净收为零，库存也从 9 回到 10。几项证据都齐了，报告写通过。</p>
+<p>写到这里，还用不上图。现在加个要求，查库存有时得等，查退款可以先做。库存超时后值班同学想知道卡在哪儿。你开始给函数存进度、排先后、等两个结果会合。这时再看看 LangGraph。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 411" role="img" aria-label="图 1　假设取消已核实、结算点已到。两条查询可以同时做。两条路都返回后，才有机会给出完整结论。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">装入评测 R8</text><text class="sub" x="190" y="58">测试单 A · 计划第 7 版</text></g><path class="arr" d="M190 75v34"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">执行 S3，核验 K17 成功</text><text class="sub" x="190" y="161">订单系统提供取消回执</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="p"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">查退款</text><text class="sub" x="91" y="268">账本 · 成功 160</text></g><g class="g"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">查库存</text><text class="sub" x="289" y="268">仓库 · 对照基线</text></g><path class="arr" d="M91 285v17H190v21"/><path class="wire" d="M289 285v17H190"/><g class="g"><rect class="box" x="18" y="323" rx="10" width="344" height="69"/><text class="top" x="190" y="350">判定器读原始凭证</text><text class="sub" x="190" y="375">逐项对规则，再生成报告</text></g></svg></div><figcaption>图 1　假设取消已核实、结算点已到。两条查询可以同时做。两条路都返回后，才有机会给出完整结论。</figcaption></figure>
+<p>图上的一个框可以写成一个节点。节点读入当前状态，做完交回一小份更新。连线告诉运行时哪些工作接下来可以做。比如把两项查询放在同一个执行轮次里，等这轮更新合并，下轮的判定节点才能一起读到它们。LangGraph 把这种轮次叫作超步，英文是 super-step。</p>
+<p>想象两个人在同一张试卷上各填一栏。退款写 <code>refundRef</code>，库存写 <code>stockRef</code>。如果两个人都往同一个 <code>result</code> 里塞「成功」，即使程序允许把两个值拼起来，之后也很难知道谁在说什么。这里干脆给两种凭证各留一个位置。</p>
+<h3>连线和存档能省下多少事？</h3>
+<p>给图配上能跨进程保存的检查点存储，用 <code>thread_id</code> 找同一条执行历史。为方便读图，本文让一轮评测独占一条线程，两个编号都叫 R8。框架替我们记录图状态、后续节点及任务信息。把进度条写成「等待库存」，终于有地方可查了。</p>
+<p>想稳一点，还可以选择 <code>durability="sync"</code>，让变化先持久化，再开下一步。每一步多等一次存储，换来更明确的保存顺序。即便把这道选择题做对了，开头那个 16000 的来历还是没着落。</p></section><section id="s1"><div class="tag">把节点打开</div><h2>如果让框架管路线，我的代码写在哪儿？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 521" role="img" aria-label="图 2　左路等待取消回执，超时沿实线向右。右路只读查证，拿到成功凭证沿虚线向左。明确拒绝时直接记受阻。查证有截止时间，到期仍未知就留给人工。"><g class="p"><rect class="box" x="18" y="5" rx="10" width="344" height="69"/><text class="top" x="190" y="32">运行时调度 · 业务节点读 S3</text><text class="sub" x="190" y="57">从运行库取 R8、计划和动作进展</text></g><path class="arr" d="M190 74v34"/><g class="g"><rect class="box" x="18" y="108" rx="10" width="344" height="69"/><text class="top" x="190" y="135">策略代码决定能否执行</text><text class="sub" x="190" y="160">核权并条件领取，拒绝就记受阻</text></g><path class="arr" d="M190 177v18H91v20"/><path class="arr" d="M190 195H289v20"/><g class="g"><rect class="box" x="6" y="215" rx="10" width="170" height="69"/><text class="top" x="91" y="242">新领取成功</text><text class="sub" x="91" y="267">执行器发送 K17</text></g><g class="p"><rect class="box" x="204" y="215" rx="10" width="170" height="69"/><text class="top" x="289" y="242">已有在途记录</text><text class="sub" x="289" y="267">采集器先查 K17</text></g><path class="arr" d="M91 284v34"/><path class="arr" d="M289 284v34"/><g class="g"><rect class="box" x="6" y="318" rx="10" width="170" height="69"/><text class="top" x="91" y="345">有成功回执</text><text class="sub" x="91" y="370">凭证库先存 C9</text></g><g class="r"><rect class="box" x="204" y="318" rx="10" width="170" height="69"/><text class="top" x="289" y="345">超时或待定</text><text class="sub" x="289" y="370">运行库记再查时间</text></g><path class="arr" d="M91 387v34"/><path class="arr" d="M289 387v34"/><g class="g"><rect class="box" x="6" y="421" rx="10" width="170" height="69"/><text class="top" x="91" y="448">运行时存引用</text><text class="sub" x="91" y="473">下一步取证</text></g><g class="p"><rect class="box" x="204" y="421" rx="10" width="170" height="69"/><text class="top" x="289" y="448">调度器到点唤醒</text><text class="sub" x="289" y="473">再由采集器查证</text></g><path class="arr" d="M176 250h14v92H204"/><path class="arr dot" d="M204 373H176"/><path class="arr" d="M289 490v16H377V250H374"/></svg></div><figcaption>图 2　左路等待取消回执，超时沿实线向右。右路只读查证，拿到成功凭证沿虚线向左。明确拒绝时直接记受阻。查证有截止时间，到期仍未知就留给人工。</figcaption></figure>
+<p>我先写出节点函数和条件边，选定状态字段与合并方式，再把调度和检查点交给运行时。轮到取消节点运行时，它能拿到 R8 和 S3。是把整个订单塞进去，还是只传这两个号？</p>
+<p>我会先传号。服务端用这对号查到第 7 版计划里的测试环境、A 单和动作，检查执行者此刻是否还能取消。允许才去运行库争取这一步。第一次领取成功，提交时留下稳定的操作号 K17 和本次尝试，执行器才拿到发送资格。拿不到就重新读记录。有人已经在办，就别跟着办。</p>
+<p>接下来有个很容易写反的顺序。让采集器校验回执的来源、环境、对象、操作号和最终结果，把原件存好，再把凭证引用交回图。顺序反过来，后面的节点可能拿到一串根本打不开的地址。</p>
+<pre>图状态     thread_id=R8
+           next=("grade",)
+           refundRef=F2  stockRef=I4
+
+运行记录   R8/S3 → K17 → 回执 C9
+退款原件   F2 → A / 本轮 / 成功 / 16000 分
+库存原件   I4 → A / 本轮 / 回补量符合基线</pre>
+<p>订单回执 C9 核实取消。为了让例子短一点，图上省略了账务分支，实际评分还会读独立账务凭证。这里的 F2、I4、C9 是示意编号。付款明细和结算窗口也要能沿着 R8 找到。图保存「到哪一步、带哪几份材料」，运行记录说明「谁获准做过哪一次尝试」，业务系统给出「实际发生了什么」。三种问题可以共用一个数据库，字段的含义仍然由应用定义。</p>
+<h3>一个能写进节点的判定函数</h3>
+<p>先把金额验收拆成两道独立的题。第一道问成功退款总额是否等于实付，第二道问账务系统里商家净收是否为零。前者通过，后者如果缺了原件，要把缺口留在报告上。自己拿 160 减 160，再把算出来的零填回第二栏，等于一张票投了两次。</p><p>下面的教学伪代码只看第一道。假设人民币按分计，账本已经按退款流水号去重，排除了其他调整。读取函数按运行、测试环境、订单和结算窗口核对来源。只有账本能证明窗口完整，且所有相关款项已终结，才给出确定的金额结论。</p>
+<pre>def grade_refund(state):
+    ledger = verified_ledger(
+        state["run"], state["refundRef"]
+    )
+    if ledger is None or not ledger.final:
+        return {"refundGrade": "缺证"}
+    paid = baseline(state["run"]).paid_cents
+    actual = ledger.refunded_cents
+    return {"refundGrade":
+            "通过" if actual == paid else "失败"}</pre>
+<p>这里的 <code>run</code> 由服务端绑定，基线已在准备阶段核准。把 <code>actual == paid</code> 换成退款条数等于支付条数，框架照样可以把这个函数调得一次不差。原来一分没少的 A 单，就会被它稳定地判错。</p>
+<p>再看另一个方向。节点把「暂时查不到」写成空数组，判定器一求和，退了零元。少了一个表示材料完整性的字段，查询故障就变成了产品缺陷。图的连线全对，报告照样会冤枉人。</p></section><section id="s2"><div class="tag">来做一次代码评审</div><h2>把运行库删掉试试，先丢掉了什么？</h2>
+
+<h3>两条路会合，接口错误该往哪儿走？</h3><p>假设退款十二点整就拿到了，库存接口却在十二点零一分超时。我们给库存节点两种写法。一种把异常抛给运行时，图的这轮工作还没正常结束。另一种把可预期的超时翻译成一份观测，带上最早再查时间。图可以继续前进，但会合后的路由得把库存送回等待，不能把两份返回值简单数成两份成功。</p><p>我会在这个例子里选后者。采集器只存一次已核实的 F2。库存分支约好十二点零二分再看，调度器按库里的约定时间唤醒编排器。到点只补库存，结算窗口里的退款原件还用 F2。等待超过截止时间，就拿着退款已核实、库存缺证两项出报告。</p><p>换成图状态引用了错版计划，我会直接中断，保留出错位置。等一分钟只对有机会变化的来源有用，错版计划等到天黑也不会自己纠正。两种情况下，运行时都能保存位置。该等待还是该拦下，由选择下一条边的业务代码决定。</p><p>到这里再回头看开场的提议。只往图状态里加一个 K17，能把运行库删掉吗？单加这一列，两个执行者仍可能各自读到这个号，各发一份。只要能在请求发出前稳定地找回原号，能处理两个执行者争同一步，也能保留后来查回的回执，存储放在哪儿可以谈。先拿两个故障点试一试。</p>
+<p><b>第一个，图还没走到取证，订单已经取消。</b>执行器收到了回执 C9，运行库也存好了，进程却没来得及把节点输出交给框架。下一次图又选中这个节点。节点入口按 R8/S3 查到 C9，核实后直接交回引用，就能补上这一步图进度。只看节点名再调用取消，白白多写一次。</p>
+<p><b>第二个，图走到了终点，手上却只有一句话。</b>查退款的接口出错，异常被节点捕获，模型根据两笔支付算出 160，把它写成了摘要。图可以顺利结束。判定器追不到本轮退款原件，仍然只能报缺证。</p><div class="lab sandbox"><h3>假设图都走完了，换掉桌上的材料</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">账本一笔</button><button type="button" aria-pressed="false" data-i="1">模型算出 160</button><button type="button" aria-pressed="false" data-i="2">旧账单一笔</button><button type="button" aria-pressed="false" data-i="3">最终只退 100</button></div><div aria-live="polite"><div class="line"><span>有何依据</span><b>本轮完整 · 已退 160 元</b></div><div class="line"><span>退款这一项</span><b>通过</b></div><p>支付总额 100 加 60，合并退款符合第 7 版。库存仍要单独核对。</p></div><script type="application/json">[["账本一笔","本轮完整 · 已退 160 元","通过","支付总额 100 加 60，合并退款符合第 7 版。库存仍要单独核对。"],["模型算出 160","只有支付基线","缺证","同一个数字回答了「应该退多少」。实际退多少还得去找账本。"],["旧账单一笔","上轮成功 160 元","缺证","订单显示名相同也要核对本轮来源，旧材料不能填进 R8。"],["最终只退 100","本轮完整 · 净收 60 元","失败","结算点已到，确认没有其他调账。少退 60 元有证可查。"]]</script></div>
+<h3>什么时候我会把这张图也删掉？</h3>
+<p>只有一次同步只读查询、一个固定公式，出错就返回错误，一段普通函数就够。到了要并行取证、暂停等人、查看历史时，图的收益才明显。代价也很具体，升级节点时得读得懂旧状态，还要维护图进度和运行记录的对应关系。</p>
+<p>如果只做一个小原型，我会先让运行库保存计划、操作和证据，图里尽量存引用。另一种做法是由图保存更多业务状态。选后者就做一次双人领取演练，证明两个并发调用只有一个拿到写资格，检查点恢复后仍能识别同一操作。表的张数回答不了这个问题。</p>
+<p>最后给面试官看三条预期。把退款从一笔 160 换成两笔 100 和 60，判定相同。保留一笔 160 但抽掉来源，判定变成缺证。在 C9 落库后、节点返回前中断，恢复时应复用 C9，新增取消请求为零。前两条考业务，最后一条才同时考到了图和执行器。</p></section><section id="s3"><div class="tag">合上屏幕</div><h2>再看那份状态快照，你先问哪一句？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">图能回答</text><text class="sub" x="150" y="54">当前状态与后续节点</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">执行前问</text><text class="sub" x="150" y="130">谁能动这张单</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">执行后找</text><text class="sub" x="150" y="206">K17 对应的原始回执</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">评分时看</text><text class="sub" x="150" y="282">本轮证据与第 7 版规则</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">分工</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我会问「点一下 16000，能把对应的凭证拿出来吗？」点得开，还得看订单、时间和状态。点不开，哪怕图走了十遍，我也只知道程序走到了哪儿。</p><details><summary>面试官问，给我半分钟说清楚分工？</summary><p>我把节点调度、状态合并和检查点交给 LangGraph。应用决定给图哪些状态，执行前按计划和现权放行，记录 K17 和领取结果。回来后存原始凭证，按本轮规则判定。图上走到结束，只说明流程结束。</p></details><details><summary>同一条线程能当并发锁用吗？</summary><p>线程号用来找历史。我还需要一个有明确并发语义的领取动作，例如按 R8/S3 的当前状态做条件更新。两个请求都读到了同一份历史，只有提交领取成功的一方才能往外发。</p></details><details><summary>为什么不把整个回执都存进图？</summary><p>小回执可以直接存，只要能证明来源且访问范围合适。选引用能减少大流水在各个快照里重复出现，代价是要保证原件留存、可读和版本稳定。原件失效时得显式报告缺证。</p></details><div class="sources"><h3>原文与推演范围</h3><p>Python LangGraph 1.3.6，图 1 对照执行轮次、状态快照与持久化顺序。图 2 的领取协议和评分规则为本篇设计。</p><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/pregel/main.py#L476-L505">Pregel · Plan / Execution / Update</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L784-L804">StateSnapshot · values、next、tasks</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L100-L106">Durability · sync、async、exit</a></div><p>现在把运行进度存好了。假设刚点运行，负责这轮的进程就退出了。谁会发现 R8 还躺在那里？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-05" class="internal internal-link alias" data-slug="posts/evalhub-05"><span>上一篇 05</span>天天说 Harness，它到底管哪一步？</a><a href="/posts/evalhub-07" class="internal internal-link alias" data-slug="posts/evalhub-07"><span>下一篇 07</span>点了运行就宕机，谁来接手这份任务？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">看整条路</a><a href="#s1">拆开节点</a><a href="#s2">换一份证据</a><a href="#s3">面试复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+})()
+</script></body></html>

@@ -1,0 +1,26 @@
+.evalhub{--hint:var(--muted)}
+.evalhub .lab.sandbox{max-width:none;text-align:left;color:var(--ink)}
+.evalhub .zoom{display:flex;align-items:center;justify-content:center;gap:12px;background:transparent;padding:0}
+.evalhub .zoom button{min-height:46px;border:1px solid var(--rule);border-radius:6px;color:var(--judge);padding:7px 12px;font-size:15px}
+.evalhub .zoom button[aria-pressed=true]{background:var(--judge);color:var(--sheet)}
+.evalhub .pan{overflow:auto;overscroll-behavior-x:contain}
+.evalhub .pan svg{width:100%;max-width:480px;cursor:auto}
+.evalhub .pan.wide svg{width:680px;max-width:none}
+.evalhub .pan .arr{marker-end:url(#arrow)}
+.evalhub .pan .arr.dot{stroke-dasharray:3 3}
+.evalhub .pan :is(.arr,.wire){stroke-width:1.8}
+.evalhub .pan .box{stroke-width:1.5}
+.evalhub .pan text{stroke:none}
+.evalhub .pan .branches text{stroke:var(--paper)}
+.evalhub .pan g.branches path{stroke-width:2}
+.evalhub .pan+figcaption{margin-top:10px}
+.evalhub>svg[aria-hidden]{position:absolute;width:0;height:0}
+.evalhub .sources a{display:block;margin:8px 0;font-size:15px;overflow-wrap:anywhere}
+.evalhub .line{grid-template-columns:5em minmax(0,1fr)}
+.evalhub .sandbox,.evalhub details,.evalhub pre{overflow-wrap:anywhere}
+.evalhub details summary{line-height:1.75}
+
+/* 06 图二的回线靠右，留出箭头尾部所需的空间。 */
+.evalhub .pan:has(svg[viewBox="0 0 380 521"]){padding-right:3%}
+.evalhub .pan svg[viewBox="0 0 380 521"]{overflow:visible}
+.evalhub .pan.wide svg[viewBox="0 0 380 521"]{margin-right:23px}

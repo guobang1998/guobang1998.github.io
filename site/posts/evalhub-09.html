@@ -1,0 +1,123 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>从检查点恢复，怎么避免再点一次取消？ · 工程实践笔记</title><meta name="description" content="从暂停前的一次取消开始，把断点挪到领取前、回执落库后和结果未知时，逐次判断恢复后能否再发。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="从检查点恢复，怎么避免再点一次取消？ · 工程实践笔记">
+ <meta property="og:description" content="从暂停前的一次取消开始，把断点挪到领取前、回执落库后和结果未知时，逐次判断恢复后能否再发。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-09">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-09"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 17</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>从检查点恢复，怎么避免再点一次取消？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　09 恢复位置与节点重入</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>测试人员刚按完「继续」，屏幕上又弹了一次相同的提示。</p>
+<pre>确认后继续取证
+                   [继续]</pre>
+<p>他不敢点了。我也不敢。因为昨晚有人把这段代码接到了暂停按钮上。</p>
+<pre>def cancel(state):
+    result = orders.cancel(state["order"])
+    interrupt("确认后继续取证")
+    return {"receipt": result}</pre>
+<p>严格说，昨晚想请人确认的是「接下来可以看账了吗」。可写在暂停之前的那行取消，恢复时会发生什么？</p><nav aria-label="本文速览"><a href="#s0">跟一次恢复</a><a href="#s1">挪动断点</a><a href="#s2">审查旧快照</a><a href="#s3">面试复述</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先别急着点继续</div><h2>检查点里存了什么，外面还发生过什么？</h2>
+
+<p>假设你负责一轮叫 R8 的自动评测。订单 A 分两次付了 100 元和 60 元。测试人员批准第 7 版计划，允许在测试环境取消 A，核对订单、退款和库存。验收看全额退清，允许一笔退 160 元。为了演示暂停，我们给这次实验加了一道人工确认，专门放在取消之前。</p>
+<p>正常走一遍。准备好两笔支付和库存基线，第三步 S3 分配稳定操作号 K17。把确认问题交给值班人，他看清 A、环境和动作，点同意。执行器核对当前权限和步骤后才发取消。拿到 K17 已成功的回执 C9，把它存好。后面按本轮凭证核账、查库存。假设结算时是一笔 160 元成功退款，账务净收为零，库存从 9 回到 10。材料齐了，再给分。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 433" role="img" aria-label="图 1　右边沿原记录只读查证，查完回到执行入口重读状态。超过等待时间，保留缺口交人工。"><g class="g"><rect class="box" x="18" y="5" rx="10" width="344" height="69"/><text class="top" x="190" y="32">准备节点 · R8 / S3 / K17</text><text class="sub" x="190" y="57">运行库记计划、样本和操作号</text></g><path class="arr" d="M190 74v34"/><g class="p"><rect class="box" x="18" y="108" rx="10" width="344" height="69"/><text class="top" x="190" y="135">确认节点 · 值班人作答</text><text class="sub" x="190" y="160">拒绝则结束，同意后仍须核权</text></g><path class="arr" d="M190 177v34"/><g class="g"><rect class="box" x="18" y="211" rx="10" width="344" height="69"/><text class="top" x="190" y="238">执行器查 S3，再决定是否发出</text><text class="sub" x="190" y="263">首次可领取，已成功则复用 C9</text></g><path class="arr" d="M190 280v18H91v20"/><path class="arr" d="M190 298H289v20"/><g class="g"><rect class="box" x="6" y="318" rx="10" width="170" height="69"/><text class="top" x="91" y="345">有凭证</text><text class="sub" x="91" y="370">交给图去取证</text></g><g class="r"><rect class="box" x="204" y="318" rx="10" width="170" height="69"/><text class="top" x="289" y="345">结果未知</text><text class="sub" x="289" y="370">采集器去查 K17</text></g><path class="arr" d="M289 387v28H377V245H362"/></svg></div><figcaption>图 1　右边沿原记录只读查证，查完回到执行入口重读状态。超过等待时间，保留缺口交人工。</figcaption></figure>
+<p>在 Python LangGraph 里，给图配置持久化的检查点存储，再用同一个 <code>thread_id</code> 找回这轮的历史。可以把检查点理解成棋谱上某一手结束后的局面。它能告诉你棋子在哪、接着轮到哪些节点，有时还包含正在等人的任务信息。</p>
+<p>本文把第一个准备好的位置记作 C0，确认结束、即将取消记作 C1，取消节点的结果已经进入图记作 C2。这些名字只是给纸面上的位置编号。实际排查要看快照的 <code>values</code>、<code>next</code>、<code>tasks</code> 和配置里的检查点标识。C9 是订单回执，跟这些位置编号分开存。</p>
+<h3>第一次暂停和第二次恢复分别走了几行？</h3>
+<p>看开头的坏例子。第一次走进函数，先调取消，再遇到 <code>interrupt()</code>，停下来等输入。调用者用原线程带回 <code>Command(resume=...)</code>，这个节点会从函数开头重新执行。当代码再次走到对应的 <code>interrupt()</code> 时，才拿到恢复值。</p>
+<pre>第一次   进入 → 取消 → 暂停
+恢复     进入 → 取消 → 取到答复 → 返回
+统计     节点进入 2 次，取消函数调用 2 次</pre>
+<p>这里假定函数每次都能返回、没有额外拦截。哪怕第二次给的是「拒绝」，在代码有机会读到这个字之前，前面的取消已经又被调用了。页面写「继续」，对函数来说却是再从开头读一遍。</p>
+<p>如果代码一字未变、同一处暂停已经匹配到答复，通常也不该又弹同一个问题。看见第二个弹窗，先对照线程、暂停标识和节点内的调用顺序。例如界面误建了新线程，那条新历史里就没有原来的答复。重复弹窗与重复写请求要分别查。</p></section><section id="s1"><div class="tag">只挪动一行</div><h2>把取消放在暂停后面，够了吗？</h2>
+
+<p>把人工确认单独拆成一个节点。节点可能进两回，所以准备给人看的问题能反复生成，不在这里发通知、扣款或取消。服务端还要从本次已认证的会话核实答复人、绑定对象和计划版本。答复改变后面的路线，执行当下还得再核权。</p>
+<pre>def review(state):
+    answer = interrupt({
+        "run": state["run"],
+        "step": state["step"],
+        "order": state["order"],
+        "action": "cancel"
+    })
+    return {"decision":
+            verify_decision(state, answer)}
+
+# 条件边只让当前有效的同意进入下一节点
+def execute(state):
+    return advance_step(state["run"],
+                        state["step"])</pre>
+<p>现在拒绝可以在写入前生效。为了看清余下的问题，选择能跨进程保存的存储，调用时用 <code>durability="sync"</code>。假设 C1 已经保存完，图上清清楚楚写着下一步是 <code>execute</code>。接下来拿剪刀，沿时间轴剪一刀。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 418" role="img" aria-label="图 2　按箭头读。停在虚线时，取消已生效，执行节点还没交回结果。图示假设没有可复用的该节点任务结果。"><text class="top" x="85" y="24">图里能看见</text><text class="top" x="288" y="24">外面已发生</text><g class="p"><rect class="box" x="6" y="44" rx="10" width="170" height="69"/><text class="top" x="91" y="71">C1 已保存</text><text class="sub" x="91" y="96">下一步执行</text></g><path class="arr" d="M176 78H204"/><g class="g"><rect class="box" x="204" y="44" rx="10" width="170" height="69"/><text class="top" x="289" y="71">登记尝试 1</text><text class="sub" x="289" y="96">操作号 K17</text></g><path class="arr" d="M289 113v34"/><g class="g"><rect class="box" x="204" y="147" rx="10" width="170" height="69"/><text class="top" x="289" y="174">订单完成取消</text><text class="sub" x="289" y="199">A 单状态已变</text></g><path class="wire dot" d="M6 235H374"/><text class="top" x="190" y="259">此时停电，图仍可能只到 C1</text><g class="r"><rect class="box" x="204" y="278" rx="10" width="170" height="69"/><text class="top" x="289" y="305">原本还要做</text><text class="sub" x="289" y="330">核实并保存 C9</text></g><path class="arr" d="M204 313H176"/><g class="p"><rect class="box" x="6" y="278" rx="10" width="170" height="69"/><text class="top" x="91" y="305">C2 等待写入</text><text class="sub" x="91" y="330">带着 C9 的引用</text></g><text class="sub" x="190" y="389">虚线以下是停电打断的工作</text></svg></div><figcaption>图 2　按箭头读。停在虚线时，取消已生效，执行节点还没交回结果。图示假设没有可复用的该节点任务结果。</figcaption></figure>
+<p>看图 2，C1 明明是可靠保存的，订单也确实改了。机器重启，图能把执行入口找回来。真正让人不敢继续的，是图和订单系统之间隔着一个还没来得及写完的返回值。</p>
+<p>有同学想再细拆一次。把取消单独包成一个会持久化结果的任务。已经保存了结果，恢复时能少做一遍工作，这很划算。把停电点移到订单提交之后、任务结果保存之前，手里还是只有 C1。一块磁盘写得再勤，也得等对方把结果交回来。</p>
+<h3>先记已经执行，能不能把那条缝堵住？</h3>
+<p>把状态提前改成完成，再发取消。断电刚好在这两行之间，订单一次请求也没收到，查账却已经上路。换成发完再改完成，断在对面提交后、自己写记录前，就有了图 2 的问题。</p>
+<p>本篇在发出前留下一个更诚实的状态，叫「在途」。它说明 S3 已经被条件领取，K17 和尝试 1 已经提交。领取完没来得及发和订单已成功但丢了回包，两条时间线都可能留下这个值。拿它做恢复分流，不能拿它当发送计数。</p></section><section id="s2"><div class="tag">给重新进入的代码一张分流表</div><h2>又轮到 execute，先翻哪份记录？</h2>
+
+<p>这次把 <code>advance_step</code> 打开。服务端先确定恢复的是原来的 R8、原来那份第 7 版、原来的 S3 和测试 A 单。操作号 K17 在第一次可能发请求之前就和这些字段绑定并持久保存。图回到较早的位置，仍按运行和步骤查原记录。找不到本应存在的记录，就停下查原因。</p>
+<pre>恢复入口（教学伪代码）
+  核实运行、快照、样本和步骤身份
+  读出原操作记录
+  若绑定冲突或记录缺失：暂停核对
+  若有已核验的成功凭证：交回引用
+  若在途或结果未知：进入查证
+  若确认被拒绝：返回受阻原因
+  若明确尚未开始：
+      校验批准答复、现权、时限
+      条件领取并提交在途记录
+      只有本次领取成功才交付执行器
+  其他状态：停下复核</pre>
+<p>把 <code>next=("execute",)</code> 看成一张路标。C1 能把程序带到函数开头。它带不回上次调用栈里的局部变量，也不能替 R8 重新签发许可。</p><p>未开始有个前提，所有发送者都必须先提交这份领取记录。旧脚本还能跳过它直接写订单时，查到未开始也不可靠。拿不到本次领取结果，就读回现况，别从函数底下顺势掉进发送逻辑。</p>
+<p>查证也要有当前读取权限。查回 K17 对应 A 的最终成功，存好 C9，下一次把引用交回图。暂时查不到，保存下次查证时间，在截止前按计划等候。没有可信查询渠道或等待到期，保留结果未知交人工。这里只决定恢复程序能走到哪里，目标端如何认同一次操作另有题目。</p><div class="lab sandbox"><h3>把故障停在不同位置，再按「继续」</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">停在确认处</button><button type="button" aria-pressed="false" data-i="1">停在领取前</button><button type="button" aria-pressed="false" data-i="2">已存 C9</button><button type="button" aria-pressed="false" data-i="3">只记在途</button></div><div aria-live="polite"><div class="line"><span>手里的材料</span><b>C0 后等待答复</b></div><div class="line"><span>新增取消</span><b>拒绝时 0 次</b></div><p>从确认节点开头再走，读到拒绝，结束。这里没有把写调用放到暂停前。</p></div><script type="application/json">[["停在确认处","C0 后等待答复","拒绝时 0 次","从确认节点开头再走，读到拒绝，结束。这里没有把写调用放到暂停前。"],["停在领取前","C1 · 明确未开始","首次发送 1 次","假设批准有效、现权通过、成功领取且顺利发出。这个例子里，恢复后才第一次碰订单。"],["已存 C9","C1 · 本轮成功凭证","0 次","图还落后。把已经核实的 C9 引用交还给图，接着观察。"],["只记在途","C1 · 只知道 K17","0 次，先查证","光靠这个位置判断不出之前发了几次。读权也没了，就把查证受阻记下来。"]]</script></div>
+<h3>图比凭证走得还远呢？</h3>
+<p>给每次进入都记一行简短的轨迹，例如「R8 / S3 / 执行入口第 2 次 / K17 / 读到 C9 / 交回凭证」。读到第 2 次，只能据此认定函数进来过两次。若把入口日志当成订单请求日志，明明复用了 C9，监控却会报一次重复取消。</p><p>假设图已经到了 C2，里面有个成功标记，按引用却读不到 C9。有人会说，把 C1 再跑一遍，顺便把丢掉的回执补上。这样最坏会动第二次订单。先查引用有没有挂错、原件是否过期、当前是否有读取权。能验证就补回证据，不能验证就把缺口留在报告里。</p>
+<p>另一种倒退更隐蔽。取证分支上次已经存下本轮退款流水 F2，库存还没回来。恢复后再读一遍 F2，把两份列表直接相加，一笔 160 就成了 320。给观测保留来源、流水标识和版本。重复拿到相同版本只用一次。同一笔从处理中变为成功，保留历史，再按结算点选择有效版本。来源冲突又分不出先后，就停在需要核对。</p>
+<p>同理，已经拍下的结算点凭证和十分钟后的实时余额要分开。若结算点还未取证就停机，重启后只能看到当前余额，且账本不支持还原历史，最多说明现在退清。用今天的正确答案覆盖昨天的缺证，会让一次迟到退款在报告里凭空准时。</p>
+<h3>要复现昨天那条错判，可以退回 C1 吗？</h3>
+<p>先问目的。续跑原评测，用原线程、匹配的暂停和原步骤记录。复核昨日结论，复制当时的版本和材料，换一条只读计算路径，把写工具拿掉。真的要拿新代码再考一次，就开新一轮，准备可用的新样本。把旧图翻回第一页，已经取消的 A 还躺在今天的订单库里。</p>
+<p>升级时还要看确认节点的结构。假设旧代码先问「允许取消 A 吗」，新版在它前面多问了一句「需要通知吗」。同一节点里的恢复值按调用顺序匹配。旧答复掉进新问题的位置，连「同意」说的是哪件事都会变。给未完线程保留旧流程，或显式核对节点、问题版本和答复绑定后迁移。核不清就重新提问。</p>
+<h3>三次中断，分开数四个数</h3>
+<p>用隔离的订单替身统计节点入口、执行器发送、目标端生效和报告采纳的凭证数。第一轮跑开头的坏代码，让替身每次正常返回，暂停后继续，预期前两项都是 2，实际效果要单独观察。第二轮跑拆开的版本，确认时拒绝，预期确认节点进入两次，取消发送为零。</p>
+<p>第三轮让目标端在 C1 之后提交，先别让回执入库。恢复一次，按 K17 找回成功记录，在保存 C9 后再次中断，最后才放行图进度。假设只读查证可用，期待恢复新增取消零次，C9 被采用一次。再拔掉退款材料 F2，报告应当明确缺证，绝不能为了补材料倒回取消。</p></section><section id="s3"><div class="tag">面试复述</div><h2>昨天那张弹窗，我会怎么改？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">先找位置</text><text class="sub" x="150" y="54">原线程和暂停任务</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">再看重入</text><text class="sub" x="150" y="130">从节点开头重走</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">遇到写入</text><text class="sub" x="150" y="206">按原步骤查 K17</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">继续取证</text><text class="sub" x="150" y="282">同一份流水只用一次</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">恢复</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>把问题移到取消前，写清「允许在测试环境取消 A 单吗」。等人回答的函数里，放的都是重新走一遍也无妨的准备工作。等到真要动手，执行函数先查 S3。确认按钮终于可以只管它写在脸上的那句话。</p><details><summary>面试官问，所有节点都会重跑一遍吗？</summary><p>这里的动态中断会让包含它的节点从头进入。此前已经持久化的步骤有自己的进度，本例假设单线、无子图。不要把这个例子推广成每次恢复都从整张图开头跑，也别假定能从函数中间逐行接上。</p></details><details><summary>把持久化调到 sync，为什么还要留 K17？</summary><p>sync 约束图的下一步和状态保存的顺序。订单先提交、本节点还没产生可持久化的输出时，恢复仍要找原动作。用 R8/S3 找到 K17，就能决定交回旧回执还是先查证。</p></details><details><summary>能不能在恢复时生成一个新运行号？</summary><p>用户要求继续 R8，沿原记录查。新号代表重新评测，要重新准备样本和基线。为了消除旧记录的不确定性而换号，会丢掉最需要追踪的关联。</p></details><div class="sources"><h3>原文与推演范围</h3><p>Python LangGraph 1.3.6。节点重入与答复顺序见 interrupt 原文，图 2 采用同步持久化假设。C0 至 C2、C9 与分流方式是教学约定。</p><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L974-L1004">interrupt · 恢复时重走节点、匹配次序</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L907-L935">Command · resume 参数</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/langgraph/langgraph/types.py#L100-L106">Durability · sync</a><a href="https://docs.langchain.com/oss/python/langgraph/interrupts">官方示例 · Side effects called before interrupt</a></div><p>取消终于可以安全地跳过了。退款迟迟没到，助手提议再查一次。等了十轮，谁还记得最初准它查几回？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-08" class="internal internal-link alias" data-slug="posts/evalhub-08"><span>上一篇 08</span>计划批准了，工具就永远能调吗？</a><a href="/posts/evalhub-10" class="internal internal-link alias" data-slug="posts/evalhub-10"><span>下一篇 10</span>模型说再查一次，谁来管循环和 Token 预算？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">跟一次恢复</a><a href="#s1">挪动断点</a><a href="#s2">审查旧快照</a><a href="#s3">面试复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+})()
+</script></body></html>

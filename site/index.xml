@@ -6,6 +6,41 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>模型说再查一次，谁来管循环和 Token 预算？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-10</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-10</guid>
+    <description><![CDATA[ 预算还剩 800 个 Token，两个分支都想再查一次。给请求预留、结算，再试一次超时重启和重复回报。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>从检查点恢复，怎么避免再点一次取消？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-09</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-09</guid>
+    <description><![CDATA[ 从暂停前的一次取消开始，把断点挪到领取前、回执落库后和结果未知时，逐次判断恢复后能否再发。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>计划批准了，工具就永远能调吗？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-08</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-08</guid>
+    <description><![CDATA[ 把撤权时刻挪到一次取消请求的前后，分别数发送、核对目标端结果，看看旧批准能说明什么。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>点了运行就宕机，谁来接手这份任务？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-07</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-07</guid>
+    <description><![CDATA[ 故意丢掉一次通知，让两个执行者在租期边界碰面。核对谁能接手、谁还能写入、迟到的回执该给谁。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>有了 LangGraph，哪些控制还得自己写？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-06</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-06</guid>
+    <description><![CDATA[ 同样是 160 元，怎么区分模型的加法和本轮的退款凭证？把一张顺序清单拆成图，试着拿走运行记录。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>同一批订单，为什么昨天有 3 笔退款超时，今天只剩 1 笔？</title>
     <link>https://guobang1998.github.io/posts/data-hub-01</link>
     <guid>https://guobang1998.github.io/posts/data-hub-01</guid>

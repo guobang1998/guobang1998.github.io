@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>点了运行就宕机，谁来接手这份任务？ · 工程实践笔记</title><meta name="description" content="故意丢掉一次通知，让两个执行者在租期边界碰面。核对谁能接手、谁还能写入、迟到的回执该给谁。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="点了运行就宕机，谁来接手这份任务？ · 工程实践笔记">
+ <meta property="og:description" content="故意丢掉一次通知，让两个执行者在租期边界碰面。核对谁能接手、谁还能写入、迟到的回执该给谁。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-07">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-07"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 17</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>点了运行就宕机，谁来接手这份任务？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　07 任务领取与接管</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>假设值班电话响了。测试同学说，点完「运行」，页面转了两圈，服务就挂了。重启以后，按钮又亮了。</p>
+<blockquote><p><b>我</b>先别点，给我运行号。</p><p><b>同事</b>还没等到页面把号显示出来。</p></blockquote>
+<p>我去看数据库。R8 就躺在那里，创建时间是 10 点整。过了十分钟，最后更新时间还是 10 点整。</p>
+<p>这次连模型都没轮到出场。只要当初写完任务，顺手往内存里塞了一个待办，恰好在中间断电，数据库就会多出一份谁也没见过的作业。</p><nav aria-label="本文速览"><a href="#s0">找回待办</a><a href="#s1">两人抢活</a><a href="#s2">让旧人醒来</a><a href="#s3">面试复述</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">从那次点击说起</div><h2>怎么让没收到通知的任务也能动起来？</h2>
+
+<p>这一轮叫 R8。测试单 A 分两次付了 100 元和 60 元。第 7 版计划准许在测试环境取消 A，再核对订单、退款和库存。顺利的话，第三步 S3 核实操作号 K17 对应的取消成功回执，账本在结算点显示一笔 160 元成功退款，另查账务净收为零，库存从 9 回补到 10，就能出报告。</p>
+<p>先把「点运行」做得具体一点。浏览器为这一次运行意图带上稳定的提交编号，服务端在当前测试空间和发起人范围内认这个号。一个短事务里，保存计划快照、R8 和第一份到期待办。提交后才告诉页面已经受理。</p>
+<p>如果提交前断电，整个事务回滚。页面拿原编号再问，服务端用唯一约束处理同时抵达的重复提交，同一份内容找回同一轮，内容换了就拒绝混用。用户明确想再跑一轮，才使用新编号和新的可用样本。这样就能区分「我没收到答复」和「我想再考一次」。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 436" role="img" aria-label="图 1　只要另约了时间，左侧回线就会用到。扫描找出到期候选，成功提交领取的执行者才有权推进。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">服务受理 · 创建 R8</text><text class="sub" x="190" y="58">同一事务写入计划和到期待办</text></g><path class="arr" d="M190 75v34"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">调度器定期查到期记录</text><text class="sub" x="190" y="161">启动先扫一次，平时也扫</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="p"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">已就绪或到点</text><text class="sub" x="91" y="268">执行者领取后推进</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">上次租约已过期</text><text class="sub" x="289" y="268">接手人先读进展</text></g><path class="arr" d="M91 285v17H190v19"/><path class="wire" d="M289 285v17H190"/><g class="g"><rect class="box" x="18" y="321" rx="10" width="344" height="69"/><text class="top" x="190" y="348">持有人按代次更新运行库</text><text class="sub" x="190" y="373">完成、交下步或写下次查证时间</text></g><path class="arr" d="M190 390v26H2V142H18"/></svg></div><figcaption>图 1　只要另约了时间，左侧回线就会用到。扫描找出到期候选，成功提交领取的执行者才有权推进。</figcaption></figure>
+<p>把通知当作催人起床的闹钟。它响一下，调度器可以早一点扫库。即使闹钟摔坏，调度器启动时和之后每隔几秒也会查「现在该轮到谁」。这里假设运行库仍可用、调度进程会被拉起。机器全停时，表里的一行字自己跑不起来。</p>
+<p>每次醒来只做一小段。查到退款仍在处理，就在同一个事务里保存观测、把工作改为等待、填好下次查证时间，再交还执行权。时间没到，谁也不用抱着一条数据库连接等。到点后编排器再看一次证据和截止时间。到期还缺凭证，记清缺什么，交人核查。</p>
+<h3>为什么要同时有两个时间？</h3>
+<pre>10:00:00  甲领取 S3，约定 30 秒内续约
+10:00:08  甲交回处理中，约好 10:02 再查
+10:00:30  没人需要接管
+10:02:00  到点，可以领取查证工作</pre>
+<p><code>lease_until</code> 管「这个人还占着活吗」，<code>next_at</code> 管「事情什么时候值得再看」。甲在第 8 秒就交回来了，已经清掉占用。把这两个时间挤进一个字段，重启时就得猜，10:02 究竟是要等人交班，还是要等账本更新。</p></section><section id="s1"><div class="tag">打开调度器</div><h2>甲乙同时看见 S3，凭什么让甲先走？</h2>
+
+<p>先用四行数据把调度器考一遍。设现在是 10:01。第一行就绪时间 10:00，第二行要等到 10:02，第三行甲的占用期恰在 10:01 到期，第四行已经完成。此时扫描应选第一和第三行。第一行可以从头准备，第三行可能已经改过订单。把同一个「开始执行」回调绑给这两行，麻烦就来了。</p><p>为了看清交接，先让一步只有一份待办，用 <code>(run_id, step_id)</code> 唯一定位。待办有就绪、等待、占用和终态。另有一列保存动作进展，例如 S3 的取消尚未领取、已经在途、已核实完成。把这两件事分开记，换人就不用清空动作进展。</p>
+<p>读到 S3 只拿到一个候选。甲和乙都拿着它去改同一行，谁成功提交，谁拿到一张有期限的工作证，叫租约。工作证印上每次都递增的代次 <code>epoch</code>，即使甲过一会儿又抢回这份活，手里两张证也能分清。</p>
+<pre>UPDATE work
+SET phase = 'HELD', owner = $3,
+    epoch = epoch + 1,
+    lease_until = clock_timestamp()
+                  + interval '30 seconds'
+WHERE run_id = $1 AND step_id = $2
+  AND (
+    (phase IN ('READY', 'WAIT')
+      AND next_at &lt;= clock_timestamp())
+    OR (phase = 'HELD'
+      AND lease_until &lt;= clock_timestamp())
+  )
+RETURNING epoch, action_state, operation_id;</pre>
+<p>把 $1、$2、$3 分别绑定到 R8、S3 和执行者身份。<code>epoch</code> 初始为 0，允许领取的记录都有对应时间。这里用 PostgreSQL 17 的读已提交隔离。甲先更新这行，乙就等甲结束。甲提交后，乙对新行重新判断条件，租约还有效就更新零行。甲回滚，乙才有机会拿走原来的活。</p>
+<p><b>返回一行还要等事务提交成功。</b>连接恰好断在提交时，先确认持有人、代次和租期，再决定自己能做什么。拿到工作证还要读动作进展、查当下权限。一次调度领取和一次取消尝试分别记，查三回进度也可能一次新取消都没有。</p>
+<h3>给甲 30 秒，慢查询跑 40 秒怎么办？</h3>
+<p>能证明工作仍在推进时，甲可以提前续约，比如每 10 秒续一次。续约带上这一步、甲、原代次、占用中和未过期条件，按数据库当前时刻重算期限。更新零行就停。给已经过期的旧证续期，会让交接的时刻变得含混。心跳线程一直活着、工作线程却卡死时，也得靠单步时限结束续约。</p>
+<p>这些时间是演算用的。租期太短，一次长暂停就频繁换人，多花查证成本。租期太长，真宕机后要多等。选值时拿一次心跳最坏调度延迟、可容忍的接手时间和故障演练结果对照。计时统一用库里的钟，短事务里完成条件更新，避免拿着行锁等远端。</p></section><section id="s2"><div class="tag">让两个执行者同屏</div><h2>乙接手以后，甲带着真的成功回执回来了</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 398" role="img" aria-label="图 2　纵向是时间，横箭头表示移交材料。乙取得第 5 代后，甲手里即使有真凭证，也不能直接改任务。"><text class="top" x="90" y="24">执行者甲</text><text class="top" x="288" y="24">执行者乙</text><path class="wire dot" d="M91 36V44 M91 113V126 M91 154V257 M91 326V338 M289 36V126 M289 154V165 M289 234V338"/><g class="p"><rect class="box" x="6" y="44" rx="10" width="170" height="69"/><text class="top" x="91" y="71">领取第 4 代</text><text class="sub" x="91" y="96">已登记 K17</text></g><text class="sub" x="190" y="143">租期已过，甲仍在暂停</text><g class="g"><rect class="box" x="204" y="165" rx="10" width="170" height="69"/><text class="top" x="289" y="192">领取第 5 代</text><text class="sub" x="289" y="217">先查 K17</text></g><g class="r"><rect class="box" x="6" y="257" rx="10" width="170" height="69"/><text class="top" x="91" y="284">旧回执抵达</text><text class="sub" x="91" y="309">甲仍拿第 4 代</text></g><path class="arr" d="M176 290H285"/><text class="top" x="190" y="361">校验回执，交给当前持有人</text><text class="sub" x="190" y="385">甲直接推进步骤：更新零行</text></svg></div><figcaption>图 2　纵向是时间，横箭头表示移交材料。乙取得第 5 代后，甲手里即使有真凭证，也不能直接改任务。</figcaption></figure>
+<p>先故意把甲卡在登记完 K17 的一瞬间。运行库记着「在途，尝试 1」。在途只能证明已经领取，尝试号也只是登记序号。我们分别拍两段录像，留给读者看。接班的乙只能看库。</p>
+<p><b>录像甲。</b>领取和动作登记已提交，进程在发请求前断电。订单系统实际收到零次取消。<b>录像乙。</b>订单系统办完了 K17，回包丢了，进程随即退出。订单系统已经收到一次取消。两次实验给乙的本地记录一模一样。假设机器都在 10:00:05 停掉，租约是 10:00:30 到期，乙在 10:00:32 扫到这份活。这个接手时刻能从本地推出来，真实发送次数还得看两段录像。</p>
+<p>所以交接单上写「接着查 K17」。查不清就按计划另约时间或到期交人。普通领取流程没有资格把在途改回未开始。即使被测端暂时查无此号，也要考虑旧请求还在路上。这里先把能否再发留给操作协议。</p>
+<p>把两层状态填回库：调度列 <code>phase=HELD</code>、<code>owner=乙</code>、<code>epoch=5</code>，动作列 <code>action_state=IN_FLIGHT</code>、<code>operation_id=K17</code>。乙取回成功证据后才会把动作改成 <code>CONFIRMED</code>。如果动作记录明确尚未开始，接手人还得通过核权和动作领取，才有首次发送机会。</p><p>现在拍第三段。甲还活着，手里的回执被耽搁了几十秒。乙已经接手，甲想把「占用」推进到「已核实」。把完成、交回等待、续约都限定在同一张工作证上。</p>
+<pre>UPDATE work
+SET phase = 'DONE', receipt_ref = $5,
+    action_state = 'CONFIRMED',
+    owner = NULL, lease_until = NULL
+WHERE run_id = $1 AND step_id = $2
+  AND owner = $3 AND epoch = $4
+  AND phase = 'HELD'
+  AND lease_until &gt; clock_timestamp()
+  AND operation_id = $6
+  AND action_state = 'IN_FLIGHT'
+RETURNING step_id;</pre>
+<p>假设 $5 已由采集器核实属于本轮 A 单和 $6 对应的 K17。甲带着第 4 代回来，更新零行。采集器可以另存一份只追加的迟到材料，由当前持有人验证并采用。取消完成后要安排取证，就在同一事务里根据更新结果插入后继待办。零行时连后继也不能创建。否则甲改不了主表，却能偷偷叫醒下一步。</p><div class="lab sandbox"><h3>甲暂停以后，改一下交班的时刻</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">租约还剩 1 秒</button><button type="button" aria-pressed="false" data-i="1">恰好到期</button><button type="button" aria-pressed="false" data-i="2">乙已接手</button><button type="button" aria-pressed="false" data-i="3">甲又领回来</button></div><div aria-live="polite"><div class="line"><span>谁能推进</span><b>甲 · 第 4 代</b></div><div class="line"><span>甲该怎么办</span><b>马上按条件提交</b></div><p>假设此刻已核实回执，更新在到期前取得资格。乙扫描时尚无权接手。</p></div><script type="application/json">[["租约还剩 1 秒","甲 · 第 4 代","马上按条件提交","假设此刻已核实回执，更新在到期前取得资格。乙扫描时尚无权接手。"],["恰好到期","可重新领取","旧证停止写入","即使乙没来，完成条件也要求严格大于当前时刻。等于就落到可接手的一侧。"],["乙已接手","乙 · 第 5 代","只交回执","旧代次更新零行。乙核对原件，决定能否结束 S3。"],["甲又领回来","甲 · 第 6 代","丢弃旧写请求","姓名又一样了。第 4 代的延迟回调仍得被拒绝，只比较 owner 就会漏掉这一种。"]]</script></div>
+<h3>行锁能替这 30 秒站岗吗？</h3>
+<p>可以在一个短事务里按到期顺序用 <code>FOR UPDATE SKIP LOCKED</code> 选一批候选并更新，忙着被人领取的行这轮先跳过。跳过的任务要靠后面的扫描再看。某一轮扫出零行，可能恰好全被锁着。这里要把「队列暂时没捞到活」和「所有评测都完成了」区分开。</p>
+<p>提交后行锁释放，外部调用才开始。若一直把锁留到网络返回，远端一慢，连接就被拖住。反过来，本地代次再严格也拦不住已经离开甲的请求。如果甲只是暂停，恢复后还握有未发请求，发前要重查持有权。检查与远端受理仍有间隙，目标端能否拒绝旧代次或按 K17 识别重复，得看它的合同。</p>
+<h3>让测试同学决定哪一刻放开甲</h3>
+<p>准备三次独立演练。在受理提交后吞掉通知，重启调度器，期待能找到同一个 R8。用两个连接争抢 S3，先让胜者回滚，再让胜者提交，观察另一个连接的返回行数差异。最后把甲的完成事务压到乙提交接手之后，检查甲写主记录和新建后继都为零，迟到回执仍可核查。</p>
+<p>再把两段断电录像各跑一遍，检查执行器发送记录与目标端收件记录。一次尝试分别对应零次和一次真实发送，乙都应先查。把这几项混成一个重试计数，演练就看不出差别了。</p></section><section id="s3"><div class="tag">交班时问四句</div><h2>十分钟没动，先看哪一列？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">谁能发现</text><text class="sub" x="150" y="54">到期时间与重启扫描</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">谁领到活</text><text class="sub" x="150" y="130">提交成功的条件更新</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">旧人回来</text><text class="sub" x="150" y="206">租约和代次一起验</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">接着干啥</text><text class="sub" x="150" y="282">读动作记录，先查未知</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">接手</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>回到值班电话。我先看 R8 是否已经受理，再看是未来有约、正在占用，还是已经到期。要是十分钟前就该醒，查调度器上一次扫描是什么时候。要是还在约定等待期，页面最该补上的可能只有一句「10:12 再查退款」。</p><details><summary>面试官追问，消息队列开了重投，还用管交接吗？</summary><p>重投能把消息再送给一个消费者。旧消费者可能在确认消息前已经做完取消，重投的人仍要读 S3。队列能承担唤醒，当前写入资格和动作结果依然要有依据。</p></details><details><summary>数据库时间刚过期，乙就一定已经接手了吗？</summary><p>过期只给了重新竞争的机会。乙还要等扫描、行锁和提交。观察从到期到成功领取的间隔，才能知道接管等了多久。运行截止时间已过时，只允许做计划允许的收尾。</p></details><details><summary>一句话分清代次、尝试号和操作号？</summary><p>第 5 代说现在谁能改进度，尝试 1 说为这个动作登记过一次执行机会，K17 用来把这一动作的记录串回来。换人查证，代次变了，后两者可以都不变。</p></details><div class="sources"><h3>原文与推演范围</h3><p>PostgreSQL 17。图 1 的扫描与图 2 的迟到写入采用本文的租期协议。手册说明选行、时钟、条件重检和返回值的语义。</p><a href="https://www.postgresql.org/docs/17/transaction-iso.html">§13.2.1 · Read Committed</a><a href="https://www.postgresql.org/docs/17/sql-update.html">UPDATE · RETURNING 和更新行数</a><a href="https://www.postgresql.org/docs/17/functions-datetime.html">§9.9.5 · clock_timestamp()</a><a href="https://www.postgresql.org/docs/17/sql-select.html">SELECT · The Locking Clause / SKIP LOCKED</a></div><p>乙拿到有效工作证，准备按第 7 版做事。就在这时，测试人员把取消权限撤回了。</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-06" class="internal internal-link alias" data-slug="posts/evalhub-06"><span>上一篇 06</span>有了 LangGraph，哪些控制还得自己写？</a><a href="/posts/evalhub-08" class="internal internal-link alias" data-slug="posts/evalhub-08"><span>下一篇 08</span>计划批准了，工具就永远能调吗？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">找回待办</a><a href="#s1">两人抢活</a><a href="#s2">让旧人醒来</a><a href="#s3">面试复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+})()
+</script></body></html>
