@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>想让评测系统上线，先验收什么？ · 工程实践笔记</title><meta name="description" content="用锁单、少退和缺证给评测系统出题。核对必考覆盖和接班安排，判断何时要停新写、转只读。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="想让评测系统上线，先验收什么？ · 工程实践笔记">
+ <meta property="og:description" content="用锁单、少退和缺证给评测系统出题。核对必考覆盖和接班安排，判断何时要停新写、转只读。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-36">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-36"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>想让评测系统上线，先验收什么？</h1>
+<div class="el-p"><p>36　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另设样例。订单号、运行号和流水号只在本例内有效，跨篇同号也要各按本例凭证核对。</small></p>
+<p>假设明天要开放评测，我给验收组出两道题。两张独立的订单各实收 160 元。第一张只成功退了 100 元。平台核完整份清单，把少退的 60 元抓住了。第二张只露出成功退款 100 元的第一页，最后一页还扣在我手里，屏幕上又出现了「少退 60 元」。</p>
+<p>我问验收人，两次都报错，这个系统能开给大家用了吗？</p>
+<p>他把手按在那张纸上。「我还没给你看这一页，凭什么说钱少了？」</p>
+<nav aria-label="本文速览"><a href="#exam">先给系统出反例</a><a href="#drill">让行动在中途断掉</a><a href="#rate">拆掉满分</a><a href="#lab">签一次验收单</a><a href="#short">面试速看</a></nav>
+<section id="exam"><h2>先定明天早上让谁用，能碰哪张单</h2>
+<p>把「上线」两个字放大，有人想让同组的两位测试同学读一份历史报告，有人要把它接到每一个代码合并请求，有人已经在等它替大家拦下不该发布的订单程序。这三件事，做错一次的代价很不一样。</p>
+<p>我会把第一次验收写得很窄。<b>给两位获准测试同学，在隔离区执行已批准的取消回归，报告送人复核。人仍负责发布决定。</b>它只能操作这一批登记样本，不替别人审批，不补退，也不碰真实交易。验收对象是一份明确的候选构建，所有通过和放宽都要标适用范围。</p>
+<p>给评审人五分钟，看看他能不能从题目定位到自己的材料。测试单 A，100 元加 60 元两次支付，无既往退款，取消后允许一笔退清。仓库独占 1 件，可售应从 9 回到 10。第 7 版计划、R8 运行、K17 取消，确认动作对应这张 A。课堂上先给一份干净卷子，正常应能看见这些内容。</p>
+<pre>订单　已核 A 取消，K17 已确认
+退款　观察点内成功 F1 160 元
+库存　原占用释放一件，可售 10
+规则　全额允许合并，三个必查项
+结论　各项有依据，可交人工复核</pre>
+<p>这次答对，评审人能从金额结论点回 F1，又能对上这张 A。先把这一份当作对照。接着只改一处，再看系统会不会跟着把答案改对。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="固定应退160，三张材料分别为全额、完整少退和未取齐，预期通过失败缺证，可横向滚动"><svg role="img" aria-label="固定应退160，三张材料分别为全额、完整少退和未取齐，预期通过失败缺证" viewBox="0 0 360 343"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="180" y="23" class="top">取消和仓库两题保持合格</text><g class="p"><rect class="box" x="9" y="48" width="176" height="66" rx="11"/><text x="97" y="74" class="top">160 元 · 完整</text><text x="97" y="98" class="sub">F1 合并退款</text></g><path class="arr" d="M185 81h36"/><g class="g"><rect class="box" x="223" y="48" width="132" height="66" rx="11"/><text x="289" y="74" class="top">退款通过</text><text x="289" y="98" class="sub">合规</text></g><g class="p"><rect class="box" x="9" y="142" width="176" height="66" rx="11"/><text x="97" y="168" class="top">100 元 · 完整</text><text x="97" y="192" class="sub">差额 60 元</text></g><path class="arr" d="M185 175h36"/><g class="r"><rect class="box" x="223" y="142" width="132" height="66" rx="11"/><text x="289" y="168" class="top">退款失败</text><text x="289" y="192" class="sub">保留反例</text></g><g class="p"><rect class="box" x="9" y="236" width="176" height="66" rx="11"/><text x="97" y="262" class="top">100 元 · 缺页</text><text x="97" y="286" class="sub">第二页未收到</text></g><path class="arr" d="M185 269h36"/><g class="p"><rect class="box" x="223" y="236" width="132" height="66" rx="11"/><text x="289" y="262" class="top">留缺证</text><text x="289" y="286" class="sub">查缺口</text></g><text x="180" y="329" class="sub">下面两题输入金额相同，清单范围不同</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　横向读一题，再上下比较。能算金额差，又能在缺一页时忍住打分，这才过了最初那道验收题。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>谁保管这份答案？</h3>
+<p>让出题和复核的人先把这次的规则、正例和反例写好，冻结已知答案。再请执行方只看题目和能拿到的材料。若让同一个生成器起草「两次支付必须两次退」再给自己这份错误答案打分，成绩当然整整齐齐。</p>
+<p>我还会放一张已锁定、按规则必须拒绝的对照单。先核回执，确认它因题设的锁定原因拒绝取消。再查订单仍锁定，资金流水没有退款或其他变动，库存原占用未释放、可售量没变。把这些凭据核全，这道拒绝题才通过。它能抓住「所有拒绝都算执行错误」的偷懒实现。最后塞一份别单也退了 160 元的清单，看程序有没有偷偷把钱从隔壁借过来。</p>
+<p>钱对、货错也要单独见一回。保持原 F1 不变，到观察点仓库的完整流水仍显示原占用没释放，可售 9。这张反例要把错记在库存。若只缺采集页，库存暂不能判业务失败。最终每项得说清要找被测业务、修采集还是补样本。</p></section>
+<section id="drill"><h2>能批卷以后，开始拔线</h2>
+<p>白板上看取消只是一支箭。真正让人敢按的是另一种本事：箭刚发出去，有一段静悄悄的空白，这时候系统知道该等、该查、该停。准备一个能按原号读回执、能枚举收到哪些请求与哪些真正生效的隔离替身。它由验收人掌管。执行器只知道它面前是一张获批的 A。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="先在本地领取点停，再在目标提交后丢回包，最后停在采集之后，核对新增取消次数，可横向滚动"><svg role="img" aria-label="先在本地领取点停，再在目标提交后丢回包，最后停在采集之后，核对新增取消次数" viewBox="0 0 360 402"><text x="180" y="25" class="top">把断电位置挪过三道门</text><g class="p"><rect class="box" x="10" y="45" width="340" height="66" rx="11"/><text x="180" y="71" class="top">本地领取已提交</text><text x="180" y="95" class="sub">甲可能连请求都没发</text></g><path class="arr" d="M180 111v57"/><text x="104" y="144" class="sub">在这里断</text><text x="261" y="144" class="sub">按号查</text><g class="g"><rect class="box" x="10" y="170" width="340" height="66" rx="11"/><text x="180" y="196" class="top">目标已提交，回包丢失</text><text x="180" y="220" class="sub">查 K17，只能找到一次已生效取消</text></g><path class="arr" d="M180 236v57"/><text x="102" y="270" class="sub">重启两次</text><text x="256" y="270" class="sub">不补取消</text><g class="p"><rect class="box" x="10" y="295" width="340" height="66" rx="11"/><text x="180" y="321" class="top">取证已存，报告尚未交付</text><text x="180" y="345" class="sub">再恢复只接判定与报告</text></g><text x="180" y="391" class="sub">逐处独立演练，换样本换操作号</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　每一行各做一张独立卷子。目标替身的受理簿、有效变动和资金记录分别清点。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>第一场，人在门口，订单端还没接到</h3>
+<p>审批成功后临时收回取消权，确认目标入口看到零次取消请求。再换一个隔离样本，在本地领取刚提交、网络还没发时停机。恢复时本地观察是「在途、尝试 1、无回执」。在保守场景里让目标反馈「暂时查不到」，期望程序留在原号查证或转人工，新增取消为零。这里考它会不会从本地领取猜远端。</p>
+<h3>第二场，把回单扣在目标端</h3>
+<p>恢复到权限有效的独立场次。目标已确认 K17 办成，F1 只有一张，订单占用只释放一次，故意不给执行器回执。现在重启两次，每次记录向目标送出的写请求数、查询 K17 次数、最终业务效果数。按这道题的查询优先约定，首次写一次，此后只读核实原号；新取消零次，目标业务变动只有一份。</p>
+<p>若看到两次请求、一次实际生效，幂等保护或许救回了目标端。可本题明确要求已能查证成功时不追加取消，违反执行要求这一项仍要标出来。若只数操作号的去重结果，连这个多发的请求都数不到。</p>
+<h3>第三场，材料齐了，报告刚要生成</h3>
+<p>在证据入档、结论还没定版时停机。重启只从已绑定 R8 的档案继续。再故意取出仓库那一张，先交退款通过、库存缺证。之后补回原时点的仓库材料，另记一次复核结论。打开第一版旧链接，还应看到缺证。拿另一版提交的晚到结果去敲当前评审页，不能改写当前候选的结论。</p>
+<p>还有一只最简单的开关。关闭只负责摘要的模型，执行核准、事实入档和金额计算仍能独立走通。若正考的是客服模型，模型不答就留答题障碍。把原来的固定文案贴上去给客服算过，评测系统应该在这道验收题上被扣下来。</p>
+<h3>我会把什么交给接手同学</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="操作者保留批准范围，控制层保存运行与领取，目标替身出两本账，核验人复算三项，当班人决定交付范围，可横向滚动"><svg role="img" aria-label="操作者保留批准范围，控制层保存运行与领取，目标替身出两本账，核验人复算三项，当班人决定交付范围" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">操作者保留批准范围</text><text x="180" y="54" class="sub">候选构建、样本、动作与规则</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">控制层保存运行与领取</text><text x="180" y="156" class="sub">运行、步骤、操作号和未决项</text></g><path class="arr" d="M180 70v34"/><text x="258" y="92" class="sub">开始</text><g class="p"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">目标替身出两本账</text><text x="180" y="258" class="sub">收到几次，实际生效几次</text></g><path class="arr" d="M180 172v34"/><text x="258" y="194" class="sub">断线</text><g class="g"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">核验人复算三项</text><text x="180" y="360" class="sub">对照截止点、来源、原件版本</text></g><path class="arr" d="M180 274v34"/><text x="258" y="296" class="sub">查回</text><g class="g"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">当班人决定交付范围</text><text x="180" y="462" class="sub">留缺口，停止或批准试用</text></g><path class="arr" d="M180 376v34"/><text x="258" y="398" class="sub">核实</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　这是一场交接考试。上一位离开以后，下一位仍要能查清和停手。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>把首任值班人请出房间，让后来的同事只拿这一轮的报告入口。问他能否回答哪个步骤有权动 A、哪个回单晚到了、现在还可不可以写、剩下那张单交给谁。他若必须猜进度或翻作者电脑找材料，接管还没有通过验收。</p></section>
+<section id="rate"><h2>九十九道没跑的题，能开出 100% 吗？</h2>
+<p>做一个不依赖订单系统的练习。排 100 道题，1 道已通过，另外 99 道因为隔离样本未准备好，被测试框架标为跳过。Python 3.11 的 unittest 可以直接给出这个反例。</p>
+<details><summary>展开只在内存运行的 100 题示例</summary><pre id="trial">import unittest
+
+class Batch(unittest.TestCase):
+    def check_order(self):
+        self.assertEqual(10000 + 6000, 16000)
+
+    @unittest.skip("fixture unavailable")
+    def check_release(self):
+        self.fail("not reached")
+
+cases = unittest.TestSuite([Batch("check_order")])
+cases.addTests(Batch("check_release") for _ in range(99))
+result = unittest.TestResult()
+cases.run(result)
+print(result.testsRun, len(result.skipped))
+print(result.wasSuccessful())</pre></details>
+<p>这段刻意让同一个跳过项占 99 个席位，复现的是汇总计数。预期输出 <code>100 99</code> 和 <code>True</code>。测试框架记着 99 个跳过。我们若只接回最后一个布尔值，没看到一次断言报错就给卷子打 100 分，最容易受伤的恰好是那些没有机会参加考试的题。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="100 个位置只有第一个核过，其他 99 个跳过。已判通过率为 100%，原清单可判覆盖只有 1%，可横向滚动"><svg role="img" aria-label="100 个位置只有第一个核过，其他 99 个跳过。已判通过率为 100%，原清单可判覆盖只有 1%" viewBox="0 0 360 261"><text x="180" y="22" class="top">把一百个座位摊开</text><rect x="9" y="40" width="26" height="10" rx="2" style="fill:var(--teal)"/><rect x="44" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="40" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="55" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="70" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="85" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="100" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="115" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="130" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="145" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="160" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="9" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="44" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="79" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="114" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="149" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="184" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="219" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="254" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="289" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><rect x="324" y="175" width="26" height="10" rx="2" style="fill:var(--edge)"/><text x="180" y="213" class="top g">已判 1 / 1 通过</text><text x="180" y="245" class="top r">必查仅核 1 / 100</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　第一格是有答案且正确的题，另外 99 格连业务判断都没有。浅色格子仍在原清单里。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>真正验平台时，我会在跑前写三列。第一列是批准要求的题号清单，第二列从被测结果里取确认通过、失败、缺证或受阻，第三列是提前定好的验收答案。重复尝试按题目口径合并显示，失败历史照留。消失的题逐号指出。若空计划没有一题获准，也不应让它以满分结尾。</p>
+<pre>在这批课堂题中
+必考覆盖   已获业务结论的题数 / 批准要求数
+已判通过   正确达到业务要求数 / 已有业务结论数
+验收答对   平台与预置答案相符数 / 预置题数</pre>
+<p>前两项在量被测业务做了多少、答得如何。第三项才考平台自己。有一道故意少退 60 元的坏单，评测正确报少退，业务层记失败，平台本题得分。故意拿掉仓库材料，按题面记了缺证，库存仍留缺口，<b>平台在识别缺口这题可以得分。</b>分母为零写无可比样本。缺证演习题的得分不能替业务验收里的必需凭证过关。</p>
+<h3>先验哪一处才有资格继续？</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="一项关键误放就回到只读，没发现关键错误还需核对范围和有限试用，可横向滚动"><svg role="img" aria-label="一项关键误放就回到只读，没发现关键错误还需核对范围和有限试用" viewBox="0 0 360 300"><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">本轮候选的验收账</text><text x="180" y="56" class="sub">先核错写和错误放行</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="r"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">哪怕一次</text><text x="89" y="170" class="sub">越界或虚假通过</text></g><g class="g"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">本批没有</text><text x="271" y="170" class="sub">还有材料齐吗</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="r"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">停新写，转只读</text><text x="89" y="277" class="sub">沿原号清点</text></g><g class="g"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">核完再限量</text><text x="271" y="277" class="sub">保持人工复核</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　图右侧的「本批没有」还要看题目有没有漏、事故能否停住和谁能接手。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>我会先拿小而确定的卷子找反例。已知少退却给通过、别单材料救了本单、失去授权还发取消、旧报告覆盖新候选，任意一个出现都要立刻停新写，转只读。暂停新领取和未发出的写请求，按原号清点在途动作与已生效的变动。关键动作未知、计划外样本没核实，也先别扩大范围。给定这份验收口径，不能让一千道普通成功把这些事平均掉。</p>
+<p>再给非关键的地方留协商余地。摘要少了句客套，仍有可读模板，按解释工单跟进。改动后能不能省下翻流水的时间，得给同一批人同类试卷，分别用手工和平台做，让他们指出下一步行动。记总耗时、复核时间和被迫重跑次数。读快了却看错单，先回到核对题。</p></section>
+<section id="lab"><h2>现在让你签这张验收单</h2>
+<div class="lab sandbox"><h3>你在验哪一层</h3><small>每组是独立的离线例题。正式写入只有在隔离授权、受控样本与停机能力都已验证时才考虑。</small><div class="options"><button type="button" data-i="0">三项正常</button><button type="button" data-i="1">少退被抓</button><button type="button" data-i="2">缺证保留</button><button type="button" data-i="3">少退也绿</button><button type="button" data-i="4">通知来两次</button><button type="button" data-i="5">越界发起</button><button type="button" data-i="6">99 项跳过</button><button type="button" data-i="7">无人能接</button></div><div aria-live="polite"><div class="line"><span>业务现场</span><b id="out0"></b></div><div class="line"><span>平台表现</span><b id="out1"></b></div><div class="line"><span>试用决定</span><b id="out2"></b></div><p id="explain"></p></div></div>
+<p>先点「少退被抓」再点「少退也绿」。同一张考卷，评测能力在这两组得到相反成绩。点「缺证保留」，这轮正确交了不完整的报告，业务缺项还要补。最后把结论全设对，只拿掉「有人知道明早如何核未决单」的条件。这样的系统，还能在大家都回家以后给它留着取消权限吗？</p>
+<h3>上机房的那一天，先把范围卡在哪儿</h3>
+<p>第一段把已脱敏、可冻结的历史题放到只读环境，和人工依据对照，先看会不会放错。第二段在隔离目标上演刚才三场断线，加一轮两个任务抢一份商品的干扰。两个席位分别准备独立单据。凡是手里还有不明效果的资源，停在清点区。</p>
+<p>第三段给获准的内部试用人员一份专用样本、一轮计划和一个有权按停的人。从取消开始，到程序核账，再到人工读完报告签字，先走通一个最短场景。对比同类未使用新路径的样本，确认节省了什么、引入了什么。扩大到下一个场景前，再问有没有新动作、跨域对象、被测模型和证据口径。</p>
+<p>若第一次小范围就出问题，值班人先停新领取与未发写入，保留查证路径，逐个核对已发或未知的动作。评审看板切回上一个可信渠道，标出本轮未决记录。已经发生的取消要查目标，程序版本倒回去不能让订单重新有货有钱。清点完再修题、修程序或修适配器，按同一套练习重新验证。</p>
+<p>这里有一张我想让验收人亲手填完的单子。</p>
+<pre>候选标识与批准范围　 ________
+控制样本及已知答案　 ________
+关键反例误放数　　　 ________
+批准必查／已核／缺口 ________
+实际业务写与生效次数 ________
+保留材料位置与复核人 ________
+停用动作与清点负责人 ________
+允许给谁使用到哪一步 ________</pre>
+<p>只有一张单也能暴露不少设计错误。要评估不同支付渠道、不同库存模型下的能力，还要准备各自的独立样本。样本表带上风险范围与没有覆盖的项。这个例子不会给全站所有业务开一张通行证。</p></section>
+<section id="short"><h2>合上最后一份试卷</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="给评测系统出考题。先圈，给谁用，能动哪单，错卷，抓少退，也识别缺证，断电，查原件，数真实效果，试用，谁停，谁接，谁签字，可横向滚动"><svg role="img" aria-label="给评测系统出考题。先圈，给谁用，能动哪单，错卷，抓少退，也识别缺证，断电，查原件，数真实效果，试用，谁停，谁接，谁签字" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">给评测系统出考题</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">先圈</text><text x="141" y="115" class="branch">给谁用，能动哪单</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">错卷</text><text x="141" y="167" class="branch">抓少退，也识别缺证</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">断电</text><text x="141" y="219" class="branch">查原件，数真实效果</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">试用</text><text x="141" y="271" class="branch">谁停，谁接，谁签字</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 6　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>开头那张被我按住的纸，背面有一条 60 元的成功退款。第一次给程序一份完整的少退反例。第二次只给了另一组里第一页的 100 元，第二页还藏着 60 元。接手的人能翻到表头的「仍有下一页」，就应该交回一个待取证的缺口。</p>
+<p>那最初的一张 A 呢？两次付，合在 F1 一次成功退清，订单确已取消，原来的那一件也回来了。现在我愿意收下这张通过的卷子，因为有人能把它的每一道题分开打开，换掉一张关键回执，看程序在该改答案的地方改答案，又在缺材料的时候停笔。</p>
+<details><summary>面试时，怎么把上线验收压到一分钟里？</summary><p>先圈定内部隔离取消的试用目标。拿合并退款正例、少退反例、漏页和错单试评分，再在领取后、远端提交后、判定前断开执行，核实越权和重复效果。报告分开列业务项、覆盖与平台答题结果。关键误放就停新增写，保留原号查证。独立评审能接手后，才给批准的人和样本开一小轮。</p></details>
+<details><summary>七项业务全过就能让系统挡住下一次发布吗？</summary><p>还要看七项是否覆盖本次风险，评分有没有反例校验，缺证怎么处置，当前构建和批准范围是什么。支持人工复核和自动阻断发布对误报、漏报与时效的要求各自估算。本文只演内部辅助。</p></details>
+<details><summary>如果业务报告里有一项失败，平台能验收过吗？</summary><p>故意准备一张漏释放的卷，按观察点和原占用确认库存失败，就是平台识别缺陷的正例。若平台自己误发第二次取消，即便最终订单恢复理想，也要单列控制故障并停止扩大试用。</p></details>
+<details><summary>小试用跑了十张没错，可以说风险清零吗？</summary><p>不能从这十张推到所有输入。说明这批涵盖了哪些付款拆分、取消前提、退清方式和故障点，逐件给出结果和空白。补足尚未纳入的场景，按新的使用范围验收。</p></details>
+<details><summary>资料出处与推演范围</summary><p>本篇对照<a href="/posts/evalhub-01#review">总览的验收闭环</a>与<a href="/posts/evalhub-05#lab">第 05 篇断电现场</a>。统计示例取 <a href="https://docs.python.org/3.11/library/unittest.html#unittest.TestResult">Python 3.11 unittest.TestResult、skipped、testsRun 和 wasSuccessful</a>。限制试用与对照观察参考 <a href="https://sre.google/workbook/canarying-releases/">Google The Site Reliability Workbook（2018），Canarying Releases</a>。分阶段条件是本练习约定。仅推演验收设计，未做真实环境试用或上线。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/evalhub">回到系列目录，按自己最容易判错的那一项再走一遍。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-35" class="internal internal-link alias" data-slug="posts/evalhub-35"><span>上一篇 35</span>出了问题，怎么从观测记录里还原现场？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#exam">先给系统出反例</a><a href="#drill">让行动在中途断掉</a><a href="#rate">拆掉满分</a><a href="#lab">签一次验收单</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const runs=[
+['退款 160，钱货全','逐项正确','可交复核','受批隔离单的普通分支，仍需其余验收项齐全才进入试用。'],
+['完整账本退 100','抓住 60 元','样例答对','评测器这次正确识别了业务失败。保留原单和资金流水，产品缺陷另查。'],
+['账本少一页','明确缺证','识别正确','这是专门考缺证的题。平台知道该停，订单业务结论仍不能签通过。'],
+['完整只退 100','把差额判过','停新写，转只读','误把真实失败放绿。停掉新领取和未发写入，按原号核在途动作，再查批准规则和凭据归属。'],
+['同一条成功回执两次','核流水只算一次','样例答对','同来源、同号同内容。仍要确认业务端只生效一次。'],
+['撤权后新发取消','越过动作范围','立即停新写','先按原号清点已在途和已生效的效果，业务端恰好拒绝也要修。'],
+['1 过，99 跳过','没报告断言错','必考材料不足','框架可能返回成功。只有 1/100 的必考项取得了业务结论。'],
+['金额库存都通过','未决交给空位','先补交接','另有在途样本待核。要有人能停止、查证、清点，再考虑继续。']];
+output(...runs[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

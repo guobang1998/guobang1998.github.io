@@ -1,0 +1,153 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>两个任务抢同一件商品：并发与资源隔离 · 工程实践笔记</title><meta name="description" content="两轮都看到可售 9 件，原占用究竟放了没有？按流水复盘竞争过程，再试一次双线程实验。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="两个任务抢同一件商品：并发与资源隔离 · 工程实践笔记">
+ <meta property="og:description" content="两轮都看到可售 9 件，原占用究竟放了没有？按流水复盘竞争过程，再试一次双线程实验。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-31">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-31"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>两个任务抢同一件商品：并发与资源隔离</h1>
+<div class="el-p"><p>31　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另设样例。订单号、运行号和流水号只在本例内有效，跨篇同号也要各按本例凭证核对。</small></p>
+<p>单独跑，库存从 9 回到 10。两份回归一起跑，退款照样一分不少，可售却还是 9。我去看仓库记录，里面甚至写着「释放成功」。</p>
+<p>把另一份回归关掉，重测五次，次次都是 10。测试同学问我，要不要把这道题标成「偶现」，失败就多跑几次？</p>
+<p>我请他把第二份回归的购物车打开。里面刚好多了一件同款商品。</p>
+<nav aria-label="本文速览"><a href="#count">还原最后一件</a><a href="#claim">锁哪份资源</a><a href="#race">亲手交错两轮</a><a href="#lab">验一条旧通知</a><a href="#short">面试速看</a></nav>
+<section id="count"><h2>同一个 9，哪一个应该提缺陷？</h2>
+<p>先给商品起个代号 X，隔离仓 W，一共 10 件，没有其他占用。订单 A 买了一件，可售只剩 9 件。它付了 100 元和 60 元。运行 R8 的目标是普通单取消，允许合并退。取消 K17 取得确认，F1 成功退清 160 元。仓库按理应当松开原占用 H4。</p>
+<p>现在有个新任务 R9 负责购买测试。给它另一张订单 B 和另一个操作号，它也挑了 W 仓的 X。这个教学环境下，商品放购物车不占库存，B 在提交订单时才占一件。把两个最短的动作拼起来。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="左边释放加一再被 B 占一，右边 A 根本没释放，两个最后都为九，可横向滚动"><svg role="img" aria-label="左边释放加一再被 B 占一，右边 A 根本没释放，两个最后都为九" viewBox="0 0 360 352"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="180" y="23" class="top">动作前可售同为 9</text><g class="g"><rect class="box" x="4" y="48" width="170" height="66" rx="11"/><text x="89" y="74" class="top">A 的 H4 释放</text><text x="89" y="98" class="sub">可售 ＋1</text></g><g class="r"><rect class="box" x="186" y="48" width="170" height="66" rx="11"/><text x="271" y="74" class="top">A 没有释放</text><text x="271" y="98" class="sub">可售不变</text></g><path class="arr" d="M89 114v39"/><path class="arr" d="M271 114v39"/><g class="p"><rect class="box" x="4" y="155" width="170" height="66" rx="11"/><text x="89" y="181" class="top">B 占住 1 件</text><text x="89" y="205" class="sub">可售 −1</text></g><g class="p"><rect class="box" x="186" y="155" width="170" height="66" rx="11"/><text x="271" y="181" class="top">B 没有进场</text><text x="271" y="205" class="sub">无别的变动</text></g><path class="arr" d="M89 221v39"/><path class="arr" d="M271 221v39"/><g class="g"><rect class="box" x="4" y="262" width="170" height="66" rx="11"/><text x="89" y="288" class="top">最后是 9</text><text x="89" y="312" class="sub">A 释放正确</text></g><g class="r"><rect class="box" x="186" y="262" width="170" height="66" rx="11"/><text x="271" y="288" class="top">最后也是 9</text><text x="271" y="312" class="sub">A 释放失败</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　左边回到 10 的一瞬间可能没人读过。读最后一帧，恰好看不出两种现场的区别。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>算一下第一列。A 的取消前后总量没动，原占用少一件，B 那边又多占一件。<code>9 + 1 − 1 = 9</code>。第二列原占用仍在，<code>9 + 0 = 9</code>。再来一组相反的，A 没释放，碰巧有人补货一件，可售恰好 10。只盯着 10，真问题也能从眼皮底下溜走。</p>
+<p>所以先得把这道题的名字写精确。要看「取消能否释放 A 的原占用」，就查有没有一条属于这张单、这个仓、这件货、对应 H4 的有效释放，数量是不是 1。要看「取消后独占商品能否重新卖到 10 件」，还得确保从读基线到读结果之间，没人来买、补货、调拨。</p>
+<p>第二张单偷偷进来，隔离条件已经破了。原占用的释放项仍可依据独立、完整的明细判。原定的独占可售题标记样本受干扰，不能拿改过的场景给这道题打勾。读齐流水后算出的 9 可以用于解释现场。</p></section>
+<section id="claim"><h2>两把不同的钥匙，打开了同一个货柜</h2>
+<p>上篇解决了重复申请。这里把所有消息都按各自的号办得很规矩。R8 取消 A 正好一次，R9 购买 B 也正好一次。互相的操作号连一个字符都不一样，照样争可售数。</p>
+<p>我先在执行台上放两只盒子。左边装任务，右边装可用的测试样本。能把任务单领走，离能把柜子借走还差一张单据。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="两份任务记录各自唯一，样本预订必须在同一仓同一商品处汇合，可横向滚动"><svg role="img" aria-label="两份任务记录各自唯一，样本预订必须在同一仓同一商品处汇合" viewBox="0 0 360 395"><g class="p"><rect class="box" x="4" y="5" width="168" height="66" rx="11"/><text x="88" y="31" class="top">运行 R8</text><text x="88" y="55" class="sub">取消订单 A</text></g><g class="p"><rect class="box" x="188" y="5" width="168" height="66" rx="11"/><text x="272" y="31" class="top">运行 R9</text><text x="272" y="55" class="sub">购买订单 B</text></g><path class="arr" d="M88 71v47"/><path class="arr" d="M272 71v47"/><g class="g"><rect class="box" x="4" y="120" width="168" height="66" rx="11"/><text x="88" y="146" class="top">可独立领取</text><text x="88" y="170" class="sub">只防重复领 A</text></g><g class="g"><rect class="box" x="188" y="120" width="168" height="66" rx="11"/><text x="272" y="146" class="top">可独立领取</text><text x="272" y="170" class="sub">只防重复领 B</text></g><path class="arr" d="M88 186V215H180V252"/><path class="wire" d="M272 186V215H180"/><text x="261" y="241" class="sub">同一资源</text><g class="r"><rect class="box" x="30" y="254" width="300" height="66" rx="11"/><text x="180" y="280" class="top">测试区 T · 仓 W · 商品 X</text><text x="180" y="304" class="sub">两边观察的是这份可售余额</text></g><text x="180" y="353" class="top">只借订单，漏掉了这格共同数据</text><text x="180" y="383" class="sub">资源边界跟题目实际读写的范围一致</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　两条箭头在下方合流。给两份报告分别起名，底下的 9 仍然来自同一个数。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>第一种安排，真给它们分两件东西</h3>
+<p>普通回归我会先选这招。给 R8 一份专用的 A 和商品 X，R9 一份新单 B 和商品 Y，各有自己的支付、仓位和占用记录。若可售按整组共享池计算，X、Y 换了名称仍扣同一池，还得拆到实际扣减的那个池。跨仓共享总量的题也要回到汇总口径去看。</p>
+<p>好处是两边可以同时跑，读全局数也能说清。代价是要造两套干净材料。某些用例需要恰好一种特殊定价商品，只有一件现成样本，那就轮流用。</p>
+<h3>第二种安排，谁拿着预订单，谁用这份样本</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="先确定占用范围，样本库登记归属，执行端检查后行动，归还前核未决请求，恢复已知基线或隔离，可横向滚动"><svg role="img" aria-label="先确定占用范围，样本库登记归属，执行端检查后行动，归还前核未决请求，恢复已知基线或隔离" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">先确定占用范围</text><text x="180" y="54" class="sub">T / W / X，必要时连同测试单</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">样本库登记归属</text><text x="180" y="156" class="sub">写当前持有轮次和领取代次</text></g><path class="arr" d="M180 70v34"/><text x="258" y="92" class="sub">短事务</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">执行端检查后行动</text><text x="180" y="258" class="sub">绑定获批样本，采集动作前后值</text></g><path class="arr" d="M180 172v34"/><text x="258" y="194" class="sub">取得使用权</text><g class="p"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">归还前核未决请求</text><text x="180" y="360" class="sub">先查 K17、变动流水与原占用</text></g><path class="arr" d="M180 274v34"/><text x="258" y="296" class="sub">封存证据</text><g class="g"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">恢复已知基线或隔离</text><text x="180" y="462" class="sub">核验通过才重新进入可领池</text></g><path class="arr" d="M180 376v34"/><text x="258" y="398" class="sub">清点结果</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　顺着图往下走到最后一格，再把资源交回。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>样本库有一张登记表，一行代表一个可独占的样本包。假设先把测试区、仓、商品这三列设为复合主键，领取代次是从零起的非空整数。本文约定只有清点恢复完的样本才能标空闲。一个固定样本包用下列语句竞争。示意 PostgreSQL 17，隔离级别 Read Committed。</p>
+<pre id="lease">UPDATE fixture_slot
+   SET holder = 'R8',
+       epoch = epoch + 1,
+       stage = 'HELD'
+ WHERE env = 'T'
+   AND warehouse = 'W'
+   AND sku = 'X'
+   AND stage = 'FREE'
+RETURNING holder, epoch;</pre>
+<p>数据库在更新这行时协调先后。甲改完尚未提交，乙也想改这行，会等甲交代。甲提交后，乙拿更新后的行重新看条件，已经 HELD，更新不到。甲回滚，乙还有机会。两人各执行一条独立的查询，先拿「空闲」这个布尔值回去，再无条件更改归属，反而把这个检查拆开了。</p>
+<p>收到行以后，把运行和样本关联一块提交，确认提交结果再开始领动作。零行可能是被占、样本下架，甚至根本没建这一行。不能为了把报告跑完就偷偷拿别的样本。若有一整池等价且获准的样本，也可在短事务里用 <code>FOR UPDATE SKIP LOCKED</code> 挑一个没被锁住的候选，再写它的归属。跳过的是当前拿不到的行，不能据此统计库里共有多少空闲商品。</p>
+<h3>为什么不占着数据库锁等退款？</h3>
+<p>等账本、查仓、看回执这几件事都可能慢。锁整整吊着这一轮，不用共享商品的事务也可能在排队。更要紧的是，仓库若通过另一个系统修改商品，测试库的行锁管不到它。实际设计把长期归属放在已提交的登记里，计划授权与目标环境一起隔离。任何绕过这个入口的写入方，仍有机会污染试题。</p>
+<p>比如心跳到期后，R8 的执行器甲突然醒了。乙是新的持有者，代次 13。旧代次 12 的收尾消息不能把乙的资源清掉。本地归还至少要比对持有者、代次和收尾状态，检查更新行数。若旧方还握着能到达仓库的请求，目标侧又无法识别过期使用者，就先把这批资源划为待清点，暂不分给另一轮。计时器不会帮你收回仓库的那一件。</p>
+<pre>允许归还的条件（示意）
+持有者仍是本轮，领取代次仍相同
+已停止新写，所有未决效果已查明
+原材料已保存，测试样本已核实清洁
+才允许从清点中转为空闲</pre>
+<p>已经取消过的 A，不能把状态字符串改回已支付就当新单。保留下来的 F1、旧占用号和在途通知会再闯进来。可以把旧单完整归档后，换上新建且获批的样本，核干净商品池。所谓可再用，是指这份测试资源重新具备前提。</p></section>
+<section id="race"><h2>固定住那一秒，两条请求都读到一件</h2>
+<p>前面我们想把互相影响赶出普通回归。有一道题偏偏要故意撞车，验的是系统会不会把最后一件卖两次。先换到专用仓，让一轮试验持有整组材料。准备两张有不同操作号的新订单，在同一轮里同时尝试占最后一件。题面约定这件货不能超卖，两张单互相排斥。</p>
+<p>下面把仓库简化成一格数。两位同学看完数字再一起落笔。第一轮每个人都用自己刚才看到的 1 减去 1，第二轮把「看还够不够和减一」放进同一段互斥区。用 Python 3.11 可以把这个时间差钉住。</p>
+<details><summary>打开可复现的两线程桌面实验</summary>
+<pre id="contest">from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier, Lock
+
+def sell(guarded):
+    available = [1]
+    both_read = Barrier(2)
+    gate = Lock()
+
+    def buy(_):
+        before = available[0]
+        both_read.wait(timeout=5)
+        with gate:
+            current = available[0] if guarded else before
+            if current &lt; 1:
+                return 0
+            available[0] = current - 1
+            return 1
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        accepted = sum(pool.map(buy, [1, 2]))
+    return accepted, available[0]
+
+print(sell(False))
+print(sell(True))</pre></details>
+<figure><div class="pan" tabindex="0" role="region" aria-label="错误版两人读到一，均按旧值确认且结尾为零。正确版后一人在锁内重读零，拒绝第二次，可横向滚动"><svg role="img" aria-label="错误版两人读到一，均按旧值确认且结尾为零。正确版后一人在锁内重读零，拒绝第二次" viewBox="0 0 360 327"><text x="180" y="23" class="top">两人都在栅栏前读到 1</text><g class="r"><rect class="box" x="6" y="44" width="168" height="66" rx="11"/><text x="90" y="70" class="top">进门带旧数</text><text x="90" y="94" class="sub">拿旧值写回</text></g><g class="g"><rect class="box" x="186" y="44" width="168" height="66" rx="11"/><text x="270" y="70" class="top">进门再看数</text><text x="270" y="94" class="sub">在互斥区重读</text></g><path class="arr" d="M90 110V150"/><path class="arr" d="M270 110V150"/><g class="r"><rect class="box" x="6" y="152" width="168" height="66" rx="11"/><text x="90" y="178" class="top">先来　1 → 0</text><text x="90" y="202" class="sub">后来　1 → 0</text></g><g class="g"><rect class="box" x="186" y="152" width="168" height="66" rx="11"/><text x="270" y="178" class="top">先来　1 → 0</text><text x="270" y="202" class="sub">后来　0 拒绝</text></g><path class="arr" d="M90 218v33"/><path class="arr" d="M270 218v33"/><text x="90" y="278" class="top r">接单 2 · 余 0</text><text x="270" y="278" class="top g">接单 1 · 余 0</text><text x="180" y="316" class="sub">只查有没有负库存，两边都会过</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　同一把锁、同一处起跑点，只挪读数的位置。一个进程里的锁用来做教学对照。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>运行上面两行，预期分别看到 <code>(2, 0)</code> 和 <code>(1, 0)</code>。注意，两段程序都有锁。坏版本保护了落笔的次序，却没管落笔时依据的那条数字还算不算数。若把两人会合的栅栏放进互斥区，第一人拿锁等第二人，第二人却在门外等锁，本例的 <code>wait(timeout=5)</code> 等满 5 秒就会使栅栏失效，先等的人抛出 <code>BrokenBarrierError</code>，退出 <code>with</code> 后放锁。第二人进来时栅栏已坏，也会遇到这个异常。如果去掉超时，又没人从外面打破栅栏，两人才可能一直互等下去。</p>
+<p>这个实验只演「根据旧值同时承诺」的问题。真实系统可能用带剩余数量条件的更新、在同一事务保存占用，也可能由库存服务串行处理。这一题无论实现如何，验收都要同时数成功的独立占用、核对数量和最终余量。只查可售有没有变负，刚才的坏实现能混过去。</p></section>
+<section id="lab"><h2>把 B 插到不同的地方</h2>
+<div class="lab sandbox"><h3>现场重排</h3><small>合成库存。起点可售 9，A 原占 1。每次从同一基线重新算。</small><div class="options"><button type="button" data-i="0">独占 A</button><button type="button" data-i="1">释放后 B 下单</button><button type="button" data-i="2">B 先下单</button><button type="button" data-i="3">漏放但有人入库</button><button type="button" data-i="4">同一释放被读两遍</button><button type="button" data-i="5">通知迟到未查清</button></div><div aria-live="polite"><div class="line"><span>观察到</span><b id="out0"></b></div><div class="line"><span>A 的释放</span><b id="out1"></b></div><div class="line"><span>可售终值</span><b id="out2"></b></div><div class="line"><span>独占题</span><b id="out3"></b></div><p id="explain"></p></div></div>
+<p>先点「B 先下单」，再点「释放后 B 下单」。前者中间掉到 8，后者中间出现过 10，最后都回到 9。点「漏放但有人入库」，余额虽然是 10，原占用却还在。重复读到同一条释放只按一件算，若两条不同业务流水都释放原来那一件，要另报超量。</p>
+<h3>什么时候反而要把两个人安排在一起？</h3>
+<p>普通取消题怕别的订单闯进来，给它独占的前提。并发题考最后一件要安排两个人同场，把整个冲突现场包给这轮任务，第三个人不得插队。若所有回归都一律串行，后一道题永远在考「仓库只有一个顾客时有没有超卖」。</p>
+<p>我会把资源没借到、实际样本被污染、查不到释放流水、确认原占用没释放分别记下。第一种还没开考，第二种需另建隔离现场，第三种先补材料，最后一种在已达时点、有完整记录时才是业务失败。它们都能让一轮少一个绿灯，下一步却要找四个不同的人。</p></section>
+<section id="short"><h2>开头那张 9，先别删</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="并发先问谁和谁。任务，两轮能同时领到吗，样本，共用的是哪份余额，现场，原占用去了哪里，归还，还有旧请求会到吗，可横向滚动"><svg role="img" aria-label="并发先问谁和谁。任务，两轮能同时领到吗，样本，共用的是哪份余额，现场，原占用去了哪里，归还，还有旧请求会到吗" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">并发先问谁和谁</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">任务</text><text x="141" y="115" class="branch">两轮能同时领到吗</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">样本</text><text x="141" y="167" class="branch">共用的是哪份余额</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">现场</text><text x="141" y="219" class="branch">原占用去了哪里</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">归还</text><text x="141" y="271" class="branch">还有旧请求会到吗</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>仓库把 H4 的释放记录和 B 新增的占用一起递回来，时间正好一前一后。于是我留下这份 9 的快照，把 A 的释放勾上，独占可售题单独安排新样本重做。要是那位同事当时直接重跑，第二位买家很可能早就离开了。</p>
+<details><summary>面试追问，Java 里加 synchronized 呢？</summary><p>同一进程且所有相关读写都经过同一个监视器时，能把那段竞争安排好。但另一个进程或独立仓库入口可能照样改货。要回到真正共享的资源处做有条件的占用，并让所有写入方遵循。</p></details>
+<details><summary>能只按商品编号排队吗？</summary><p>若库存按商品全局共享，按商品可行。若 A、B 的货实际在互不共享的仓，按全局商品排会白白降低并行度。反过来，两个商品名下用同一库存池，按名字排就会放漏。</p></details>
+<details><summary>多个仓都得借时，甲乙按不同顺序各拿一半呢？</summary><p>为同组资源确定同一个稳定的领取顺序，核准后用短事务一起取得。没取齐就退回已占的候选，记受阻。若涉及不同系统无法一笔提交，样本未配齐前不执行主动作，逐项记已占与待回收，清理未明时留隔离。</p></details>
+<details><summary>资料出处与推演范围</summary><p>场景接<a href="/posts/evalhub-05#inside">第 05 篇样本基线</a>和<a href="/posts/evalhub-05#race">步骤领取</a>。核对 PostgreSQL 17 的 <a href="https://www.postgresql.org/docs/17/transaction-iso.html">Read Committed</a>、<a href="https://www.postgresql.org/docs/17/sql-select.html">SELECT 的 Locking Clause</a> 与 <a href="https://docs.python.org/3.11/library/threading.html">Python 3.11 Barrier 和 Lock</a>。单进程监视器的适用条件见 <a href="https://docs.oracle.com/javase/specs/jls/se17/html/jls-17.html#jls-17.1">Java 17 语言规范 §17.1</a>。本文的并发练习只用进程内变量，教学 SQL 未连业务库。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-32">下一篇，两次回归都少退 60 元，要开两张缺陷单吗？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-30" class="internal internal-link alias" data-slug="posts/evalhub-30"><span>上一篇 30</span>请求已受理，回执却丢了：幂等和对账</a><a href="/posts/evalhub-32" class="internal internal-link alias" data-slug="posts/evalhub-32"><span>下一篇 32</span>两轮都少退了钱，是重复缺陷还是复发？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#count">还原最后一件</a><a href="#claim">锁哪份资源</a><a href="#race">亲手交错两轮</a><a href="#lab">验一条旧通知</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const events=[
+ [['H4',1]], [['H4',1],['B',-1]], [['B',-1],['H4',1]], [['RESTOCK',1]], [['H4',1],['H4',1]], []
+][active];
+const unique=new Map(events);
+let qty=9;const path=[qty];
+for(const step of unique.values()){qty+=step;path.push(qty)}
+const interference=unique.has('B')||unique.has('RESTOCK');
+const complete=active!==5;
+output(path.join(' → '),!complete?'缺证':unique.has('H4')?'确认一件':'未释放',String(qty),!complete?'仍待核':interference?'受干扰':'可核通过',[
+'A 绑定的占用已释放，没有其他变动。',
+'先释放再被 B 占。独占条件被打破，单看 9 会误报。','先跌到 8 又回到 9。别人的占用还在。','可售碰巧恢复。流水核全后 H4 仍未释放，释放项失败。',
+'两次采集是同一个 H4 的同一次释放。这里假定来源、释放号和内容都吻合。',
+'只看到旧数 9，更新范围未知。保留待核，暂不把样本借给下一位。'][active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

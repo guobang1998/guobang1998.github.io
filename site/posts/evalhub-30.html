@@ -1,0 +1,138 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>请求已受理，回执却丢了：幂等和对账 · 工程实践笔记</title><meta name="description" content="取消申请丢了回执，什么时候能按原号再交？沿 K17 分清发出请求、目标生效和退款到账。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="请求已受理，回执却丢了：幂等和对账 · 工程实践笔记">
+ <meta property="og:description" content="取消申请丢了回执，什么时候能按原号再交？沿 K17 分清发出请求、目标生效和退款到账。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-30">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-30"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>请求已受理，回执却丢了：幂等和对账</h1>
+<div class="el-p"><p>30　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另起一例。订单号、运行号和流水号只在各自示例中有效，同号不代表同一笔，请按本例的金额和凭证核对。</small></p>
+<p>钱已退清，仓库也把那件货放回去了。值班同学盯着取消订单那一步，鼠标在「再试一次」上停了挺久。</p>
+<blockquote><p><b>同事</b>报表说没收到回执。订单那边说处理过。到底信谁？</p><p><b>我</b>把流水号给我。</p><p><b>同事</b>F1，160 元，成功。</p><p><b>我</b>这是退钱的号。我要的是当初请他们取消的那个号。</p></blockquote>
+<p>为什么要这么较真？假如客服恰好也取消了这张单，眼前能看到的钱、货和订单状态一模一样。我们有把握说「钱回来了」，还答不上来<b>「我们派出去的那次取消到底办成了吗？」</b></p>
+<nav aria-label="本文速览"><a href="#lost">复原两边的账</a><a href="#counter">打开订单端</a><a href="#money">顺着流水查</a><a href="#lab">模拟断线</a><a href="#short">面试速看</a></nav>
+<section id="lost"><h2>把两边的记录分开摊</h2>
+<p>拿合成订单 A 做一次隔离测试。先付 P1 100 元，再付 P2 60 元。两笔都已结清，同币种，无手续费，过去没退过钱。仓库原有 10 件，A 占了 1 件，可售还剩 9 件。第 7 版计划允许在测试环境取消这张单，再核对订单、退款和库存。钱可以合在一起退。</p>
+<p>运行 R8 到第三步 S3，给这次取消分配操作号 K17。正常走，订单接下请求，确认取消，账本出现成功退款 F1 共 160 元，仓库释放 A 的原占用，可售回到 10。我们拿三个系统的回单逐项核对。现在让返程那条消息消失。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="本地提交领取，目标端收到 K17 并确认取消，回程中断，只读按 K17 查询拿回记录，可横向滚动"><svg role="img" aria-label="本地提交领取，目标端收到 K17 并确认取消，回程中断，只读按 K17 查询拿回记录" viewBox="0 0 360 383"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="81" y="22" class="top">评测端</text><text x="277" y="22" class="top">订单端</text><g class="p"><rect class="box" x="5" y="42" width="151" height="66" rx="11"/><text x="80.5" y="68" class="top">保存 K17</text><text x="80.5" y="92" class="sub">S3 · 尝试 1</text></g><path class="arr" d="M156 75H202"/><g class="g"><rect class="box" x="204" y="42" width="151" height="66" rx="11"/><text x="279.5" y="68" class="top">认领此号</text><text x="279.5" y="92" class="sub">受理 A 的取消</text></g><path class="arr" d="M280 108v50"/><g class="g"><rect class="box" x="204" y="160" width="151" height="66" rx="11"/><text x="279.5" y="186" class="top">提交事务</text><text x="279.5" y="210" class="sub">订单变为已取消</text></g><path class="wire dot" d="M204 194H173"/><text x="156" y="201" class="top r">×</text><g class="r"><rect class="box" x="5" y="160" width="135" height="66" rx="11"/><text x="72.5" y="186" class="top">没收到</text><text x="72.5" y="210" class="sub">无法确认</text></g><path class="arr" d="M73 226V283"/><text x="122" y="259" class="sub">先只读</text><g class="p"><rect class="box" x="5" y="285" width="151" height="66" rx="11"/><text x="80.5" y="311" class="top">查 K17</text><text x="80.5" y="335" class="sub">核对对象和内容</text></g><path class="arr" d="M156 307H202"/><path class="arr" d="M204 335H158"/><g class="g"><rect class="box" x="204" y="285" width="151" height="66" rx="11"/><text x="279.5" y="311" class="top">取原记录</text><text x="279.5" y="335" class="sub">A 已取消</text></g><text x="180" y="378" class="sub">右边两格之间可以隔很久</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　这张图打开了目标端视角。值班人刚重启，只能看到左上和左中两格，右边的事实要另外取证。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>一张贴在桌边的四行对照</h3>
+<pre>有人成功领取 S3     本地登记过尝试
+目标确认已受理      对方接下了待办
+目标确认 K17 完成   这次取消已有结论
+资金与库存核全      另两项各有答案</pre>
+<p>第一行即使已经提交，也可能还没发出去。尝试号是 1，同样可能对方办完而本地宕机。换人接管解决「现在由谁负责」，恢复检查点能把程序带回「要核实 K17」这个位置。两件事都不会替订单系统补写一张回单。</p>
+<p>假如目标端先回了 HTTP 202，正文写「已接收，稍后处理」，然后查询处理结果的那份答复丢了，手里至多多出第二行。HTTP 这套口径允许请求被接下后尚未办完，后面还有可能不执行。另一种现场是第一次答复就丢了，连第二行都得问对方。</p>
+<p>把本地超时改长一点，可能让今天碰巧拿到回执。下次机器恰好在远端提交和本地保存之间断电，问题又回来了。我们得让对方知道哪两封信是在催同一件事。</p></section>
+<section id="counter"><h2>你坐到订单服务那头，收到两张取消单</h2>
+<p>第一张是 K17，第二张也是 K17。你想先查查有没有办过。两个柜员同时拉开抽屉，各自看到空白，各盖了一次章。等有人想到把回执放进抽屉，已经太晚。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="两位柜员先查后办都读空，与先争同一个登记位置形成对照，可横向滚动"><svg role="img" aria-label="两位柜员先查后办都读空，与先争同一个登记位置形成对照" viewBox="0 0 360 322"><text x="180" y="23" class="top">两封信都写着 K17</text><g class="p"><rect class="box" x="6" y="45" width="166" height="66" rx="11"/><text x="89" y="71" class="top">柜员甲</text><text x="89" y="95" class="sub">查询结果为空</text></g><g class="p"><rect class="box" x="188" y="45" width="166" height="66" rx="11"/><text x="271" y="71" class="top">柜员乙</text><text x="271" y="95" class="sub">此时也读到空</text></g><path class="arr" d="M89 111v38"/><path class="arr" d="M271 111v38"/><g class="r"><rect class="box" x="6" y="151" width="166" height="66" rx="11"/><text x="89" y="177" class="top">甲已开始办理</text><text x="89" y="201" class="sub">可能发出通知</text></g><g class="r"><rect class="box" x="188" y="151" width="166" height="66" rx="11"/><text x="271" y="177" class="top">乙也开始办理</text><text x="271" y="201" class="sub">可能再次通知</text></g><text x="180" y="250" class="top">晚到的唯一键冲突发生在哪一刻？</text><text x="180" y="279" class="sub">若外部通知已经发出</text><text x="180" y="306" class="sub">回滚本地插入也收不回那封信</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　这是先查再做、事后才登记的错误顺序。订单更新本身若另有保护，也得看同一动作的其他副作用。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>把次序倒过来。进门先登记，拿到这个号的唯一位置，才进入能产生业务变化的那条路。目标系统认得这个约定，就有了操作幂等的基础。说得窄一点，本文希望在约定范围和有效期内，重复提交同一意图，订单端只形成一次取消效果，还能把原处理情况交还。</p>
+<h3>同号能证明是同一件事吗？</h3>
+<p>给柜员一张登记卡。发起方每次发送前都能翻出原来的那张卡，目标端把它和处理记录放在一起。下面的字段是两个教学系统商量出来的。</p>
+<pre>查找范围    测试区 T / 店铺 3 / 取消
+操作号      K17
+意图        订单 A，取消原因「普通取消」
+登记期限    截止时间由目标端承诺
+处理结果    受理中 / 已完成 / 最终拒绝
+引用        订单变动号 C7，退款通知号 N4</pre>
+<p>先按环境、店铺、动作种类和 K17 找已有登记，再比已确认的业务参数。原来是 A，第二次传 B，要明说同号异意图，B 和 A 都不能因为这次冲突发生变化。若一开始就把订单号也塞进这份约定的唯一键里，K17 配 B 会新开一行，丢掉这个报警机会。别家若约定每单一个独立空间，情况就不同，先问清范围。</p>
+<p>幂等判断也不能只比两次传过来的整串字。把尝试号 1 换成 2，追踪号也换了，这些是传递过程。A、动作、会改变取消后果的参数才属于意图。哪些默认值等价、哪个版本使用什么金额单位，应在接入时定好，留下当时用来比较的字段。重放旧回单时仍需核读取权限。</p>
+<h3>试做一个小柜台，先把取消留在同一个库里</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="入口核对样本与权限，登记处争同一位置，订单模块改状态，事务内记回执和待发通知，提交后交给投递器，可横向滚动"><svg role="img" aria-label="入口核对样本与权限，登记处争同一位置，订单模块改状态，事务内记回执和待发通知，提交后交给投递器" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">入口核对样本与权限</text><text x="180" y="54" class="sub">接收 A、K17 和已确定的意图</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">登记处争同一位置</text><text x="180" y="156" class="sub">同号撞车的请求转查询</text></g><path class="arr" d="M180 70v34"/><text x="258" y="92" class="sub">核准后</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">订单模块改状态</text><text x="180" y="258" class="sub">只允许从可取消状态变更</text></g><path class="arr" d="M180 172v34"/><text x="258" y="194" class="sub">拿到位置</text><g class="g"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">事务内记回执和待发通知</text><text x="180" y="360" class="sub">C7、N4 与 K17 同次提交</text></g><path class="arr" d="M180 274v34"/><text x="258" y="296" class="sub">变更成功</text><g class="p"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">提交后交给投递器</text><text x="180" y="462" class="sub">取出 N4，分别交给下游</text></g><path class="arr" d="M180 376v34"/><text x="258" y="398" class="sub">可见后</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　只画首次办理。右侧文字是这段交接的依据。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>这张图特意把 K17 和订单更新放在订单端同一个事务里。测试平台那本运行库隔着网络，不能伸手把这几笔一块儿提交。下面是 PostgreSQL 17、Read Committed 下的登记片段。假设主键四列都非空，表结构已经建好，未到留存期限不会清行。</p>
+<pre id="reserve">BEGIN;
+INSERT INTO cancel_receipt
+  (env, shop, action, op_key, order_ref, reason, state)
+VALUES
+  ('T',3,'CANCEL','K17','A','USER','WORKING')
+ON CONFLICT (env, shop, action, op_key)
+DO NOTHING
+RETURNING op_key;</pre>
+<p><b>拿到返回行。</b>这段事务里插进了新记录。接着带订单归属和可取消条件更新 A。只改到一行，才写入取消变动 C7，把待发通知 N4 与效果写到同一事务，再把 K17 标成完成，一起提交。若 A 已不准取消，按本文合同记录明确的拒绝结果，零条业务通知。若中途程序异常，整个本地事务回滚。发送到外部的工作留到提交以后。重新取得写入资格也要按当下的业务前提验证。</p>
+<p><b>没有返回行。</b>别启动第二次取消。在本例隔离级别下，用同一事务里的<b>下一条语句</b>按四列查回记录，核对意图再给原结果。并发时另一笔插入可能还没提交，这条 INSERT 可以等到对方提交后选择不插。用一个大查询在旧快照里顺便取原件，可能仍读不到。下一条读仍无法拿到可信材料，就进入待查。</p>
+<p>这两段规定的是两条分支。真正的执行器必须选定一条并提交或回滚。只运行到 RETURNING，让事务和锁一直开着，其他人就一直在等。等锁超时同样不代表另一个柜员没办完。</p>
+<h3>动作要等明天才轮到，怎么办？</h3>
+<p>若订单端选择先接件再排队，先在短事务里一起存 K17 和可找回的待办，提交后才答受理。后面的处理程序核查原号，按允许的状态推进，在另一个短事务里把订单变更与 K17 结论、待发通知一起落地。重来的同号请求只查进度。卡在领取后尚未办完，接手人继续处理原待办。没有第二份新委托。</p>
+<p>这版和前面的同步办理要分开读。同步版的 WORKING 在事务提交前别人看不到。异步版的受理状态专门提交过，外面可以看到它在排队。</p>
+<p>再拆一个故障点。投递器把 N4 交给资金模块，回执没回来，下一次又送 N4。账务一侧需要在自己的处理范围识别同一退款意图，库存也要按原占用识别同一次释放。若资金侧还要调用外部渠道，查证边界又往外推了一步。订单端能保证自己的取消只登记一次，隔壁账户会不会因此多一笔，仍得查那边的合同和事实。</p></section>
+<section id="money"><h2>按号找到了已取消，为什么还要翻账本？</h2>
+<p>假设隔天有人拿回三叠凭据。第一叠是 K17 关联的 C7，第二叠是 P1、P2 与 F1，第三叠是占用 H4 和对应释放记录。核对单号、来源和结算点再排到一张纸上。</p>
+<pre>动作　C7 / K17 / A　已取消
+资金　成功实收 10000 + 6000 分
+      同订单成功退款 F1　16000 分
+      差额 0 分，清单已取全
+库存　原 H4 释放 1 件，可售 9 → 10</pre>
+<p>这次我敢把三个格子都勾上。把 F1 改成 100 元并保持账本完整，取消动作仍完成，资金项少退 60 元。让库存页丢了，能说库存缺证。用例想看系统自己能不能把钱退清，自动补退会把最值钱的失败现场抹掉。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="取消操作查到成功与仍在途，取证决定分支，可横向滚动"><svg role="img" aria-label="取消操作查到成功与仍在途，取证决定分支" viewBox="0 0 360 300"><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">按号查 K17</text><text x="180" y="56" class="sub">先核范围与 A 是否吻合</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">目标端已办成</text><text x="89" y="170" class="sub">拿 C7 作证</text></g><g class="p"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">目标端仍受理中</text><text x="271" y="170" class="sub">看处理截止</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">查退款与库存</text><text x="89" y="277" class="sub">按项核验</text></g><g class="r"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">到点仍未知</text><text x="271" y="277" class="sub">暂停写，交接查证</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　左边才有可归属的取消成功回执。右边的等待到期，保留已见过的受理信息。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>对账还有反方向。夜间翻账本发现一条带取消来源的成功退款，顺着它回找订单与操作号，才知道有没有被运行报告漏收。只让本地「有回执」的行带队往下查，本来就没有回执的那些最值得关心的单，会连入口都进不去。查多张单用批准的只读范围，分别保留目标清单、覆盖区间和未匹配项。</p>
+<h3>读到一张空白纸，是不是就能重发？</h3>
+<p>练习里把查询放到落后的读副本上。甲刚提交，乙在副本里还没看到，回了「查无此号」。再换成主库查，原来的网络包也可能此刻还在路上。空白这一刻回答不了「今天稍晚会不会生效」。</p>
+<p>若对方明确允许同号同参再次提交、在整个可能到达区间内都认 K17、有可靠的并发去重，原授权仍在且有余量，可以按约定再交同一号，尝试另记。若对方明确原请求已终止、确认未生效且不会晚到生效，也允许同号再交，那是另一条依据。<b>能不能再送来自合同和核准，查不到三个字没给你签字。</b></p>
+<p>假设对方只留到周一中午。周一 11:59:59 发起第二次，网络堵了两秒，真正到达时登记可能清掉。只看本地发出时间就晚了一步。要么目标保证到期后拒绝旧意图，要么能把延迟和处理余量界定在窗口里。边界不明就保留待核，交给能查原流水的人。换一个新操作号也会把同一件事变成另一张申请。</p></section>
+<section id="lab"><h2>给柜台递第二张纸</h2>
+<div class="lab sandbox"><h3>K17 查证台</h3><small>每次换一份独立现场，均假定原取消已领到尝试 1。这里数本轮模拟发出的取消请求，业务生效几次要另查。</small><div class="options"><button type="button" data-i="0">原号已办妥</button><button type="button" data-i="1">还在排队</button><button type="button" data-i="2">副本说没找到</button><button type="button" data-i="3">改成单 B</button><button type="button" data-i="4">处理窗口已过</button><button type="button" data-i="5">允许同号再交</button><button type="button" data-i="6">已办但只退百元</button></div><div aria-live="polite"><div class="line"><span>对方材料</span><b id="out0"></b></div><div class="line"><span>本轮动作</span><b id="out1"></b></div><div class="line"><span>新增取消请求</span><b id="out2"></b></div><div class="line"><span>能给的分</span><b id="out3"></b></div><p id="explain"></p></div></div>
+<p>先点「副本说没找到」，再点「允许同号再交」。表面都找不到订单端的新结果，后者多出一份有效的重复保护承诺。再点「处理窗口已过」，请求的每个字都相同，柜员的登记簿却可能已换。最后点「已办但只退百元」，看看哪一张凭证能让执行结束，哪一张又让业务失败。</p>
+<h3>如果只能做一场故障演练</h3>
+<p>让隔离的订单样例把取消变更和待发通知提交，故意扣住回包。用 K17 同参再来一次，同时让第一份回复迟到。查目标有效变更只有 C7，通知只有一个业务身份，资金侧只有对应 F1，原占用只释放一件。再把订单号改成 B、保留 K17，预期拒绝冲突。按轮次记所有网络尝试与业务效果。只看最终「已取消」一行，完全识别不了重复通知。</p></section>
+<section id="short"><h2>那支停在重试键上的手</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="K17 丢了哪张纸。本地，领取只证明领取，对方，按原号与意图取证，再送，范围、期限、核准，交卷，取消、钱、货各核，可横向滚动"><svg role="img" aria-label="K17 丢了哪张纸。本地，领取只证明领取，对方，按原号与意图取证，再送，范围、期限、核准，交卷，取消、钱、货各核" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">K17 丢了哪张纸</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">本地</text><text x="141" y="115" class="branch">领取只证明领取</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">对方</text><text x="141" y="167" class="branch">按原号与意图取证</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">再送</text><text x="141" y="219" class="branch">范围、期限、核准</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">交卷</text><text x="141" y="271" class="branch">取消、钱、货各核</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>回到第一张 F1。若目标确认这次取消属于 K17，适用条件和凭证也齐，便把原件挂回这一轮，接着核钱、核货。若接待员只说「反正 A 已经取消」，我会再问一次 C7 和 K17 是否关联。拿不到这个答案，眼前这笔退款仍值得保留，操作归属那格先空着。</p>
+<details><summary>面试追问，用订单号直接去重行不行？</summary><p>若一个订单终身只能办一种相同语义的取消，而且系统真按它核验全部关联效果，可按业务唯一关系设计。补偿、部分取消、另轮复测存在时，还要分清意图与样本。按本文计划另跑须换获批隔离样本和新操作号。</p></details>
+<details><summary>目标系统只接受普通 POST，没有按号查证的能力呢？</summary><p>先问是否有可核对的业务唯一凭据与等价重复保证。若都缺，未知就暂停自动写，保留订单、动作基线和账务观测，由有权的人核对。可以把动作不可归属明确标在报告中，缺写保障时先改成只读演练。</p></details>
+<details><summary>第 05、07、09 篇都讲恢复，为什么要单讲这一篇？</summary><p>05 沿整轮运行找职责，07 关心任务由谁接，09 关心保存的进度把程序带回哪里。这里改动的是对面的柜台，核对它如何认同一个意图，怎么与订单变更一起保存结果，哪些影响还要去下游另查。</p></details>
+<details><summary>资料出处与推演范围</summary><p>同版项目依据见<a href="/posts/evalhub-05#lab">第 05 篇 K17 的两次断电</a>与同篇的领取事务。公开语义查 <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110 §9.2.2</a> 与 <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.3">§15.3.3</a>。数据库示意按 PostgreSQL 17 的 <a href="https://www.postgresql.org/docs/17/sql-insert.html">INSERT / ON CONFLICT / RETURNING</a> 和 <a href="https://www.postgresql.org/docs/17/transaction-iso.html">§13.2.1</a>。柜台合同和故障演练由本文设定，页面没有连接订单服务或执行数据库写入。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-31">下一篇，K17 一个号已经管住重复申请，两张不同的单却抢到了同一件商品。</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-29" class="internal internal-link alias" data-slug="posts/evalhub-29"><span>上一篇 29</span>用一场盲测验证评测系统本身</a><a href="/posts/evalhub-31" class="internal internal-link alias" data-slug="posts/evalhub-31"><span>下一篇 31</span>两个任务抢同一件商品：并发与资源隔离</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#lost">复原两边的账</a><a href="#counter">打开订单端</a><a href="#money">顺着流水查</a><a href="#lab">模拟断线</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const facts=[
+['A · 已取消 C7','收回原回执','0 次','继续三项核对','同号、同单、同意图。资金和库存的题还得各查一次。'],
+['A · 受理待办','到点再读','0 次','远端待定','202 只能让你去找进度。过期仍无终态就交回缺口。'],
+['暂时无记录','读主记录或等','0 次','状态未知','新鲜度不明，也没有本次可依赖的重复保护。'],
+['K17 原属 A','拒绝异参','0 次','冲突受阻','照号复用也要核对象。把 B 送进去会偷换样本。'],
+['K17 保障已过期','停写，核原账','0 次','证据待补','即使还握着原始参数，登记也可能已清。'],
+['同号保护有效','核权后再送 K17','1 次模拟申请','仍等回单','假定权限和预算有效，所有可能到达时刻均受保护，目标允许再次提交。申请次数不能拿来计生效次数。'],
+['C7 完成，账已齐','保存原材料','0 次','退款差 60 元','取消成功。少退是被测结果，留给缺陷复核。']];
+output(...facts[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

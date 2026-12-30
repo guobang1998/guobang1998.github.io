@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>两轮都少退了钱，是重复缺陷还是复发？ · 工程实践笔记</title><meta name="description" content="两轮都少退 60 元。把重送的通知、独立现场和修好后复发的缺陷分开，查清中间那轮验过什么。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="两轮都少退了钱，是重复缺陷还是复发？ · 工程实践笔记">
+ <meta property="og:description" content="两轮都少退 60 元。把重送的通知、独立现场和修好后复发的缺陷分开，查清中间那轮验过什么。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-32">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-32"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>两轮都少退了钱，是重复缺陷还是复发？</h1>
+<div class="el-p"><p>32　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另设样例。订单号、运行号和流水号只在本例内有效，跨篇同号也要各按本例凭证核对。</small></p>
+<p>上午十点，开发合上缺陷 D8 的详情页。「少退 60 元，修好了。」</p>
+<p>十点零五，系统又收到一张少退 60 元的截图。测试在群里敲了四个字，怎么又坏了？</p>
+<p>我把图放大。订单 A，业务流水 F1，观察点 09:10。上一张截图也写着 A、F1、09:10。那五分钟里，究竟发生了几次退款？</p>
+<nav aria-label="本文速览"><a href="#slip">比对两张小票</a><a href="#proof">寻找夹在中间的通过</a><a href="#case">给缺陷排位置</a><a href="#lab">换一项事实</a><a href="#short">面试速看</a></nav>
+<section id="slip"><h2>先请那六十块钱再丢一次给我看</h2>
+<p>先看正常对照单 A，先收 100 元，再收 60 元。同币种、没有其他退款和调账。按题面取消成功后应退清，可以合在一笔 F1 退。因此完整清单显示 F1 成功 160 元，金额这题就过了。库存原占用释放，可售 9 回到 10，另有库存题负责。</p>
+<p>现在换一张独立的失败样本。这里也用 A 和 F1 标号，两份清单各记各的退款。F1 在约定时点只成功退了 100 元。原支付清楚，查齐明细，确认没有第二页、没有别的在途调整，少退 60 元。测试人员保留 R8 的失败项，提交一个待复核的问题。值班人确认修复对象是分两次支付时少带了最后一笔实收。取个编号 D8。</p>
+<pre>十点零五出现的两张卡
+右上角   金额项失败，差 60 元
+底部     A / K17 / F1 / 截止 09:10
+
+翻到背面
+第一张   R8　退款项第 1 版　原报告
+第二张   R8　退款项第 1 版　重新送达</pre>
+<p>给同一个结果再发一条通知，提醒次数从一变二。若在缺陷系统里生成两张记录，那叫重复报单。业务失败的现场却只有一个。先把第二条消息和原报告绑上，拿重发的时间当成缺陷复发时间，会把排查范围错挪一小时。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一项失败可以送达两次，也可能与新一轮失败指向同一缺陷，可横向滚动"><svg role="img" aria-label="同一项失败可以送达两次，也可能与新一轮失败指向同一缺陷" viewBox="0 0 360 336"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><g class="p"><rect class="box" x="72" y="4" width="216" height="66" rx="11"/><text x="180" y="30" class="top">一个缺陷 D8</text><text x="180" y="54" class="sub">有同一个待修原因</text></g><path class="arr" d="M180 70V92H87V125"/><path class="arr" d="M180 92H270V125"/><g class="r"><rect class="box" x="4" y="127" width="166" height="66" rx="11"/><text x="87" y="153" class="top">原现场 R8</text><text x="87" y="177" class="sub">A · 流水 F1</text></g><g class="r"><rect class="box" x="188" y="127" width="166" height="66" rx="11"/><text x="271" y="153" class="top">新现场 R9</text><text x="271" y="177" class="sub">新单 · 新凭据</text></g><path class="arr" d="M87 193V215H40V256"/><path class="arr" d="M87 215H138V256"/><text x="271" y="227" class="sub">已核同一原因</text><text x="40" y="280" class="top">首报</text><text x="138" y="280" class="top">再送</text><text x="271" y="280" class="top">另记一次</text><text x="180" y="320" class="sub">通知、失败现场、缺陷分别计数</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　向下看，一个问题可以有两次独立出现。左下两封信都在讲同一个 R8。右侧归属要有后续复核依据。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>让它真跑第二次</h3>
+<p>给 R9 新建一张等价的测试单 B，仍是先 100 元后 60 元，状态允许普通取消、同一套合并规则、没有历史退款。重新批准独立样本和操作号，重新采集。如果 B 在相同未修版本也少退 60 元，终于拿到了第二次出现。保留两条失败，查它们能否被同一处改动解释。</p>
+<p>为了省时间复用已经取消的 A，第二次查询成功取到 K17 的原回执和 F1。两份报告上有不同运行号，连原件也齐全，偏偏少了一次新的取消。样本准备出了错，第二轮不能给复发次数加一。操作唯一、现场独立和问题归类，各有一个地方能出错。</p></section>
+<section id="proof"><h2>中间那次绿色，是哪道题拿到的？</h2>
+<p>假设 A 的问题确实修了，在版本 V2 关闭了 D8。三天后同一条回归又看到少退。最想问的两个人通常分别回答「修复已经合了」和「那天报告全绿」。这两句话中间，缺了一次能找回来的复验。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="修复后相同题需同口径核实通过，再在后续新的样本失败，才能进一步核对是否同因复发，可横向滚动"><svg role="img" aria-label="修复后相同题需同口径核实通过，再在后续新的样本失败，才能进一步核对是否同因复发" viewBox="0 0 360 406"><text x="180" y="23" class="top">把三轮卷子按实际受测版本排好</text><g class="r"><rect class="box" x="14" y="44" width="332" height="66" rx="11"/><text x="180" y="70" class="top">V1　R8　A 失败</text><text x="180" y="94" class="sub">实收两笔，首笔之外被漏掉</text></g><path class="arr" d="M180 110V160"/><text x="249" y="142" class="sub">应用修复</text><g class="g"><rect class="box" x="14" y="162" width="332" height="66" rx="11"/><text x="180" y="188" class="top">V2　R10　C 通过</text><text x="180" y="212" class="sub">同类型新样本，成功退清 160 元</text></g><path class="arr" d="M180 228V278"/><text x="250" y="260" class="sub">后续变更</text><g class="r"><rect class="box" x="14" y="280" width="332" height="66" rx="11"/><text x="180" y="306" class="top">V3　R11　D 再少 60 元</text><text x="180" y="330" class="sub">另一次核全的失败，先查原因</text></g><text x="180" y="382" class="sub">能证明中间修好过，才有重开的依据</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　时间箭头不代表继承了原单。每轮都需要独立样本和原始流水，版本取实际用到的构建。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>第一轮 V1 中，旧程序只把第一份实收交给退款计算，确实只申请了 100 元。修复后 V2 提交完整实收。让一张同类新单 C 取消，核到合并退清 160 元。再把第二笔从 60 改成 30，另做一张干净样本，确认能退 130 元。这个附加样本能识别那种把答案写死成 160 元的临时修法。</p>
+<p>V3 上又来了张新单 D，100 和 60 都已收，成功退款只有 100。先核 V3 的构建实物包含哪条退款路径，开关有没有切到另一个旧分支，支付与退款观察截止是否仍然一样。若查明 V3 重新走上了 V1 的漏算路径，记同一问题复发，把 V2 的复验凭据和 V3 的现场同时挂回来。</p>
+<p>换个版本顺序。V3 刚得过一张绿单，V1 的老环境此刻才发来迟到的失败通知。按邮件到达顺序排，先绿后红。按受测版本排，问题仍在旧环境，晚来的消息不能给 V3 凭空制造出一次回归。</p>
+<h3>如果中间绿的是单笔支付呢？</h3>
+<p>把 V2 的复验样本换成一次付清 160 元的普通单。只取第一笔的旧错误也能把这道题做对。换成两笔都成功但是只检查了订单已取消，仍然绕开了少退那道题。还有一种隐蔽情况，报告里把「退款查询阻塞」从总分分母删掉，余下两项全绿。</p>
+<p>这几场都可能让同事真诚地说「我跑过了」。对 D8 原问题来说，有效的修复见证仍是空白。保留同类再现，标明复验链不齐。可以把问题重新交办；系统不能用一条关闭日期倒推出「修好过」这个事实。</p></section>
+<section id="case"><h2>第二次也差 60，排查人为什么换了？</h2>
+<p>再来两张来自同版本的纸，金额、订单类型和观察截止全相同。先不看漂亮的缺陷标题，往业务上游各找一跳。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同差额的两张单，退款指令已不同，可横向滚动"><svg role="img" aria-label="同差额的两张单，退款指令已不同" viewBox="0 0 360 300"><g class="r"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">两边都只成功 100 元</text><text x="180" y="56" class="sub">清单已核全，均少 60 元</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="p"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">订单提请 100</text><text x="89" y="170" class="sub">少算了第二笔</text></g><g class="p"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">订单提请 160</text><text x="271" y="170" class="sub">下游只结清百元</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">查计算输入</text><text x="89" y="277" class="sub">核支付分摊</text></g><g class="g"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">查执行明细</text><text x="271" y="277" class="sub">核拒付或漏办</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　只观察退款成功额，两种原因会被揉在一起。再取一份原始申请，调查方向分开了。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>左边是原缺陷的强线索。右边若再拿到资金端明细，确认 60 元被另一个渠道处理分支漏掉，改左边的支付合计修不好它。这时分别立项，互相关联，告诉读报告的人它们给用户造成的后果很像。要是下游明细暂时拿不到，写「不同路径，原因待核」，不用抢着分成两个已确认缺陷。</p>
+<h3>把卡片分三层放，历史账才不打架</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="原始检查结论，一次业务失败现场，关联到待核或已知问题，复验与后续出现，可横向滚动"><svg role="img" aria-label="原始检查结论，一次业务失败现场，关联到待核或已知问题，复验与后续出现" viewBox="0 0 360 380"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">原始检查结论</text><text x="180" y="54" class="sub">运行／样本／退款项／报告修订</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">一次业务失败现场</text><text x="180" y="156" class="sub">同一执行事实的多个视角放一起</text></g><path class="arr" d="M180 70v34"/><text x="258" y="92" class="sub">核对归属</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">关联到待核或已知问题</text><text x="180" y="258" class="sub">留复现条件、疑点和引用</text></g><path class="arr" d="M180 172v34"/><text x="258" y="194" class="sub">按原因查证</text><g class="p"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">复验与后续出现</text><text x="180" y="360" class="sub">原修复版本、样本和当时结论</text></g><path class="arr" d="M180 274v34"/><text x="258" y="296" class="sub">核到复验</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　原记录跟着运行，归类决定可以改。每次改动保留依据。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>拿到一条新材料，我会先问它是否改变了同一次考试的答案。R8 在 09:12 缺账本页，09:20 拿回覆盖原截止点的完整清单，发现 F1 只退 100。这次从缺证转成失败，有两版结论，一次现场。回看旧报告仍要能翻到当时那一页超时。</p>
+<p>然后建候选。先拿批准检查的业务意图、实际适用场景、失败位置和金额关系，去找相似条目。把退款流水号 F1 这种每次会变的流水引用留在材料里。把普通取消与强制拒绝、核全少退与清单未齐分开。不妨按下面这份票面让人复核。</p>
+<pre>本次出现　R11 / D / 退款项 / 修订 1
+观察范围　同币种，已付两笔，结算点已核全
+问题表征　全额退款，实退少第二笔
+关键材料　退款申请只列了首笔
+近邻候选　D8 在 V1 也采用这条计算路径
+中间见证　V2，样本 C，实收和实退皆 160
+需再确认　V3 是否重新遗漏第二笔实收</pre>
+<p>把所有单号都编进相似条件，新单自然都成「从未出现」。可若把少退金额也抽成一个空格，又会把一分钱舍入和整笔漏掉放进同一桶。第一轮检索不怕放进几个可供对照的近邻，最后要给人看具体差异。能拍板同因的是复现、规则和实际变动材料。</p>
+<h3>两人同时改归属</h3>
+<p>把这次现场指向 D8 的决定和原报告分开放。假设这里选「每个退款失败项只保留一个当前主归属，其他问题作相关链接」。两位复核人都从修订 4 出发，一位决定指到 D8，另一位已经找到了不同的账务原因。只准基于当前修订变更，先提交的一位留存原理由，后一位看到修订已变，就把两份证据摆在一起复核。</p>
+<p>若一次少退背后已经证实有两个要分开修的原因，还得把这份现场拆出两个跟进项或关联两张问题卡。统计「受影响订单数」仍按订单去重。「修复工作有几处」则分别计。这里把通知的唯一性和人对归属的争议分开管，重复投递的旧结论不能偷偷改掉新决定。</p></section>
+<section id="lab"><h2>只挪一张纸，试着改变结论</h2>
+<div class="lab sandbox"><h3>D8 的收件箱</h3><small>前六项以 R8 已核实少退为起点。最后一项单独从缺证开始。中间一栏只数新的独立执行现场。</small><div class="options"><button type="button" data-i="0">又来一封</button><button type="button" data-i="1">换单仍少退</button><button type="button" data-i="2">关单没复验</button><button type="button" data-i="3">中间仅测单付</button><button type="button" data-i="4">原路径重现</button><button type="button" data-i="5">别的原因</button><button type="button" data-i="6">同轮刚补证</button></div><div aria-live="polite"><div class="line"><span>后来的纸</span><b id="out0"></b></div><div class="line"><span>新增现场</span><b id="out1"></b></div><div class="line"><span>问题处理</span><b id="out2"></b></div><p id="explain"></p></div></div>
+<p>「关单没复验」和「原路径重现」差了一张独立新样本的合格复验。前一种仍值得排查，业务风险不会因为不知道该叫什么而消失。后一种可以精确说清 D8 曾在哪个版本被验好，后来哪一版、哪张单又出了问题。</p>
+<p>再点同轮补证。这个独立分支假设先前只拿到材料不全的草报，后来才证实这回少退。用第一封缺证报告当作一次缺陷，再把补齐后的失败当作第二次，过几天你的统计就会把采集器恢复速度写成业务缺陷增长。</p>
+<h3>我会怎样给这套自动归类出题</h3>
+<p>取四组配对的教学卷。相同现场换标题、同因换订单与金额、同额换原因、关单后有无复验。把结论先盖起来，让归类程序给出「候选、理由、最缺哪份材料」。揭开时单独数错并了多少不同原因、错拆了多少同因，再看多少张证据本来不足却被自动标复发。</p>
+<p>产品页上我会留两个入口。点「跨 R8、R9 两次独立出现」能分别到 A 和 B 的独立现场。点「待处理问题 1 个」能到 D8 下的两个出现记录。这样既能告诉开发先修哪一处，也没让实际遇到问题的人凭空少掉一个。</p></section>
+<section id="short"><h2>十点零五那张截图该挂哪儿</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同差额要核哪几件事。消息，是否仍是原报告，样本，有没有独立新执行，中间，同一道题验好过吗，归因，哪一步先把钱算错，可横向滚动"><svg role="img" aria-label="同差额要核哪几件事。消息，是否仍是原报告，样本，有没有独立新执行，中间，同一道题验好过吗，归因，哪一步先把钱算错" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">同差额要核哪几件事</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">消息</text><text x="141" y="115" class="branch">是否仍是原报告</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">样本</text><text x="141" y="167" class="branch">有没有独立新执行</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">中间</text><text x="141" y="219" class="branch">同一道题验好过吗</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">归因</text><text x="141" y="271" class="branch">哪一步先把钱算错</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>同一张 A、同一份 F1、同一次 R8 退款项修订 1，右下那行送达时间变了。把这条提醒挂回原报告。若换成 D 的现场，我会翻开中间那张 C 的试卷，把上面的支付、成功退款和构建号逐行读一遍，再决定开头那句「怎么又坏了」里那个「又」有没有站稳。</p>
+<details><summary>面试追问，单子还没关，再跑一单仍然失败，算重复吗？</summary><p>同一未修原因且场景独立，新加一次出现，复用问题卡。两次失败都留在各自运行中。也有同一消息被发两遍的情况，连出现次数都不用增加。先说明要数哪种东西。</p></details>
+<details><summary>拿模型给两个标题算相似度，超过 95% 自动合并可以吗？</summary><p>让分数帮助排序。同一句「应退 160，实退 100」可能是支付取数错、到账渠道漏办或账本缺页。先看可比条件和上游申请，再定是否交给同一处修。分数的阈值要用带答案的配对样本校准。</p></details>
+<details><summary>同样的现象在另一条还没打补丁的分支又出现呢？</summary><p>登记新的出现，标明目标分支缺哪一段修复。对那个分支来说未验好过，叫它修复后复发会把调查人带错。对已修复基线是否放行另取同版材料。</p></details>
+<details><summary>资料出处与推演范围</summary><p>公开对象分工见<a href="/posts/evalhub-01#review">总览的复测与关单</a>，少退与库存缺证参见<a href="/posts/evalhub-05#short">第 05 篇</a>。工单字段可对照 <a href="https://docs.github.com/en/rest/issues/issues?apiVersion=2022-11-28#update-an-issue">GitHub REST Issues，2022-11-28 路由的 Update an issue</a>。核对 state、state_reason 与 duplicate、reopened 的语义。本文没有让外部工单状态替代复验材料，也没有执行写回。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-33">接下来换一份新提交。就算缺陷编号沿用，旧报告能跟过去吗？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-31" class="internal internal-link alias" data-slug="posts/evalhub-31"><span>上一篇 31</span>两个任务抢同一件商品：并发与资源隔离</a><a href="/posts/evalhub-33" class="internal internal-link alias" data-slug="posts/evalhub-33"><span>下一篇 33</span>新 PR 来了，旧报告还能用吗？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#slip">比对两张小票</a><a href="#proof">寻找夹在中间的通过</a><a href="#case">给缺陷排位置</a><a href="#lab">换一项事实</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const routine=[
+['R8 同版再送','0','关联原通知','同一业务现场。统计投递可加一，失败现场不用加。'],
+['新样本，同一未修原因','1','追加 D8 出现','保留两份现场。样本不同，原因有证据一致。'],
+['只有一笔关单记录','1','先补复验史','新失败已核实，中间只有关单记录。'],
+['中间只付一次','1','复验未覆盖','只算第一笔的错误也能过。找同类双付的复验。'],
+['V2 验好，V3 旧因再现','1','关联复发，复核重开','保留中间那张通过。是否重开由获权人按跟进约定决定。'],
+['申请 160，下游漏办','1','另立相关问题','这个对照已确认渠道漏办。仅凭金额相同不能归到首笔取数。'],
+['旧报缺证，补回齐账','0','修订原结论','此分支改用一份先前仅缺证的报告。首次确认失败 1 次，新增业务执行 0 次。']];
+output(...routine[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

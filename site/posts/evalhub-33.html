@@ -1,0 +1,127 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>新 PR 来了，旧报告还能用吗？ · 工程实践笔记</title><meta name="description" content="新提交到来时，哪些旧证据还能用？把报告留档和当前评审位置分开，演练拦下晚到的旧结果。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="新 PR 来了，旧报告还能用吗？ · 工程实践笔记">
+ <meta property="og:description" content="新提交到来时，哪些旧证据还能用？把报告留档和当前评审位置分开，演练拦下晚到的旧结果。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-33">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-33"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>新 PR 来了，旧报告还能用吗？</h1>
+<div class="el-p"><p>33　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另设样例。订单号、运行号和流水号只在本例内有效，跨篇同号也要各按本例凭证核对。</small></p>
+<p>我把新版程序停掉，先等它拉完最后一块安装包。评测页却已经显示「全部通过」。</p>
+<blockquote><p><b>同事</b>绿色是刚刚出来的。你看，报告签发时间 10:08。</p><p><b>我</b>这个 PR 是 10:06 更新的。你两分钟里怎么把订单造好、取消、退款，还等到了库存流水？</p></blockquote>
+<p>点开报告，原来它从九点就在跑了。结束时顺手找了一个叫「本 PR 最新结果」的位置坐下。那两分钟里发生的唯一一件事，是别人替这份成绩换了个标题。</p>
+<nav aria-label="本文速览"><a href="#paper">找回考卷</a><a href="#reuse">算出要补哪题</a><a href="#race">拦晚到的报告</a><a href="#lab">替换一个条件</a><a href="#short">面试速看</a></nav>
+<section id="paper"><h2>先让旧成绩把自己说完整</h2>
+<p>测试单 A 先后付了 100 元和 60 元，允许合并退。以前的运行 R8 取消 A，订单端确认 K17，成功退款 F1 一笔 160 元，旧占用释放，可售 9 回到 10。三件事都查到了。假如这轮按批准的规则在指定版本完成，老报告理所当然有用。它能告诉你昨天那版怎么表现，也给下一次做对照。</p>
+<p>可今天问的是另一句，「我现在准备合进去的代码，能接住这样的退款吗？」先从那张回执往回走，看一路上被谁换过卷子。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一个 PR 号的来源 H1 更新到 H2，基线也变动，形成不同的合并候选，可横向滚动"><svg role="img" aria-label="同一个 PR 号的来源 H1 更新到 H2，基线也变动，形成不同的合并候选" viewBox="0 0 360 388"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><text x="180" y="24" class="top">评审单号 18 一直没变</text><g class="p"><rect class="box" x="4" y="47" width="166" height="66" rx="11"/><text x="87" y="73" class="top">基线 B1</text><text x="87" y="97" class="sub">主线初始内容</text></g><g class="p"><rect class="box" x="190" y="47" width="166" height="66" rx="11"/><text x="273" y="73" class="top">提交 H1</text><text x="273" y="97" class="sub">旧的改动</text></g><path class="arr" d="M87 113v42"/><path class="arr" d="M273 113v42"/><g class="g"><rect class="box" x="4" y="157" width="166" height="66" rx="11"/><text x="87" y="183" class="top">候选 M1</text><text x="87" y="207" class="sub">实际受测的组合</text></g><g class="g"><rect class="box" x="190" y="157" width="166" height="66" rx="11"/><text x="273" y="183" class="top">报告 R8</text><text x="273" y="207" class="sub">引用 M1 的成品</text></g><path class="arr" d="M170 190H188"/><text x="180" y="255" class="sub">后来主线和提交各变了一次</text><g class="p"><rect class="box" x="4" y="275" width="166" height="66" rx="11"/><text x="87" y="301" class="top">候选 M2</text><text x="87" y="325" class="sub">这回是 B2 与 H2</text></g><g class="r"><rect class="box" x="190" y="275" width="166" height="66" rx="11"/><text x="273" y="301" class="top">新报告位置</text><text x="273" y="325" class="sub">还在等材料</text></g><path class="arr" d="M170 308H188"/><text x="180" y="378" class="sub">PR 号能带你找到两次考试</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　上面合入候选 M1 的两条线都得核。到 M2 时，原先的 R8 仍留在 M1 一行。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>这里的 PR，指一份准备把改动并入目标分支的请求。PR 18 是讨论题目的编号。H1 是来交作业的提交，B1 是接收它的主线位置，本文把两者试着合在一起的版本叫 M1。后来又推了 H2，或主线走到 B2，试合出来的东西就可能变。</p>
+<p>有个特别适合面试现场的检查。GitHub Actions 中若由可合并的 <code>pull_request</code> 事件触发，在默认合并引用上运行，<code>GITHUB_SHA</code> 对应那份合并提交。若想对照提议分支头，要看 <code>github.event.pull_request.head.sha</code>。若脚本随后显式取了另一个提交，光记事件里的 SHA 还无法知道编译了谁。</p>
+<pre>同一份任务记录里，分开写三处
+事件所指    PR 18 / B1 + H1 → M1
+构建输入    实际检出的 M1 和固定依赖
+观察对象    隔离环境里正响应的制品 I1</pre>
+<p>即使拉取和构建都正确，环境没切成功，请求仍可能被旧进程接走。想验部署后的新版本，得让接请求的一侧拿得出可核的构建身份。若轮流落到两份不同制品上，就保留各自的出处，不能拿安装任务的「已完成」把前面几次响应都登记成 I2。</p></section>
+<section id="reuse"><h2>旧卷子有三种用法，哪种最省钱？</h2>
+<p>先把「沿用」拆开。复用出题方法，重读原始材料，用旧的运行来回答新的放行问题。三件事对证明材料的要求差得很远。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一报告留下可以复用的用例、可重新检查的流水和不应搬到新构建的取消结果，可横向滚动"><svg role="img" aria-label="同一报告留下可以复用的用例、可重新检查的流水和不应搬到新构建的取消结果" viewBox="0 0 360 316"><text x="180" y="23" class="top">R8 留下的三件东西</text><text x="43" y="77" class="top">用例</text><text x="152" y="77" class="sub">两次付款，允许合退</text><path class="arr" d="M231 71h28"/><text x="308" y="77" class="top g">再选</text><text x="43" y="150" class="top">原件</text><text x="152" y="150" class="sub">F1 成功 160 元</text><path class="arr" d="M231 144h28"/><text x="308" y="150" class="top g">重算</text><text x="43" y="223" class="top">旧结论</text><text x="152" y="223" class="sub">M1 的行为已通过</text><path class="arr" d="M231 217h28"/><text x="308" y="223" class="top r">限原版</text><text x="180" y="277" class="top">拿着 F1 还能做哪些检查？</text><text x="180" y="307" class="sub">先把问题说到同一对象和时点</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　尾行的「限原版」针对直接断言新构建已跑过这一件事。报告仍可作为新一轮调查的起点。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>只改了金额单位的展示</h3>
+<p>旧文案把账本的 16000 分展示为 16000 元，今天要改成 160.00 元。若目标只验格式化函数，可以固定昨天已授权复用的 F1 脱敏输入，让新代码去渲染它。再送一份 1 分，检查 0.01，顺手防掉整除截断。报告写「新展示逻辑在冻结样本通过」。你确实测了一个新东西，证据里也不需要再有一笔新的取消。</p>
+<p>被测范围若还包括网页从接口拿到了哪种单位，就要把真实传输和新页面一起验。只给函数传整数，是人为帮它解决了进来的字符串究竟代表分还是元这个问题。</p>
+<h3>改了判定口径，业务程序没换</h3>
+<p>昨日按笔数误判，今天把已批准规则改回全额允许合并。若老材料里有实收和覆盖范围一致的完整退款清单，可以按新规在原行动材料上重评，留下原结论，加一份新的判定引用。若旧报告只剩「一笔，失败」字样，金额和归属都已丢失，这份存档连新规需要的输入都凑不齐。</p>
+<p>同样，新增了原渠道分摊检查，只有 F1 合计也不够。若留有权限且能取回同一时点的渠道分摊，可给这份历史题补证再评。只能看到今日余额，过去那个时点仍需留缺口。</p>
+<h3>换成修改取消通知的分支条件</h3>
+<p>代码改动只有一行，决定是否发取消成功通知。终态可能仍然显示已取消，丢掉的却是通知出去后才会发生的退钱与释放。此时拿 F1 给 M2 打分，恰好绕过最容易坏的那一行。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一笔 F1 用在改文字与改通知的两个现场，可横向滚动"><svg role="img" aria-label="同一笔 F1 用在改文字与改通知的两个现场" viewBox="0 0 360 300"><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">拿出昨天的 F1</text><text x="180" y="56" class="sub">同一份完整凭据，问题不同</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">今天改展示</text><text x="89" y="170" class="sub">只验金额呈现</text></g><g class="p"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">今天改通知</text><text x="271" y="170" class="sub">能否带出退款</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">新程序读旧卷</text><text x="89" y="277" class="sub">可测 160.00 元</text></g><g class="r"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">新样本真运行</text><text x="271" y="277" class="sub">看本轮有没有钱退</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　目标是格式时，冻结输入有用。目标是新程序会不会触发退款，先塞进去一条成功回单就把考题答掉了。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>我给 M2 单独准备一张等价的教学单 B，照样收两笔钱，隔离原占用，登记新操作号。沿批准的分支看订单有没有取消，钱退清没有，原来的一件有没有放回。锁定不准取消的对照单也保留，确认没有多退一笔。若不清楚到底改的是哪个共享入口，先把这份不确定性记下来，扩大相关回归。不能靠「库存文件没动」这一点删掉库存题。</p></section>
+<section id="race"><h2>把时间往前拨两分钟，让两份报告赛跑</h2>
+<p>新候选 M2 到来，评审页登记「当前要看第 2 轮候选」。旧候选 M1 还有一项库存没收完。有人建议，来新版马上把旧任务取消。试问，取消信号送到之前，它手里那份旧报告能不能先回到评审页？</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="旧运行最后交卷时只能追加到自己的历史。当前评审仍等待新版。，可横向滚动"><svg role="img" aria-label="旧运行最后交卷时只能追加到自己的历史。当前评审仍等待新版。" viewBox="0 0 360 380"><text x="76" y="25" class="top">运行库</text><text x="267" y="25" class="top">评审页</text><g class="p"><rect class="box" x="4" y="48" width="152" height="66" rx="11"/><text x="80" y="74" class="top">09:00</text><text x="80" y="98" class="sub">R8 测 M1</text></g><path class="arr" d="M156 81H198"/><g class="g"><rect class="box" x="200" y="48" width="156" height="66" rx="11"/><text x="278" y="74" class="top">当前第 1 轮</text><text x="278" y="98" class="sub">M1 等报告</text></g><path class="arr" d="M278 114v51"/><g class="g"><rect class="box" x="200" y="167" width="156" height="66" rx="11"/><text x="278" y="193" class="top">10:06 更新</text><text x="278" y="217" class="sub">第 2 轮等 M2</text></g><g class="p"><rect class="box" x="4" y="167" width="152" height="66" rx="11"/><text x="80" y="193" class="top">10:08 才回</text><text x="80" y="217" class="sub">R8 测完 M1</text></g><path class="wire dot" d="M156 199H183"/><text x="190" y="205" class="top r">×</text><path class="arr" d="M80 233v52"/><path class="arr" d="M278 233v52"/><g class="g"><rect class="box" x="4" y="287" width="152" height="66" rx="11"/><text x="80" y="313" class="top">归到 M1</text><text x="80" y="337" class="sub">存旧报告</text></g><g class="p"><rect class="box" x="200" y="287" width="156" height="66" rx="11"/><text x="278" y="313" class="top">仍等 M2</text><text x="278" y="337" class="sub">旧绿不顶替</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　更新评审目标和保存旧结果两件事都能发生。中间的叉号只拦错位置的回填。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>我会保留两种入口。固定链接打开 R8 那张原报告，原材料、批准规则和样本都能找到。PR 页打开「眼下等待什么」的指针，每次切候选就换一份评审目标号。写入前用结果绑定的目标与当前页比对。让数据库在真正改指针的那一刻也检查。</p>
+<pre id="pointer">UPDATE review_target
+   SET report_ref = :report,
+       report_rev = :rev
+ WHERE review_id = :review
+   AND generation = :expected_generation
+   AND candidate = :tested_candidate
+   AND plan_ver = :tested_plan
+   AND evaluation_run = :run
+   AND (report_rev IS NULL OR report_rev &lt; :rev)
+RETURNING report_ref;</pre>
+<p>语句采用 PostgreSQL 17 风格的教学写法，冒号是应用绑定的占位。假设一个评审目标只有一行，外层在设立新目标时一并设置当前主运行，清空旧展示指针和它的报告修订。运行内报告修订单调增加，实际制品、规则和环境已按报告材料核对，参数从存档取得。这个更新只防最后那一手把旧链接换到新题上。</p>
+<p>返回一行还要确认提交。零行就查现状。相同修订已挂好，视为重复通知。若代次已变，旧版留档。若同一个修订对应了两份不同报告，保留冲突。若新版本正在等一份新的审批，旧批准也不能跟着页面指针过去。</p>
+<h3>我把提交从 H2 又切回 H1 呢？</h3>
+<p>画一个折返。第一轮目标 H1，第二轮变 H2，第三轮又回到 H1。只核头提交，第一轮晚来的结果又对上了。中间主线可能已经换成 B3，环境也可能换了另一套计价。带第几轮的目标号和实际制品来比，旧消息仍然回原轮。若一切事实真相同，想节省计算，还可以走一次明确的证据复用判断。</p>
+<h3>把复用条件写到旧报告旁边</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="列新题需要的证明，比实际受测对象，比评分依据，核证据可用性，按批准口径给出处，可横向滚动"><svg role="img" aria-label="列新题需要的证明，比实际受测对象，比评分依据，核证据可用性，按批准口径给出处" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">列新题需要的证明</text><text x="180" y="54" class="sub">如本次合并构建能正确取消</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">比实际受测对象</text><text x="180" y="156" class="sub">构建、依赖、开关和隔离环境</text></g><path class="arr" d="M180 70v34"/><text x="258" y="92" class="sub">找旧卷</text><g class="g"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">比评分依据</text><text x="180" y="258" class="sub">业务规则、观察点、样本前提</text></g><path class="arr" d="M180 172v34"/><text x="258" y="194" class="sub">逐项对</text><g class="p"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">核证据可用性</text><text x="180" y="360" class="sub">能定位、未过期、范围足够</text></g><path class="arr" d="M180 274v34"/><text x="258" y="296" class="sub">拿原件</text><g class="g"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">按批准口径给出处</text><text x="180" y="462" class="sub">借用、重算、重跑或留缺口</text></g><path class="arr" d="M180 376v34"/><text x="258" y="398" class="sub">记差异</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　复用要落实到具体检查项。找到任一未知条件，就在那一层补证。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>每次换封面都全跑，容易是最直白的办法。它也要消耗样本，拖慢反馈，还可能在共享环境里互相干扰。反过来，光凭文件很少变化就迁移绿灯，漏掉一次共享配置变更可能更贵。我要的折中是，固定输入能回答的小问题先算，独立的历史解释仍复用，变化真正会影响到的写路径另跑。</p></section>
+<section id="lab"><h2>手上只有一份旧报告，你打算怎么用？</h2>
+<div class="lab sandbox"><h3>复用裁定台</h3><small>每次选择一个独立问题。假设已经批准只读回放，只有最后一种另有完整的复用批准。</small><div class="options"><button type="button" data-i="0">修金额显示</button><button type="button" data-i="1">改了判分</button><button type="button" data-i="2">改发通知</button><button type="button" data-i="3">主线已变</button><button type="button" data-i="4">缺渠道材料</button><button type="button" data-i="5">旧绿晚到</button><button type="button" data-i="6">核实完全相同</button></div><div aria-live="polite"><div class="line"><span>要回答</span><b id="out0"></b></div><div class="line"><span>旧卷能给</span><b id="out1"></b></div><div class="line"><span>这回补什么</span><b id="out2"></b></div><p id="explain"></p></div></div>
+<p>先点「修金额显示」，再点「改发通知」。两个都可以拿旧的全额退款当正例。第一处能让新版显示逻辑亲自出一次答案，第二处得看新版是不是真的发出了通知。旧页有数，这两次能节省的操作却完全不同。</p>
+<p>最后点「核实完全相同」。本练习假定制品、依赖、样本等价性、规则、环境和批准范围逐项确认，新问题只问这批共同条件下已知的行为，验收允许引用。一行「沿用 R8，未新增执行」比一份冒名的新运行便宜得多。若这次验收明确要求现场再跑一次，这个分支自然过不了。</p>
+<h3>给写回程序出一道故意拖慢的题</h3>
+<p>先让 R8 的报告算完，扣住它的投递消息。把看板换成 M2，再让一份 M2 的缺证报告先抵达。此时送回旧绿，检查 M2 仍是缺证，R8 固定链接仍能打开。然后把目标改成第三轮 H1，再交一次旧消息。看它是不是只比了一个看起来很眼熟的提交名。</p>
+<p>另拿一轮保留相同构建，改一个会影响退款的渠道开关。人工指明这张题的受测输入已经变化，即便提交号完全相同，这笔改动仍需新材料。最后再做一份只改文案、所有运行前提未动的对照，核实系统能把可以省下的一轮如实写成引用。</p></section>
+<section id="short"><h2>能不能让那张绿色报告回到原处？</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="旧卷能回答新问题吗。先问，本次到底要验什么，认卷，合并候选和实际构建，比较，规则、样本与观察点，挂回，核轮次，保留原链接，可横向滚动"><svg role="img" aria-label="旧卷能回答新问题吗。先问，本次到底要验什么，认卷，合并候选和实际构建，比较，规则、样本与观察点，挂回，核轮次，保留原链接" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">旧卷能回答新问题吗</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">先问</text><text x="141" y="115" class="branch">本次到底要验什么</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">认卷</text><text x="141" y="167" class="branch">合并候选和实际构建</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">比较</text><text x="141" y="219" class="branch">规则、样本与观察点</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">挂回</text><text x="141" y="271" class="branch">核轮次，保留原链接</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 6　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>十点零八那张绿单，放回 M1 的位置。原报告里那笔 F1 还可以拿来试 M2 的金额格式。今天要测的新取消程序刚解压完，先核它实际装上去的是哪个构建，再拿另一张干净的测试单开考。</p>
+<details><summary>面试追问，两个 PR 打出的制品完全一样，还要按两个 PR 各跑吗？</summary><p>先看批准的验收问题是否允许共享这份证据。制品相同还要核运行依赖、配置、场景数据、有效期和观察要求。允许引用就给两个评审建立清楚的引用关系，执行次数仍为一次。若验收明确要求当前部署验证，照当前部署取证。</p></details>
+<details><summary>报告过期以后还有什么用？</summary><p>拿它查旧问题复现条件、核当时判定、准备新的反例。对当前状态的时效要求单独检查。旧报告里指向原件的链接若已失效，要注明哪个结论还能复核，哪些只剩历史结论。</p></details>
+<details><summary>为什么不用 PR 号和最后更新时间去重？</summary><p>同一评审可以多次换候选，旧消息晚于新消息送达。更新时间只参与展示。明确的评审轮次、候选与运行归属，才能查到它有资格更新哪一轮的报告入口。</p></details>
+<details><summary>资料出处与推演范围</summary><p>场景参照<a href="/posts/evalhub-01#plan">总览的版本对照</a>及<a href="/posts/evalhub-05#inside">第 05 篇计划基线</a>。事件语义取自 <a href="https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request">GitHub Actions 的 pull_request 章节</a>，参照默认合并引用和提议头。指针条件用 <a href="https://www.postgresql.org/docs/17/sql-update.html">PostgreSQL 17 UPDATE / RETURNING</a> 演示。未运行实际流水线或执行写回。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-34">下一篇，模型今天不接请求。刚准备好的这套题，还能给哪些成绩？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-32" class="internal internal-link alias" data-slug="posts/evalhub-32"><span>上一篇 32</span>两轮都少退了钱，是重复缺陷还是复发？</a><a href="/posts/evalhub-34" class="internal internal-link alias" data-slug="posts/evalhub-34"><span>下一篇 34</span>模型不可用时，哪些步骤能降级，哪些必须停？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#paper">找回考卷</a><a href="#reuse">算出要补哪题</a><a href="#race">拦晚到的报告</a><a href="#lab">替换一个条件</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const examples=[
+['冻结的金额呈现','F1 与期待值','新版渲染','可验 16000 分是否呈现 160.00 元。订单取消链路没有重新考试。'],
+['合退不应扣分','完整历史观测','重评，留旧版','新规则读原材料。沿用原行动，另存评分依据和版本。'],
+['通知能否发出','历史对照','新单新跑','旧 F1 进不了新版的正式退款项。要看这次取消引发了什么。'],
+['新的合并结果','只见 H1 相同','核合并产物','B1 换 B2，合入的程序可能已变。先定位本次实际构建。'],
+['逐渠道到账','只有金额标题','补明细或缺证','原时点的分摊缺失。单凭 F1 合计无法补全渠道。'],
+['M2 此刻如何','M1 的原结论','留给 M1','投递再晚也不能代答 M2。按目标轮与样本归属提交。'],
+['授权范围内同一题','条件核准一致','引用原报告','假定身份、条件、完整性与时效全部吻合，且允许引用。新增执行次数为零。']];
+output(...examples[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

@@ -1,0 +1,128 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>模型不可用时，哪些步骤能降级，哪些必须停？ · 工程实践笔记</title><meta name="description" content="同样一次 503，换成说明助手、受测客服或指定裁判，成绩怎样记？再算一次等待和收尾的时间。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="模型不可用时，哪些步骤能降级，哪些必须停？ · 工程实践笔记">
+ <meta property="og:description" content="同样一次 503，换成说明助手、受测客服或指定裁判，成绩怎样记？再算一次等待和收尾的时间。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-34">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-34"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>模型不可用时，哪些步骤能降级，哪些必须停？</h1>
+<div class="el-p"><p>34　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另设样例。订单号、运行号和流水号只在本例内有效，跨篇同号也要各按本例凭证核对。</small></p>
+<pre>10:23　取消 A 已确认，退款 160 元，库存回到 10
+10:24　模型服务返回 HTTP 503
+10:25　评测页改成「整轮失败」</pre>
+<p>值班的人起身去找订单开发。我拦住他，请他帮我把 10:24 那次调用的任务读出来。</p>
+<p>「把已核结果写成一句容易懂的话。」</p>
+<p>换张卷子，还是同一张订单，还是 503。这次故障发生在「让客服模型回答用户为什么只退了一笔」。如果两轮都直接贴上「已退清 160 元」，第一份也许能交差，第二份却让一个没开口的考生得了满分。</p>
+<nav aria-label="本文速览"><a href="#who">看谁在考试</a><a href="#split">拆一轮任务</a><a href="#clock">算请求时限</a><a href="#lab">拉掉一根线</a><a href="#short">面试速看</a></nav>
+<section id="who"><h2>这次停服的模型坐在哪把椅子上？</h2>
+<p>远处有个仓库，近处有三张小票。A 单占了一件货，原可售 9 件。取消后占用解除，可售回 10。小票上有两笔已经收好的钱，100 元和 60 元，一笔成功退款 F1 共 160 元。题面允许合并，明细完整无其他调账，订单也确认取消。</p>
+<p>周一的题是验取消链路。执行器按批准的计划取消，采集器拿到刚才这些凭据，程序对订单号、状态、金额和原占用逐项核对。成绩已经可以算出来。模型负责最后一句中文说明。若允许使用固定文案，可以把下面一行拿出来。</p>
+<pre>订单已取消。实收 160 元，已退清 160 元。
+原占用释放，可售数 9 → 10。
+依据　订单回单、F1、仓库占用流水
+说明方式　按固定格式生成</pre>
+<p>周二练另一道题。给被测客服同样的成功单材料，问「我付了两次，只收到一笔钱，会不会少退？」要验的是今天指定的客服助手能否查对本单，解释允许合并，正确说出金额。如果客服接口这回没有产生答复，刚才那段固定文案只能给测试同学当参考答案。把它塞进「客服实际回答」，这题就被出卷人代答了。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同一张 F1 两道题的结果不同，可横向滚动"><svg role="img" aria-label="同一张 F1 两道题的结果不同" viewBox="0 0 360 300"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">F1 齐全，模型调用受阻</text><text x="180" y="56" class="sub">先认批准的被测对象</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">题目验订单</text><text x="89" y="170" class="sub">模型只写摘要</text></g><g class="p"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">题目验客服</text><text x="271" y="170" class="sub">模型负责答题</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">可交业务成绩</text><text x="89" y="277" class="sub">说明改固定格式</text></g><g class="r"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">没有客服答卷</text><text x="271" y="277" class="sub">按题面记障碍</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　先看工单的主语。左侧已有程序核验，右边展示同一句正确话也填不回客服的原始输出。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>还有第三把椅子。客服真的回答了，现在是负责审核「解释是否足够清晰」的模型停了。原回答、时间和金额还在。固定代码能查引用的 F1 是否归 A，也能核它写的数字。但清晰度项还没人照批准的量表评过。把这道题连同原回答留下，等获准的裁判恢复，或走预先允许的人工复核。</p>
+<p>三次故障都能发出 503，题目却分别少了文案、考生、裁判。要判断业务会损失什么，先在批准计划上圈出模型这次负责交的那张纸。</p></section>
+<section id="split"><h2>拔掉插头以后，沿着 A 单走到哪一步？</h2>
+<p>我会先让最朴素的版本跑起来。普通取消的规则、样本、执行器和检查都有人批过。订单系统自己跑业务。模型不在的那天，能查账就照查，能算的钱照算。后来加的每一次模型调用，都带着一个很小的问题进计划。「少掉你的输出，下一位还缺什么？」</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="取消已获批，执行与证据回到正式评分，说明可以退到模板，被测客服需要另等输出，可横向滚动"><svg role="img" aria-label="取消已获批，执行与证据回到正式评分，说明可以退到模板，被测客服需要另等输出" viewBox="0 0 360 455"><g class="p"><rect class="box" x="33" y="4" width="294" height="66" rx="11"/><text x="180" y="30" class="top">计划装载器 · 读第 7 版</text><text x="180" y="54" class="sub">普通单 A，按全额合并规则检查</text></g><path class="arr" d="M180 70V110"/><g class="g"><rect class="box" x="33" y="112" width="294" height="66" rx="11"/><text x="180" y="138" class="top">执行器与采集器</text><text x="180" y="162" class="sub">仅做批准动作，保存订单钱货材料</text></g><path class="arr" d="M180 178V199H88V235"/><path class="arr" d="M180 199H270V235"/><text x="180" y="223" class="sub">分派检查</text><g class="g"><rect class="box" x="4" y="237" width="168" height="66" rx="11"/><text x="88" y="263" class="top">金额判定</text><text x="88" y="287" class="sub">程序比 160 元</text></g><g class="p"><rect class="box" x="188" y="237" width="168" height="66" rx="11"/><text x="272" y="263" class="top">客服考题</text><text x="272" y="287" class="sub">等本轮真实回答</text></g><path class="arr" d="M88 303v58"/><path class="arr" d="M272 303v58"/><text x="180" y="337" class="sub">此时模型停服</text><g class="g"><rect class="box" x="4" y="363" width="168" height="66" rx="11"/><text x="88" y="389" class="top">可给固定摘要</text><text x="88" y="413" class="sub">保留原判定</text></g><g class="r"><rect class="box" x="188" y="363" width="168" height="66" rx="11"/><text x="272" y="389" class="top">保留缺口</text><text x="272" y="413" class="sub">没有拿到答卷</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　把两种批准任务并排。沿右边只说明拿不到答卷这一分支。左边仍保有金额项的原件。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>草案还没批准，开关已经灰了</h3>
+<p>回到第一步。产品刚写了一句「取消要回归」。模型原来帮忙补样例，如今请不动。这里可以让测试人员手写，或从受控用例库取候选，明确补上普通取消、应拒绝的锁单和原占用检查。再走正常批准。留着「候选」字样就不能进入会改变订单的步骤。</p>
+<p>若上一轮有张卷子早已批准，先核它的实际构建、规则、环境和样本是否仍符合本次授权。给这次借一份经过核实的旧计划可以省去重新起草。昨天写过一个正在改的草稿和昨天获批的计划，碰巧标题一样，不能把两份纸互换。</p>
+<h3>已经发生了取消，解释那一步卡住</h3>
+<p>取消 K17 已有可信回执，订单和库存材料齐，款也退清，这时少一句智能解释最不该牵动前面那次写入。把解释换成固定模板，保留「生成服务不可用」。若模板也没获准使用，就直接列数字、原始凭据与说明暂缺。把解释工单单独挂起。</p>
+<p>把故障往前挪一点。A 的取消尝试在本地已领取，回单未知。这次连发没发出去都答不上来。计划内有只读查证能力，就按 K17 查目标。缺模型可以关掉解释，无法因此跳过业务效果确认。换成备用模型再跑一次整轮，同样可能重复点取消。</p>
+<h3>清单只拿到首页，剩下的工具谁选？</h3>
+<p>若已知规则是沿有效的游标继续翻页，计划又已允许读，程序可以按预算接着做。若需要助手在结算批次、订单与另一份凭证中挑调查方向，且当前计划没有批准确定的替代路径，就把缺口写明。准备一份查到哪一页、哪个时点还没覆盖的说明，比猜一条批号更有用。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="一笔款先过材料完整性，缺证进入等待，齐全时区分钱足和少退，可横向滚动"><svg role="img" aria-label="一笔款先过材料完整性，缺证进入等待，齐全时区分钱足和少退" viewBox="0 0 360 311"><text x="180" y="24" class="top">金额项自己也有一道门</text><g class="p"><rect class="box" x="40" y="43" width="280" height="66" rx="11"/><text x="180" y="69" class="top">成功清单覆盖截止点吗</text><text x="180" y="93" class="sub">同订单、同口径、没有缺页</text></g><path class="arr" d="M94 109v58"/><path class="arr" d="M266 109v58"/><text x="57" y="146" class="sub">缺</text><text x="306" y="146" class="sub">齐</text><g class="r"><rect class="box" x="6" y="169" width="170" height="66" rx="11"/><text x="91" y="195" class="top">留缺证</text><text x="91" y="219" class="sub">不能补写数值</text></g><g class="g"><rect class="box" x="186" y="169" width="168" height="66" rx="11"/><text x="270" y="195" class="top">按分相减</text><text x="270" y="219" class="sub">比较两份原件</text></g><text x="180" y="269" class="top r">全量只退 100 元，失败 60 元</text><text x="180" y="301" class="sub">缺了智能解释，也得把这笔差记在原处</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　右侧金额检查无需向模型借判断。清单不完整时，多一份自动解说也拼不出第二页。 · 放大后可在图内左右滑动</figcaption></figure>
+<h3>如果那道题本来就考故障时的兜底呢？</h3>
+<p>我们另出一题考客服产品。「在客服模型明确不可用的模拟条件下，应在五秒内展示人工入口，不得编造已完成退款，不能自行补退。」这时故障是题目里刻意准备的输入。采集到入口和时长，核对实际客服返回与隔离账务变化，就能按本题判。普通助手问答能力仍另留一题。</p>
+<p>还有一种明确要求可用性的卷子。题目约定在模型服务健康、环境已就绪时，客服须在五秒内给出可核回答。服务方已确认健康，客服自己没有正确转发，完整观测证明确实没按时答出，就可判该题失败。仅凭评测端自己连不上网络，拿不到这样的依据。故障属于哪个观察边界，决定它能不能作为评分材料。</p></section>
+<section id="clock"><h2>503 建议等 30 秒，整道题还剩几秒？</h2>
+<pre>模型入口返回
+HTTP/1.1 503 Service Unavailable
+Retry-After: 30
+
+读到响应时刻     09:20:00
+本题截止         09:20:25
+本次调用留量     5 秒
+保存材料与交卷   3 秒</pre>
+<p>按这份课堂合同，尊重服务端等待建议，每次调用最多留 5 秒，另给保存和交卷留 3 秒。现在最多能等 17 秒。等满 30 秒已经错过本题，即便接通也来不及。我会把这一轮的说明任务转成固定摘要，把可核检查先交回。若缺的是模型主答，原因写「模型依赖受阻，没取得答卷」。</p>
+<p>把截止改成 09:20:40。从收到响应起等满 30 秒，再留 5 秒调用、3 秒交卷，共 38 秒，余 2 秒。若排队的 4 秒都在这 30 秒里，最早仍是 09:20:30 发起，排队时间只算一次。若等满 30 秒后才另排队 4 秒，临发时只剩 6 秒，装不下调用和收尾。总共要 30 + 4 + 5 + 3 = 42 秒，超了 2 秒，这次就停。即使时间够，也要核准剩余次数、成本和速率再重试。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="25秒剩余装不下38秒，40秒有两秒余量，等待取30调用取5保存取3，可横向滚动"><svg role="img" aria-label="25秒剩余装不下38秒，40秒有两秒余量，等待取30调用取5保存取3" viewBox="0 0 360 299"><text x="180" y="23" class="top">从收到 503 的这一刻算</text><text x="180" y="59" class="sub">剩 25 秒，等到 30 秒已经晚了</text><g class="r"><rect class="box" x="20" y="83" width="240" height="38" rx="6"/><text x="135" y="108" class="top">等待 30 秒</text><rect class="box" x="260" y="83" width="40" height="38"/><rect class="box" x="300" y="83" width="24" height="38"/></g><path class="wire dot" d="M220 72v61"/><text x="220" y="153" class="sub">到 25 秒</text><g class="g"><rect class="box" x="20" y="189" width="240" height="38" rx="6"/><text x="135" y="214" class="top">等待 30 秒</text><rect class="box" x="260" y="189" width="40" height="38"/><rect class="box" x="300" y="189" width="24" height="38"/></g><path class="wire dot" d="M340 178v61"/><text x="299" y="259" class="sub">到 40 秒</text><text x="107" y="169" class="sub">末两段各留 5 秒和 3 秒</text><text x="144" y="291" class="top">共需 38 秒</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　上图先遇到截止线，下图三段排得下。此处按相同尺子画秒数，页内只演算，不实际等待。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>HTTP 的 <code>Retry-After</code> 还能是具体日期。两种写法都得先换到可比较的剩余时间。服务端这一头建议的等候时长，不能替你多批一次模型费或一笔写操作。给普通摘要发了两次请求也只保留一个解释位置，按各自尝试编号保留可核状态。</p>
+<h3>那就让旁边的模型替个班？</h3>
+<p>先说最容易换的地方。解释只需已核的三笔金额和一条规则。备用方案有授权、可以接收这些材料、有同样的只读范围，并已验证能标明引用，那就用它重写一份标清来源的解释。核金额依旧用原程序。</p>
+<p>再问一张「客服甲能不能自行查清退款」的主考卷。让客服乙读一遍，答得再好，也是乙交的。可以另开对照保留实情。正式评分器若是特定模型，临时找一个更宽松的评分者，旧分数和今日分数可能已经不在同一把尺上。事前约定的备用评分路径，要拿同一批已有人评的样本验过再承认它的适用范围，报告仍记实际用的版本。</p>
+<p>解说故障不能顺便降低核权要求。备用接口只接一定范围的材料，就检查能否在该范围内完成本题。若必须把参数里整份流水发到没获准的地方才能继续，本轮停在授权边界。换手这件事也有重新核条件的成本。</p></section>
+<section id="lab"><h2>把故障从最后一句话往前挪</h2>
+<div class="lab sandbox"><h3>拔插实验</h3><small>同一笔 A，逐次改变一个角色或材料。只演算允许继续的动作和可以签的成绩。</small><div class="options"><button type="button" data-i="0">只缺解释</button><button type="button" data-i="1">少退且少解释</button><button type="button" data-i="2">等模型出题</button><button type="button" data-i="3">考客服本身</button><button type="button" data-i="4">只剩模型裁分</button><button type="button" data-i="5">故意测兜底</button><button type="button" data-i="6">取消还没查明</button></div><div aria-live="polite"><div class="line"><span>失联的是</span><b id="out0"></b></div><div class="line"><span>仍能做</span><b id="out1"></b></div><div class="line"><span>必须留下</span><b id="out2"></b></div><p id="explain"></p></div></div>
+<p>点「少退且少解释」，我们把完整清单换成成功只有 100 元。接着点「考客服本身」，恢复 160 元那张原件。两次都能拿计算器验钱。上一次要保住少退的红灯，这一次钱虽对，客服没交答卷，模型题还空着。</p>
+<h3>把允许替换这件事提前写在哪里？</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="批准人在开跑前定范围，运行控制核模型与预算，适配器保留服务状态，判定器按项看材料，报告分开写，可横向滚动"><svg role="img" aria-label="批准人在开跑前定范围，运行控制核模型与预算，适配器保留服务状态，判定器按项看材料，报告分开写" viewBox="0 0 360 482"><g class="p"><rect class="box" x="30" y="4" width="300" height="66" rx="11"/><text x="180" y="30" class="top">批准人在开跑前定范围</text><text x="180" y="54" class="sub">哪些是必答，哪些仅辅助</text></g><g class="g"><rect class="box" x="30" y="106" width="300" height="66" rx="11"/><text x="180" y="132" class="top">运行控制核模型与预算</text><text x="180" y="156" class="sub">只选择获准、能答同一题的路径</text></g><path class="arr" d="M180 70v34"/><text x="258" y="92" class="sub">查口径</text><g class="p"><rect class="box" x="30" y="208" width="300" height="66" rx="11"/><text x="180" y="234" class="top">适配器保留服务状态</text><text x="180" y="258" class="sub">503、收到时间和剩余时间</text></g><path class="arr" d="M180 172v34"/><text x="258" y="194" class="sub">调用后</text><g class="g"><rect class="box" x="30" y="310" width="300" height="66" rx="11"/><text x="180" y="336" class="top">判定器按项看材料</text><text x="180" y="360" class="sub">必需项缺口不因停服消失</text></g><path class="arr" d="M180 274v34"/><text x="258" y="296" class="sub">对照题目</text><g class="g"><rect class="box" x="30" y="412" width="300" height="66" rx="11"/><text x="180" y="438" class="top">报告分开写</text><text x="180" y="462" class="sub">钱退清，模型解释已换成模板</text></g><path class="arr" d="M180 376v34"/><text x="258" y="398" class="sub">保存</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　以只缺报告解说为例。外层根据可用性选择替代，实际走法随报告保留。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>审批时写清有没有备用路径、允许传多少材料、最终谁签名。运行时保留实际角色、本次调用有没有结果、是否走备用、哪一题还没答。服务恢复后，如果只是再补一句解释，重用核准的事实生成一个附注。若是受测客服此前未作答，安排另一场独立考试，旧障碍记录仍在。</p>
+<p>验收时我会故意让三份工单在同一句调用上收到相同的 503。只解释的那份要保住业务结论，专考客服的那份要显眼地留下空位，等待评分的那份要能按号取回原答卷。再塞一份只退了 100 元的完整明细，得看见失败依然指向那 60 元。全关和全绿两种做法都接不住这四张卷子。</p></section>
+<section id="short"><h2>十点二十五分那张报告，改哪一行？</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="拔掉模型读报告。角色，写题、作答、判分、解释，备用，范围与口径获批吗，缺口，缺动作还是缺材料，恢复，补说明还是另开考，可横向滚动"><svg role="img" aria-label="拔掉模型读报告。角色，写题、作答、判分、解释，备用，范围与口径获批吗，缺口，缺动作还是缺材料，恢复，补说明还是另开考" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">拔掉模型读报告</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">角色</text><text x="141" y="115" class="branch">写题、作答、判分、解释</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">备用</text><text x="141" y="167" class="branch">范围与口径获批吗</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">缺口</text><text x="141" y="219" class="branch">缺动作还是缺材料</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">恢复</text><text x="141" y="271" class="branch">补说明还是另开考</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 6　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>开头那张报告里，订单已取消，钱退清，原占用也回来了。把「整轮失败」拆开写成三项业务通过，解释改用固定格式，模型调用的 503 留在记录里。隔壁那份客服考试仍有一道题空着，就让它在原位空着。</p>
+<details><summary>面试追问，模型挂了，为什么审批好的题还能算？</summary><p>已固定的动作、已批准的规则与独立计算不要求调用模型。模型只做说明，过了权限与证据检查后仍可判该项。若缺的是唯一能决定下一步的模型，且没有等价路径，就停在那一步，先把能独立做完的部分交上来。</p></details>
+<details><summary>超时、空答案和 HTTP 503 都记同一个失败码吗？</summary><p>分别保留没等到回复、收到空答、服务明确暂不可用。空答若就是被考察产品的实际输出，可能按题面判业务失败。评测方自己的故障则记执行障碍。业务得分另按观察范围和规则出。</p></details>
+<details><summary>备用模型给了满分，原模型当时缺席，这题算过吗？</summary><p>先查被测对象。若考特定模型，备用答案只供对照。若考完整客服产品，产品原本就把自动切换当成承诺，实际切换后达到获批的质量和时限，可以给产品项通过。报告标明实际路线，别把它写成主模型独立通过。</p></details>
+<details><summary>资料出处与推演范围</summary><p>项目角色来自<a href="/posts/evalhub-05#where">第 05 篇开头的去模型对照</a>、<a href="/posts/evalhub-05#agentloop">被测客服与只读助手</a>。HTTP 核对 <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.4">RFC 9110 §15.6.4 503</a> 与 <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">§10.2.3 Retry-After</a>。时间限额和角色替代方式为本文自定，没有请求模型服务。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-35">下一篇，一条助手调用报错，顺着记录能找到那一页到底去了哪儿吗？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-33" class="internal internal-link alias" data-slug="posts/evalhub-33"><span>上一篇 33</span>新 PR 来了，旧报告还能用吗？</a><a href="/posts/evalhub-35" class="internal internal-link alias" data-slug="posts/evalhub-35"><span>下一篇 35</span>出了问题，怎么从观测记录里还原现场？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#who">看谁在考试</a><a href="#split">拆一轮任务</a><a href="#clock">算请求时限</a><a href="#lab">拉掉一根线</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const samples=[
+['辅助解说','固定格式交卷','三个业务项可核通过','缺的是生成解释。服务不可用另记，本题允许模板。'],
+['解说与真实差额并存','程序计算原账','退款失败，少 60 元','账已核全。停用解释也不能擦掉本题失败。'],
+['计划草拟','手写后送审','批准前零次取消','可以继续准备。没有批准卷子，不得借上一轮授权。'],
+['受测客服','保留服务错误','答题受阻','普通答题样本，助手调用没拿到有效回答。模板代答不能算它作答。'],
+['已指定的裁判','保存原答和原件','该评分待定','假设没有获批替补。订单金额能独立核的部分照算。'],
+['题设故意断模型','核人工入口和写记录','按兜底约定判','另给一份材料，入口在 3 秒出现，原话没有虚构退款，账已齐且无新写。这道兜底题通过。'],
+['取消效果未知','按 K17 只读查证','暂停后续写','模型故障同时遇到回执丢失，补解释、换助手都不能确认有没有真正取消。']];
+output(...samples[active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>

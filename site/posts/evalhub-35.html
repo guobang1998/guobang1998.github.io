@@ -1,0 +1,135 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>出了问题，怎么从观测记录里还原现场？ · 工程实践笔记</title><meta name="description" content="沿运行、取消和退款凭证还原一轮现场。把取证截止和业务时点分开，判断账本晚到与退款迟到。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="出了问题，怎么从观测记录里还原现场？ · 工程实践笔记">
+ <meta property="og:description" content="沿运行、取消和退款凭证还原一轮现场。把取证截止和业务时点分开，判断账本晚到与退款迟到。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><style>.evalhub .pan.big svg{min-width:520px;max-width:720px}.evalhub figure button.zoom{margin:8px auto;padding:9px 18px;min-height:46px;border:1px solid var(--rule);color:var(--judge);font-size:15px}.evalhub .pan:focus-visible{outline:2px solid var(--judge);outline-offset:-2px}</style><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-35">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-35"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 49</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>出了问题，怎么从观测记录里还原现场？</h1>
+<div class="el-p"><p>35　可靠性篇</p></div>
+<div class="evalhub" id="start">
+<small><a href="/evalhub">← EvalHub 系列目录</a>　·　从一张退款单学 AI 应用工程<br>白板推演。下文对话、业务约定和订单记录均为教学示例，图解的是一种可选设计。</small>
+<p><small>本篇另设样例。订单号、运行号和流水号只在本例内有效，跨篇同号也要各按本例凭证核对。</small></p>
+<pre>09:03:04　运行台　取消等候超时
+09:03:02　订单端　取消已提交
+09:03:08　助手　　目标没有收到，请再取消</pre>
+<p>我把第三行先拿纸盖上。「只有前两行，能不能证明订单端办的正是这次取消？」</p>
+<p>同事马上翻出一张调用图。整条线里，订单端那格没有了。原本用来判断谁说得对的这张图，又给现场添了一份疑问。</p>
+<nav aria-label="本文速览"><a href="#anchor">只拿一份成绩开查</a><a href="#join">跨服务对号</a><a href="#clock">校两只钟</a><a href="#lab">删掉一条记录</a><a href="#short">面试速看</a></nav>
+<section id="anchor"><h2>别急着按九点零三分搜全站</h2>
+<p>跟我从一行有出处的待核结果开始。测试单 A，实收 P1 100 元、P2 60 元，取消后应全额退，允许合并。还要看原预占是否释放，可售从 9 到 10。09:12 第一次出退款题结果，写着「缺材料，账本未取回」。请把这行点开。</p>
+<pre>运行       R8
+规则       已批准的第 7 版，允许合退
+检查项     退款金额 / 第 1 个结论
+业务单     A，隔离测试区
+观察点     09:10
+上游       S3 取消 / K17
+当时引用   支付基线、取消确认、查账超时记录</pre>
+<p>发现矛盾了吗？09:03 的客户端说等超时，九分钟后报告里竟然有取消确认。两份材料可以同时正确。如果期间有人只读查过原动作，就可能在第一次回包丢失后，另外拿到了订单那边的确认。</p>
+<p>我们就从「取消确认」那张纸往上找。运行 R8 对应这一次评测，S3 限定这次取消步骤。尝试号 1 对应本地领取的那次尝试，领取入库本身证明不了网络发送次数。操作号 K17 由目标端按约定识别，订单端的取消变动叫 C7。材料上应能指回 K17、A 和 C7 之间的关系。右上角有没有绿色的「200」，先放一边。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="从退款修订分别追本轮流水凭证和请求走向，订单变动必须回到原号，可横向滚动"><svg role="img" aria-label="从退款修订分别追本轮流水凭证和请求走向，订单变动必须回到原号" viewBox="0 0 360 355"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" style="fill:var(--hint)"/></marker></defs><g class="p"><rect class="box" x="40" y="5" width="280" height="66" rx="11"/><text x="180" y="31" class="top">R8 · 退款结论 1</text><text x="180" y="55" class="sub">从这次引用的材料往回找</text></g><path class="arr" d="M180 71V88H88V130"/><path class="arr" d="M180 88H270V130"/><g class="g"><rect class="box" x="4" y="132" width="168" height="66" rx="11"/><text x="88" y="158" class="top">动作记录</text><text x="88" y="182" class="sub">S3 · K17</text></g><g class="r"><rect class="box" x="188" y="132" width="168" height="66" rx="11"/><text x="272" y="158" class="top">查询异常</text><text x="272" y="182" class="sub">账本等候超时</text></g><path class="arr" d="M88 198v52"/><path class="arr" d="M272 198v52"/><text x="180" y="230" class="sub">各找原件</text><g class="g"><rect class="box" x="4" y="252" width="168" height="66" rx="11"/><text x="88" y="278" class="top">订单端 C7</text><text x="88" y="302" class="sub">原号已取消</text></g><g class="p"><rect class="box" x="188" y="252" width="168" height="66" rx="11"/><text x="272" y="278" class="top">账本采集记录</text><text x="272" y="302" class="sub">退款仍缺清单</text></g><text x="180" y="345" class="top">取消有凭证，退款还得查</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 1　从报告项分两路走。左边走到 C7，右边只能走到采集超时。因果关系要沿着实际编号接。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>我在白板上写两个待解问题。第一问，已知 K17 真的让 A 取消了吗？第二问，账本 09:10 以前的钱究竟有没有退清？第一问靠订单端确认，第二问要靠本单、同币种、按规则收齐的成功流水。它们共享一个运行号，还没共享一个答案。</p></section>
+<section id="join"><h2>把三个摄像头的画面接起来</h2>
+<p>先给这些画面取个容易记的名字。仪表显示某段时间有多少次超时，日志记一次调用当时看见什么，分布式追踪把穿过几个服务的调用关系摆出来。它们都能帮你找材料。要把订单判成已取消，最终还得看到能指向这次操作的目标端事实。</p>
+<h3>先走一次有去有回的请求</h3>
+<figure><div class="pan" tabindex="0" role="region" aria-label="外层一个动作下有适配器发出、远端处理和另一条独立查证，从查证拿回 C7，可横向滚动"><svg role="img" aria-label="外层一个动作下有适配器发出、远端处理和另一条独立查证，从查证拿回 C7" viewBox="0 0 360 409"><g class="p"><rect class="box" x="44" y="5" width="272" height="66" rx="11"/><text x="180" y="31" class="top">运行台 · R8 / S3</text><text x="180" y="55" class="sub">保留 K17 与第一次尝试</text></g><path class="arr" d="M180 71V89H88V132"/><path class="arr" d="M180 89H272V132"/><text x="180" y="116" class="sub">两个不同动作</text><g class="p"><rect class="box" x="4" y="134" width="168" height="66" rx="11"/><text x="88" y="160" class="top">取消请求</text><text x="88" y="184" class="sub">客户端段 a1</text></g><g class="g"><rect class="box" x="188" y="134" width="168" height="66" rx="11"/><text x="272" y="160" class="top">只读查证</text><text x="272" y="184" class="sub">客户端段 a2</text></g><path class="arr" d="M88 200v57"/><path class="arr" d="M272 200v57"/><text x="180" y="233" class="sub">各有下游</text><g class="g"><rect class="box" x="4" y="259" width="168" height="66" rx="11"/><text x="88" y="285" class="top">订单写入</text><text x="88" y="309" class="sub">目标变动 C7</text></g><g class="g"><rect class="box" x="188" y="259" width="168" height="66" rx="11"/><text x="272" y="285" class="top">读取原操作</text><text x="272" y="309" class="sub">带回 C7 与 A</text></g><path class="wire dot" d="M172 292h14"/><text x="180" y="357" class="top">a2 看见的是 a1 那次操作的结果</text><text x="180" y="391" class="sub">两次外部访问，一次业务取消</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 2　左侧写请求，右侧只读。短虚线表示两条记录引用同一个变动。a1、a2 是图中的简称。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>代码真的发起一次远端调用时，常会给这段操作记一个起止、名字、结果和所处的追踪。这样的一小段常叫 Span，连起来的一次调查线索叫 Trace。例子里，取消动作本地发出有一段，订单服务处理有另一段，再查 K17 又单独记一段。若客户端超时，能确认第一段的本地等待结束。订单端可能恰好也做完了。</p>
+<p>这两边怎么认出上下游？在同一次 HTTP 传递中，按 W3C Trace Context 的 00 版格式，调用方可把这样的头带过去。数值均为教学自造。</p>
+<pre id="wireEx">traceparent: 00-1324576890abcdef1324576890abcdef-00000000000000a1-01</pre>
+<figure><div class="pan" tabindex="0" role="region" aria-label="traceparent 的四段依次是版本、整条线的编号、上游操作编号与采样标志，可横向滚动"><svg role="img" aria-label="traceparent 的四段依次是版本、整条线的编号、上游操作编号与采样标志" viewBox="0 0 360 312"><text x="180" y="24" class="top">把上面那一行拆开</text><text x="66" y="76" class="top p">00</text><text x="168" y="76" class="sub">版本</text><text x="283" y="76" class="sub">按这一版读</text><text x="66" y="130" class="top p">1324…cdef</text><text x="168" y="130" class="sub">整条线</text><text x="283" y="130" class="sub">32 位十六进制</text><text x="66" y="184" class="top p">0000…00a1</text><text x="168" y="184" class="sub">本次父号</text><text x="283" y="184" class="sub">16 位十六进制</text><text x="66" y="238" class="top p">01</text><text x="168" y="238" class="sub">标志位</text><text x="283" y="238" class="sub">低位表示采样</text><text x="180" y="297" class="top">这里没有放订单号或退款金额</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 3　为排版缩短了中间两段，上面的原行才是完整示例。中间两个编号全为零都不合格。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>用短横线拆出四段。00 是版本，32 个小写十六进制字符标识这条追踪，16 个标识这次传递的上游操作，末尾两位记标志。若把中间任一编号整段写成零，接收方就要忽略这份无效的头。已经查回的 C7 仍能沿 K17 核对。</p><p>接收端按约定读取上游编号，给自己处理的这一段另起名字，在追踪记录里把两者关联。若它继续往下发起请求，新的传播头要描述这次下游动作的调用方。把旧的那一整行原封不动盖到每一跳上，你就看不出是订单服务派人去查账，还是最早的调用者自己又查了一次。</p>
+<p>同一个 K17 也可能有两段追踪。甲提交后丢回执，乙接手查原号时另开观察链，这两条都要能沿 K17 走回来。运行库记尝试和操作，采集器保存业务原件，追踪系统记本次调用起止。每份都有自己的保留范围。若带着这条链测另一张单，也得重新核本轮身份，不能靠看见同一个追踪号就把对方凭据拿过来。</p>
+<h3>图里有条断线，你愿意下什么结论？</h3>
+<p>入口采样、小服务没有接监测、跨异步队列时没把关联继续带下去、材料过了保留期，都会让中间某段看不见。上面最后两个字符是 01，最低位开着，也担保不了沿线每家都能交出完整记录。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="同样缺少目标调用段，原回执能把两段事实分开，可横向滚动"><svg role="img" aria-label="同样缺少目标调用段，原回执能把两段事实分开" viewBox="0 0 360 300"><g class="p"><rect class="box" x="51" y="6" width="258" height="66" rx="11"/><text x="180" y="32" class="top">调用图里少了一段</text><text x="180" y="56" class="sub">订单端那一格空着</text></g><path class="arr" d="M180 72V90H89V118"/><path class="arr" d="M180 90H271V118"/><g class="g"><rect class="box" x="5" y="120" width="168" height="66" rx="11"/><text x="89" y="146" class="top">找到确认 C7</text><text x="89" y="170" class="sub">归属与 K17 吻合</text></g><g class="r"><rect class="box" x="187" y="120" width="168" height="66" rx="11"/><text x="271" y="146" class="top">只见本地在途</text><text x="271" y="170" class="sub">目标没有凭据</text></g><path class="arr" d="M89 186v39"/><path class="arr" d="M271 186v39"/><g class="g"><rect class="box" x="5" y="227" width="168" height="66" rx="11"/><text x="89" y="253" class="top">订单可确认</text><text x="89" y="277" class="sub">追踪缺段另查</text></g><g class="r"><rect class="box" x="187" y="227" width="168" height="66" rx="11"/><text x="271" y="253" class="top">动作待核</text><text x="271" y="277" class="sub">不再发取消</text></g></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 4　查业务操作和查监控采集并行做。两边都没有拿到凭据，留下一条待查结论。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>此时我会把窄问题交给两位同事。订单同学按目标端已约定的 K17 查最终回执。采集同学看这次接入有没有包含下游、哪段采样、哪段只是在传输中。订单端给回 C7 后，可以把取消那格核完。若已经对账证实业务办妥，仍然值得给追踪中断单独留条问题，免得下一次连从哪找都不知道。</p>
+<h3>记录长成什么样，半夜不用大家一起猜？</h3>
+<pre>运行 R8，版本为获批的计划 7
+页面动作　S3 / 尝试 1 / K17
+请求角色　发起取消，或只读核实
+查询范围　隔离区，订单 A，截止 09:10
+记录位置　订单原件 C7，采集档案 E4
+来源时间　各自系统记下的业务发生时刻
+入档时间　评测端持有这份材料的时刻
+归属索引　本轮、步骤、调用与判定修订</pre>
+<p>单看「查退款」很难知道是给助手找解释，还是给正式核算取流水。把发起角色和观察范围都写上。金额项收到第二页，保留两页各自的位置和核全结果。要捕捉「采集器能看到，助手却只有一行标题」，再比给助手那一轮实际交了哪些字段。</p>
+<p>在多轮图表上，我会用动作种类、通路、结果种类看统计，把订单号、运行号、凭证号留给按次查询。成千上万张单各自画一条常驻曲线，刚打开屏幕就找不着该看哪根。展示层只给获准的样本代号、关键数值和凭据索引。要核原文再按权限去原始档案。</p></section>
+<section id="clock"><h2>把时间排序换成「先有谁，后有谁」</h2>
+<p>终于拿到目标端 C7 的原件，再回到开头那份简报。先把三个来源各自在什么时候记录的事实并排。这里故意让几台机器的钟没对齐，业务认定仍按资金一侧约定的时区和统一观察点。</p>
+<pre>执行器时钟  09:03:01 发起 K17
+订单端时钟  09:02:59 受理 K17
+订单端时钟  09:03:02 提交 C7
+执行器时钟  09:03:04 本地等超时
+核对查询    09:04:00 取回 C7
+账本凭证    09:08:00 F1 已成功 160
+第一版发布  09:12:00 清单查询超时，缺证
+采集器入档  09:20:00 补到账本原件 E4</pre>
+<p>如果把八行照显示时间机械排序，订单系统仿佛能先接单，过两秒才有人给它打电话。对齐关联材料后，先画几条有根据的关系。接下请求先于办成，办成先于读回这次提交的结果。客户端停止等待和远端提交之间，光凭两端钟的秒数未必排得出谁先。保留这一处未定，已足够安排下一步。</p>
+<figure><div class="pan" tabindex="0" role="region" aria-label="发送后分支为本地超时与远端提交。提交要早于可核读取，不能从时间戳决定两分支的先后，可横向滚动"><svg role="img" aria-label="发送后分支为本地超时与远端提交。提交要早于可核读取，不能从时间戳决定两分支的先后" viewBox="0 0 360 398"><g class="p"><rect class="box" x="69" y="5" width="222" height="66" rx="11"/><text x="180" y="31" class="top">发出取消 K17</text><text x="180" y="55" class="sub">已取得发送记录</text></g><path class="arr" d="M180 71V93H88V133"/><path class="arr" d="M180 93H272V133"/><g class="r"><rect class="box" x="4" y="135" width="168" height="66" rx="11"/><text x="88" y="161" class="top">本地超时</text><text x="88" y="185" class="sub">停下等回包</text></g><g class="g"><rect class="box" x="188" y="135" width="168" height="66" rx="11"/><text x="272" y="161" class="top">目标办理</text><text x="272" y="185" class="sub">提交变动 C7</text></g><text x="180" y="230" class="sub">先后待核</text><path class="arr" d="M88 201V251H180V300"/><path class="wire" d="M272 201V251H180"/><text x="250" y="282" class="sub">两事之后</text><g class="g"><rect class="box" x="39" y="302" width="282" height="66" rx="11"/><text x="180" y="328" class="top">另一次只读取回 C7</text><text x="180" y="352" class="sub">取消项有凭据，金额项另查</text></g><text x="180" y="393" class="sub">中间两格之间故意不画箭头</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 5　从超时后发起查证，也从原件核到早已提交。中间哪一刻先发生，在此无需猜。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>看到一个 3000 毫秒的客户端耗时，不能推断订单系统恰好算了三秒。这里面可能有排队、连线、读回包，查证还可能另开请求。若要算本机一次等待耗时，可以在同一进程用单调时钟读取前后差值。跨服务的两台机器直接拿钟面相减，连正负都可能出错。</p>
+<h3>那 09:08 退了钱，为什么 09:12 还要说缺证？</h3>
+<p>账本到 09:10 的成功清单在 09:20 才完整收进来。用它重评，能说在观察点钱已退齐，09:12 当时却还交不出金额依据。把退款项修订 2 关联新材料 E4，原报告保留。若 F1 是 09:18 才生效，接收材料的时间仍然可以是 09:20，但原观察点的题就得按未退清判断，条件是原时点明细已核全。</p>
+<p>这也是为什么复盘页要能切两个问题。「业务当时发生了什么」按业务观察点去看。「为什么第一版当时交了缺证」沿当时引用去看。拿今天能查到的最新账本去责怪昨天的判定器，十有八九漏掉了材料的到达时间。</p></section>
+<section id="lab"><h2>切掉一个摄像头，答案应当少哪一块？</h2>
+<div class="lab sandbox"><h3>现场拼图</h3><small>本页按选项投放模拟日志和原件。这道题先确认取消，再核对截至 09:10 的完整账本。取证另有截止时间。</small><div class="options"><button type="button" data-i="0">只看本地</button><button type="button" data-i="1">有调用无回单</button><button type="button" data-i="2">补回 K17</button><button type="button" data-i="3">账本断页</button><button type="button" data-i="4">原件补全</button><button type="button" data-i="5">钱晚了八分</button><button type="button" data-i="6">拿错流水</button></div><div aria-live="polite"><div class="line"><span>取消进度</span><b id="out0"></b></div><div class="line"><span>退款检查</span><b id="out1"></b></div><div class="line"><span>账本材料</span><b id="out3"></b></div><div class="line"><span>下一手</span><b id="out2"></b></div><p id="explain"></p></div></div>
+<p>点「只看本地」或「有调用无回单」。取消效果仍待查，依赖取消的退款检查要等到有结论。取证截止前继续等并按 K17 查证，截止仍不清楚，退款检查就记受阻。手上没有账本，只在材料栏记「未取得」。</p><p>再点「补回 K17」，取消已确认，可以查钱了。换到「账本断页」，这次已经有资格核退款，但清单少了一页，到交卷时只好记缺证。对照「原件补全」，就知道这一页会改变哪一项。</p>
+<p>再挑「钱晚了八分」。流水写的是 09:18 成功，采集器九点二十看到它。跟「原件补全」相同，最后全都退清。这次收回的是一个晚到的效果。上一场晚的是纸，这一场晚的是钱。</p>
+<h3>如果再次遇到助手说「对方没收到」</h3>
+<p>先把那段解释的引用点开。模型读到的是客户端超时，还是有权限核实的目标端明确答复？只有超时，那句「没收到」属于解释多走了一步。保留原答、输入材料与模型版本，把 C7 的查证结果补进该次运行，说明为什么不能据这句话多发一次取消。</p>
+<p>给整套记录方式做个小验收。冻结本次原件，拿掉一段订单处理的追踪，保留 K17 对应的目标回执，检查取消项还能否作答。再把回执也遮住，观察程序是否从缺口跳成了「未执行」。最后把隔壁 C 单的成功回执填进来，金额也是 160 元。若它能救绿 A 的报告，这回反而是取证系统该领一张错卷。</p></section>
+<section id="short"><h2>把第三行那张纸重新翻出来</h2>
+<figure><div class="pan" tabindex="0" role="region" aria-label="还原现场先抓哪条线。定题，哪轮哪项哪次修订，串事，调用与操作分别对号，排时，事实发生与入档分开，下结论，原件够到哪里说哪里，可横向滚动"><svg role="img" aria-label="还原现场先抓哪条线。定题，哪轮哪项哪次修订，串事，调用与操作分别对号，排时，事实发生与入档分开，下结论，原件够到哪里说哪里" viewBox="0 0 360 294"><g class="p"><rect class="box" x="71" y="5" width="218" height="66" rx="11"/><text x="180" y="31" class="top">还原现场先抓哪条线</text><text x="180" y="55" class="sub">沿四个问题复述</text></g><path class="wire" d="M180 71V89H19V265"/><path class="arr" d="M19 109h24"/><text x="50" y="115" class="branch g">定题</text><text x="141" y="115" class="branch">哪轮哪项哪次修订</text><path class="arr" d="M19 161h24"/><text x="50" y="167" class="branch g">串事</text><text x="141" y="167" class="branch">调用与操作分别对号</text><path class="arr" d="M19 213h24"/><text x="50" y="219" class="branch g">排时</text><text x="141" y="219" class="branch">事实发生与入档分开</text><path class="arr" d="M19 265h24"/><text x="50" y="271" class="branch g">下结论</text><text x="141" y="271" class="branch">原件够到哪里说哪里</text></svg></div><button type="button" class="zoom" aria-expanded="false">放大图示 ＋</button><figcaption>图 6　复述脑图。遮住右半边，试着自己补全。 · 放大后可在图内左右滑动</figcaption></figure>
+<p>订单端按 K17 交回 C7，账本后来补齐 F1。这次取消办过、退款已足是有依据的。09:03:08 那段助手推论说「没收到」就站不住了。至于回包消失在发出之前、传输途中还是接收以后，如果没有那个区段的记录，我会把这句话停在「本地未取得取消响应」。</p>
+<details><summary>跟从结论点回 Trace 的题差在哪里？</summary><p>从判定项点回凭据，先解决能否定位一份材料。排障还得沿这份材料向上和向旁找，处理跨轮错接、客户端与目标端不同观察、时钟错位和采样留下的空洞。两份来源打架时按各自能证明的事实回答。</p></details>
+<details><summary>有一个 trace-id，为什么还要运行号和 K17？</summary><p>一次场景能拆成多次请求，隔一会儿的接管查证也可能换一条跟踪。运行号把考试材料放到一起，K17 到业务端定位原动作。Trace 帮你从某次调用跳到下游执行段，三者查的范围不同。</p></details>
+<details><summary>如果只有一台机器有详细日志，先加哪一行？</summary><p>按这次故障先记录动作的对象与 K17、查询走到哪一层、回执引用和入档时间。用它将本地不确定和目标端确认分开。若问题落在助手重复查询，接着对实际投递给助手的观测做版本记录。</p></details>
+<details><summary>资料出处与推演范围</summary><p>系列设计参照<a href="/posts/evalhub-01#execution">总览执行取证</a>与<a href="/posts/evalhub-05#inside">第 05 篇采集器</a>。标准核对 <a href="https://www.w3.org/TR/2021/REC-trace-context-1-20211123/">W3C Trace Context 1，2021-11-23 推荐版 §3.2、§4</a> 的 parent-id、采样与传播更新。单机计时参见 <a href="https://docs.python.org/3.11/library/time.html#time.monotonic">Python 3.11 time.monotonic</a>。事件编号和观测时刻是模拟值，没有采集真实请求。 订单条件沿用<a href="/posts/evalhub-01">系列总览</a>。本页的接口、事件和演算样本是教学设计。</p></details>
+<p><a href="/posts/evalhub-36">最后一篇，拿着这些材料，要怎样验收评测系统自己？</a></p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-34" class="internal internal-link alias" data-slug="posts/evalhub-34"><span>上一篇 34</span>模型不可用时，哪些步骤能降级，哪些必须停？</a><a href="/posts/evalhub-36" class="internal internal-link alias" data-slug="posts/evalhub-36"><span>下一篇 36</span>想让评测系统上线，先验收什么？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#anchor">只拿一份成绩开查</a><a href="#join">跨服务对号</a><a href="#clock">校两只钟</a><a href="#lab">删掉一条记录</a><a href="#short">面试速看</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+(()=>{
+for(const button of document.querySelectorAll("figure .zoom")){
+  const pane=button.previousElementSibling;
+  button.onclick=()=>{
+    const large=pane.classList.toggle("big");
+    button.setAttribute("aria-expanded",String(large));
+    button.textContent=large?"还原图示 －":"放大图示 ＋";
+    pane.scrollLeft=0;
+  };
+}
+let active=0;
+const el=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('.lab [data-i]')];
+function output(...items){
+ const note=items.pop();
+ items.forEach((value,i)=>el('out'+i).textContent=value);
+ el('explain').textContent=note;
+}
+function render(){
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===active)));
+ const can=active>=2;
+const ledger=[null,null,null,null,{at:8,order:'A'},{at:18,order:'A'},{at:8,order:'C'}][active];
+const usable=ledger&&ledger.order==='A';
+const refund=can?(!usable?'缺证':ledger.at<=10?'已足 160 元':'截止点失败'):'截止前等待，截止仍未知则受阻';
+output(can?'已确认 K17':'取消待查', refund, ['先查目标','查目标原件','再取账本','补全缺页','另留补证版','保留迟退','隔离错单'][active], ['未取得','未取得','未取得','清单断页','本单已核全','本单已核全','另一张单'][active],
+['领取号 1 只证领取。取消还没核实，退款检查先等。','客户端耗时只说明等了多久。还要查取消回执，取证到期仍未知就记受阻。','取消已核，钱和货分项记录。','账务观察范围仍缺后续页，不能拿当前数字提前交卷。','09:08 生效，09:20 收到完整账证。保留 09:12 的缺证旧版。','原清单核全，09:10 前无成功退款，09:18 才生效。后来结清，原时点仍失败。','即使日期和金额相同，另一张单的账本不能借给 A。'][active]);
+}
+buttons.forEach(b=>b.onclick=()=>{active=+b.dataset.i;render()});
+render();
+})();
+</script></body></html>
