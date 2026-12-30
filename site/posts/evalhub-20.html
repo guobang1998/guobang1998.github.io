@@ -1,0 +1,123 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>产品文档和会议纪要打架，谁说了算？ · 工程实践笔记</title><meta name="description" content="把合并退款和分摊明细分开。对照四种纪要和生效条件，判断哪一条能用于当天的订单。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="产品文档和会议纪要打架，谁说了算？ · 工程实践笔记">
+ <meta property="og:description" content="把合并退款和分摊明细分开。对照四种纪要和生效条件，判断哪一条能用于当天的订单。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-20">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-20"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 35</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>产品文档和会议纪要打架，谁说了算？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　20 把一句需求变成可执行的约定</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>下午四点，有人把一份 15:52 更新的会议纪要发进评审。</p>
+<blockquote><p>「两笔付款，要能一笔一笔对得上。退款必须逐笔。」</p></blockquote>
+<p>产品手册刚好也打开着，修订日期是上星期。里面写了四个字，「允许合退」。</p>
+<p>值班同学选了较新的那份。片刻之后，上午通过的订单 A 红了。更奇怪的是，上午那份原始账单还好好地放在桌上，金额一分没动。</p><nav aria-label="本文速览"><a href="#s0">先批一条规则</a><a href="#s1">还原两份原话</a><a href="#s2">把时针拨到零点</a><a href="#s3">面试复述</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">从只有一张纸开始</div><h2>写验收标准时，「全退」两个字够用吗？</h2>
+
+<p>先把会议纪要放一边。订单 A 在测试环境付过两次，100 元和 60 元。第 7 版计划允许 R8 在第三步 S3 取消普通单，按成功合计验收，允许合并。操作 K17 已成功，最终账本里是一笔成功的 160 元，净收为零，独立库存从 9 补回 10。</p>
+<p>如果现在让两个人各写一行期望，一位写「成功退款合计等于实付」，另一位写「每一笔付款必须有一笔对应的退款」。把 A 推过去，前一位判过，后一位判错。两个人都没有算错。一个人拿金额当条件，另一个人额外加了笔数和对应关系。</p>
+<p>把手册里那句「允许合退」拿回来。本篇假设它来自负责普通单退款政策的人已确认的条款，且支付已结清、无手续费、无其他调账。这下一句业务约定就能写成三件可执行的事。</p>
+<pre>场景    普通单，取消前已成功支付
+观察    约定结算点，清单已核对完整
+金额    成功退款合计（分）= 实付（分）
+方式    允许合并，不要求两张到账凭证
+另查    账务净收、订单状态和库存</pre>
+<p>明细留存呢？可以要求系统保留两条支付的分摊依据，比如 100 元归到第一次支付、60 元归到第二次。明细能供人复查和向客户分两次打钱，分别由不同材料证明。把这两件事写在同一个「逐笔」里，后来的人一定要猜一次。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 401" role="img" aria-label="图 1　举一张既能逐笔核对、又只退一次的单。若双方都接受这张单，两句话也许根本没有冲突。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">把两笔支付摊在桌上</text><text class="sub" x="190" y="58">100 元、60 元，实付 160 元</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="p"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">问能否核账</text><text class="sub" x="91" y="165">追两笔分摊依据</text></g><g class="p"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">问退了几笔</text><text class="sub" x="289" y="165">查成功退款流水</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">分摊可以两条</text><text class="sub" x="91" y="268">各自找到原支付</text></g><g class="g"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">到账可以一笔</text><text class="sub" x="289" y="268">成功合计 160 元</text></g><path class="arr" d="M91 285v16H190v20"/><path class="wire" d="M289 285v16H190"/><g class="g"><rect class="box" x="18" y="321" rx="10" width="344" height="69"/><text class="top" x="190" y="348">负责人确认各自的要求</text><text class="sub" x="190" y="373">明细与笔数可以同时成立</text></g></svg></div><figcaption>图 1　举一张既能逐笔核对、又只退一次的单。若双方都接受这张单，两句话也许根本没有冲突。</figcaption></figure>
+<p>现在可以去开会了。我会把这张 A 单摆在桌上，只问一句：「账上两条分摊都能追到，各自的原支付也能查，只给顾客退一笔 160。你会拦这张单吗？」说「不会」的人，和刚才写「允许合退」的人可能是同一个意思。</p>
+<p>那就请记录人改清楚原话，留好确认版本。如果对方坚持「顾客必须真的收到两笔」，两边终于对同一张单、同一种可观察结果说出了互相排斥的要求。接下来的工作才叫解决冲突。</p></section><section id="s1"><div class="tag">冲突到了谁的桌上</div><h2>把文件名和修改时间遮住，还剩哪些决定能做？</h2>
+
+<p>先试个各家都会想到的办法。给资料按类型排队，产品手册排最前，会议纪要排第二，两边矛盾时优先手册。用开头的例子试一次，A 就能过，省了找人。</p>
+<p>第二天再来一份纪要。被正式授权的业务负责人已在约定的决策入口签署变更，明确从下月起对某渠道逐笔退，写清取代手册哪一段和实施日期，纪要附上可核实的决定编号。手册的排版要等周五才更新。下月到了，还照旧文档验吗？</p>
+<p>这里要找到纪要指向的决定原件。反过来，一份昨天才编辑过的手册也可能只修正了错别字。谁打字快、哪个文件看起来更正式，都不能替我们回答「谁获准改变这个业务要求」。</p>
+<h3>给每份材料补齐一张窄纸条</h3>
+<pre>手册条款 P7
+  对象    普通支付，取消后退款
+  约束    合并允许
+  发布    负责人已确认，有效
+  出处    手册第 4 节 / 固定修订
+
+会议记录 M2
+  对象    待核，可能只指指定渠道
+  约束    必须逐笔，原话见第 6 项
+  状态    讨论稿，未附生效决定
+  时间    15:52 修改</pre>
+<p>先把对象补完整。M2 若说的是专有通道，A 没用这个通道，留着它给另一个业务问题就够了。M2 若恰好就是 A 的问题，继续找授权范围、决定状态、何时生效、是否明确替换 P7。没有权限确认这件事的人写了十页会议总结，也只增加了十页线索。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 438" role="img" aria-label="图 2　沿右路遇到真冲突，保留两份材料交有权的人。横箭头只在收到明确决定后才走。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">资料服务保存两份原话</text><text class="sub" x="190" y="58">保留章节、修订、原句和适用条件</text></g><path class="arr" d="M190 75v34"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">把同一张 A 单交给两份材料</text><text class="sub" x="190" y="161">同一渠道、同一时点、同一判法吗？</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">可同时成立</text><text class="sub" x="91" y="268">分开记录两个要求</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">同题答案相反</text><text class="sub" x="289" y="268">核授权、替代、生效</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">负责人确认口径</text><text class="sub" x="91" y="371">记录可用决定</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">两份仍都有效</text><text class="sub" x="289" y="371">暂停这条，交裁决</text></g><path class="arr" d="M204 354H176"/></svg></div><figcaption>图 2　沿右路遇到真冲突，保留两份材料交有权的人。横箭头只在收到明确决定后才走。</figcaption></figure>
+<p>原稿未改时，已经跑完的 R8 还能不能照第 7 版解释？可以。它保存的是当时实际采用的规则和证据。现在要新建一份计划，若两份同等有效的决定在同一个时段要求相反，就先挂起这项批准。涉及能否取消的冲突要挡在执行前；只涉及退款形态的争议，在环境、取证目的与动作已有独立批准时，可以先只读整理已有材料。</p>
+<p>若两边争的是「是否必须逐笔」，而都同意必须全额退，金额的 160 和 160 仍能比较。把报告写成「总额满足，逐笔要求待确认」。若新计划要求把两项都确认后才能整体验收，这份报告还不能签过。不要逼选边的人顺带把已经清楚的总额再吵一遍。</p>
+<h3>真的要找人，该让他看多长的一段话？</h3>
+<p>我给负责此范围的决策人发一张白板草稿。上面有 P7 和 M2 的原件入口，一张单笔合退的 A，一张分成 100 和 60 两笔退的对照，还有一张只退 100 的缺陷单。请他在三行上各画一次判断，再写明适用渠道、生效依据和旧轮怎么解释。</p>
+<pre>                 合计规则    严格逐笔
+合并退 160           过          不过
+分别退 100、60       过          可过
+完整终账仅退 100     不过        不过</pre>
+<p>第二行为什么只写「可过」？还要看这两笔是否分别回到了对应的支付来源。假设有两张回执，100 和 60 都回到了第一条支付，笔数恰好相等，按逐笔对应仍然有问题。问清「一一对应」四个字，工程师接下来才知道是否要拿原支付标识。</p></section><section id="s2"><div class="tag">拨一下日历</div><h2>同一份正式决定，今天解释和明天执行为什么可以不同？</h2>
+
+<p>假设我们去追问，4 月 30 日下午拿到一份已批准的新决定。普通渠道保持合并允许。其中一个渠道从 5 月 1 日零点起，针对新提交的取消要求逐笔原路退，批准号 D8，明确替换那部分范围的旧约定。为了看清边界，本节把 A 作为这个渠道的隔离对照，两次各自使用重置好的隔离样本。日期按同一业务时区取值。</p>
+<pre>时点按取消在订单端的提交日计算
+
+4 月 30 日 23:59   适用原约定
+5 月  1 日 00:00   适用 D8
+5 月  1 日 00:03   一笔 160 元到账</pre>
+<p>如果前一秒提交取消，过了零点才收到退款，按上面约定仍可合并。要是把查询时刻代进生效日期，值班人在午夜两侧刷新同一张卡，原来没动过的动作突然换了一道考题。若业务要求按付款日计算，就得把提问和取数一起改成付款日。哪一个时钟作准，最好直接写在决定上。</p>
+<p>还有计划先批准、实际取消在零点以后的情况。第 7 版原来预定只考旧约定，临到执行，当前样本已经跨过适用边界。对于还没写入的测试，先重核计划适用性，不能借旧批准跑一张已经换了规则的单子。重新拿到批准的计划，再准备新的运行。已取消的单子保留操作事实，等核对适用规则后再作解释。</p><div class="lab sandbox"><h3>把会议决定换一处，下一步怎么走？</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">只有讨论稿</button><button type="button" aria-pressed="false" data-i="1">纪要说的是分摊</button><button type="button" aria-pressed="false" data-i="2">同范围两份生效</button><button type="button" aria-pressed="false" data-i="3">明确从明天起</button></div><div aria-live="polite"><div class="line"><span>现有依据</span><b>P7 有效，M2 未批准</b></div><div class="line"><span>本题安排</span><b>按 P7 解释</b></div><p>讨论建议保留给下轮负责人。新鲜的编辑时间没有改变 R8 的规则。</p></div><script type="application/json">[["只有讨论稿","P7 有效，M2 未批准","按 P7 解释","讨论建议保留给下轮负责人。新鲜的编辑时间没有改变 R8 的规则。"],["纪要说的是分摊","留两份明细，可合退","两项分开核对","要验分摊需另查分摊来源。仅一条到账记录无法回答材料留存情况。"],["同范围两份生效","合退许可与逐笔要求冲突","暂停方式判定","授权有效又没有替代关系。保留金额结果，请负责人用 A 单确认。"],["明确从明天起","按取消提交日生效","已提交的旧轮保留","若是明天才会执行的新操作，先看原计划是否仍适用。"]]</script></div>
+<h3>人已经定了，数据库能帮忙挡哪一种错？</h3>
+<p>假设一天内不会换两版，同一业务空间把渠道、场景、断言及适用条件规范成一个确定的 <code>scope_id</code>。一张工作表只放当前采纳的生效安排，决策原件和历史计划另存。用左闭右开区间表示一版规则管哪几天。比如旧版到 5 月 1 日止，恰好把这一天留给新版。</p>
+<pre>-- PostgreSQL 17，假设已具备 btree_gist
+CREATE TABLE active_rule (
+  scope_id bigint NOT NULL,
+  decision_id text NOT NULL,
+  valid_days daterange NOT NULL,
+  CHECK (NOT isempty(valid_days)),
+  EXCLUDE USING gist (
+    scope_id WITH =,
+    valid_days WITH &amp;&amp;
+  )
+);</pre>
+<p>这里的 <code>&amp;&amp;</code> 问两个日期范围有没有交集。若同时满足同一个适用编号、有效期有交集，数据库会拒绝重叠。旧区间 <code>[2026-04-01,2026-05-01)</code> 和新区间 <code>[2026-05-01,2026-06-01)</code> 能相邻存放。把第二条往前挪到 4 月 30 日，就抢了一天。</p>
+<p>起初我只想给每个编号加一个唯一约束，结果一个范围连下个月的决定都存不下。改成起始日唯一，今天开始和明天开始的两条长期约定又可以在后天一起管同一件事。要防的是相交，用区间就很直观。</p>
+<p>它也有管不到的地方。「全部普通渠道」编号 10 和「普通渠道中的甲」编号 11，在人眼里有交集，在 <code>scope_id</code> 的等号两侧却完全不同。这个教学表要求发布前先把大范围拆到明确、互斥的适用单元。遇到新的渠道分类，先查原来的「全部」究竟包不包括它。无法枚举的条件靠案例推演和审核补足。</p>
+<p>把时间再往后挪一步。如果两版中间漏了一天，这个约束仍然完全满意。读取时用 <code>valid_days @&gt; $1::date</code> 加范围编号核对唯一有效决定。零行就写明规则缺口。若同一天还要分中午前后，就该保存带时区的时刻范围，不能指望日历字段装下那几个小时。</p>
+<h3>原报告怎么留，产品纠正错字后怎么解释？</h3>
+<p>给 R8 保留第 7 版快照、原句、决定来源、适用时刻和当时用的判定条件。今天有人纠正当时抄反的一句话，先核对她有没有追溯纠正的权限，影响哪些历史运行。若确认需要按纠正后的口径再算，另出一份修订，写明用了哪些旧证据、改了哪项条件。没采原支付对应关系，就会缺证，不能靠公式补一张流水。</p>
+<p>原件里还有一句「下月再看一次」。它也许只是一次复议约定。要是把所有出现过的五月一日都当成生效日，提醒讨论的日子被程序悄悄做成了业务开关。存材料时，把编辑时刻、决定作出时刻和业务起算事件三个字段写开，排查时就问得出来。</p></section><section id="s3"><div class="tag">把争论带回那一笔 160</div><h2>谁说了算，怎样才算真说清？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">同题吗</text><text class="sub" x="150" y="54">普通单、同渠道、同时点</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">同义吗</text><text class="sub" x="150" y="130">分摊明细与实际到账</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">谁能定</text><text class="sub" x="150" y="206">核实负责人和生效决定</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">定完呢</text><text class="sub" x="150" y="282">锁进计划，保留旧依据</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">分歧</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>读到「逐笔」，先把能逐笔对账也能一次到账的 A 拿给双方看。两个人都给它画勾，就让记录把术语补全。有一个画叉，就请有权改变这条要求的人写清新旧分界。那张下午变红的老报告，先带回它原来的第 7 版再看。</p><details><summary>如果文档是正式版，纪要又是老板发的，助手该选谁？</summary><p>先看这项业务约定的变更程序允许谁作何种决定，再找原始确认和适用范围。发言人头衔能帮忙找到人。缺少必要确认时，把两种口径影响哪张单列出来请他定。</p></details><details><summary>会议说要按原路，能推出必须两次到账吗？</summary><p>还差渠道对「原路」的定义。某些示例只要求同一收款来源，另一些要逐支付标识回退。拿合并 160 和两笔都回第一来源两道题，要求给出期望和要查的字段。</p></details><details><summary>两份都在生效，谁来记录这次停下？</summary><p>材料服务保存两份原件和关联。编排器在相应步骤记规则待确认及影响范围，报告保留已证实的金额。批准人定稿后重核新计划，旧报告可按原依据回看。</p></details><div class="sources"><h3>原文与推演范围</h3><p>负责人确认的全额规则进入计划快照。正式材料冲突未消解时，保留原话和反例交人决定，不能把新讨论悄悄换成旧报告的规则。</p><a href="/posts/evalhub-01#part-2">01 · 场景与版本</a><a href="/posts/evalhub-01#part-6">01 · 复测与回归</a><a href="/posts/evalhub-05#inside">05 · 计划、原件和本轮判定</a><p>公开首篇「场景与版本」把产品文档与纪要冲突交给负责人，「复测与回归」区分旧卷与复测。05 的计划快照沿用合并允许。D8、渠道与时间线为教学条件。W3C 的修订关系只用于追来源；业务授权与生效条款均由示例指定。</p><a href="https://www.w3.org/TR/2013/REC-prov-dm-20130430/#term-revision">W3C PROV-DM 2013-04-30 · Revision</a><a href="https://www.postgresql.org/docs/17/rangetypes.html">PostgreSQL 17 §8.17.3 与 §8.17.10 · 边界、区间排斥约束</a><a href="https://www.postgresql.org/docs/17/btree-gist.html">btree_gist · 与范围类型组合的等值条件</a></div><p>这次终于有人在纪要旁写下「普通单可以合退」。下轮再来一张叫 A 的单，助手该把这句话记多久？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-19" class="internal internal-link alias" data-slug="posts/evalhub-19"><span>上一篇 19</span>RAG 找到了相似文档，为什么仍然答错？</a><a href="/posts/evalhub-21" class="internal internal-link alias" data-slug="posts/evalhub-21"><span>下一篇 21</span>上轮的结论，这轮该不该记住？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">先批一条规则</a><a href="#s1">还原两份原话</a><a href="#s2">把时针拨到零点</a><a href="#s3">面试复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>怎么从 Git Diff 找到该测的业务？ · 工程实践笔记</title><meta name="description" content="一行判断改变了消息登记。沿提交、投递和库存流水查四个分支，区分没有回补和没有采到。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="怎么从 Git Diff 找到该测的业务？ · 工程实践笔记">
+ <meta property="og:description" content="一行判断改变了消息登记。沿提交、投递和库存流水查四个分支，区分没有回补和没有采到。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-18">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-18"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 35</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>怎么从 Git Diff 找到该测的业务？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　18 从一行改动挑出回归场景</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>开发在评审里贴了张截图。取消 A 单，订单已取消，退款成功 160 元，商家净收零。到观察点，测试同学也贴了张截图，还是这张 A 单，取消前库存是 9，可售库存还是 9。</p>
+<p>我翻到这次改动。整个补丁里连「库存」两个字都没有。</p>
+<pre>- if (order.isPaid()) {
++ if (order.isPaid() &amp;&amp; paymentCount == 1) {
+      publishCancelled(order);
+  }</pre>
+<p>假如今晚只够补两条用例，你会挑哪两条？先把答案写在纸边上，再往下看。</p><nav aria-label="本文速览"><a href="#s0">跟一条消息走</a><a href="#s1">读懂差异</a><a href="#s2">只换一个条件</a><a href="#s3">复述选题依据</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先跑一次没人改坏的版本</div><h2>这行代码跟货架隔了多远？</h2>
+
+<p>我们用一张没有发货、没有锁定的测试订单 A。仓库原有 10 件，买走 1 件，可售数剩 9。支付分两次成功，先 100 元，后 60 元，没有历史退款。本轮 R8 的第 7 版评测计划准许在第三步 S3 取消 A，操作号 K17。结算时要求成功退款总额等于实付、独立账务净收为零、库存回补 1 件。合并退一笔 160 元也可以。</p>
+<p>为了让问题可推演，先约定一份小程序的做法。取消方法写订单状态，直接登记退款请求，另把一条「订单已取消」消息记到待发布表。三处本地记录同事务提交。后面有人从表里送出消息，仓库订阅它，按原占用记录把那一件还回去。退款处理走自己的请求表，跟仓库各跑各的。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 432" role="img" aria-label="图 1　两条路各有入口。只要右边少登记一行，左边仍然可以一路正常。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">普通 A 单 · 第三步 S3</text><text class="sub" x="190" y="58">R8 发起 K17，收到取消回执</text></g><path class="arr" d="M190 75v34"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">订单服务提交取消</text><text class="sub" x="190" y="161">同事务登记两种后续工作</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">退款请求表</text><text class="sub" x="91" y="268">按 A 的实付退清</text></g><g class="p"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">取消消息表</text><text class="sub" x="289" y="268">等待发给仓库</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="p"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">到账并查净收</text><text class="sub" x="91" y="371">退 160，净收 0</text></g><g class="g"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">仓库回补 1 件</text><text class="sub" x="289" y="371">可售从 9 回到 10</text></g></svg></div><figcaption>图 1　两条路各有入口。只要右边少登记一行，左边仍然可以一路正常。</figcaption></figure>
+<p>在旧版本，付了钱就会路过发布语句。到观察点，金额和库存都对。在新版本，订单 A 的 <code>paymentCount</code> 按成功支付记录算，值是 2。把它代进开头的条件：前半句为真，后半句为假。写订单、登记退款照常做，登记消息那行跳过去了。</p>
+<p>现在两张截图可以同时成立。沿着右边往上找，一直找到「本轮有没有为 K17 登记取消消息」。假设已经核对该轮事务和消息存档，确认记录从未生成，再给仓库消费者加十台机器，十台都会等在同一个空队列前。</p>
+<p>把库存改成从 9 回到 10，还要查一次关联。假设同一时间恰好有别的订单退回一件，A 的回补仍然可以丢失。这里约定样本独占，查回流水还要核实本轮订单、原占用和数量。只跑「还能再买一件吗」，9 和 10 都买得到，正好漏掉差别。</p></section><section id="s1"><div class="tag">把白板搬进提交评审</div><h2>每天来二十份改动，谁替我把这条路找出来？</h2>
+
+<h3>先做一张路径对照表</h3>
+<p>第一版只有一个小模块。订单目录改了，跑普通取消和锁单拒绝。仓库目录改了，跑回补。这种方法很直观，日常维护只要有人肯给每个目录填一列对应场景。</p>
+<p>试着把开头的提交送进这张表。文件名只会带出订单相关的两条测试。假设它们都只用一次支付，绿色得毫无悬念。于是给取消方法再补一格「两笔支付」。这个办法今天就能救急。过几天，另一个入口也开始发同一种取消消息，谁来提醒它补同一格？</p>
+<p>这才值得把「谁发了什么、谁会拿去做什么」单独记下来。要得到可信的起点，第一件事是把本次评审比较的两棵代码树选对。</p>
+<pre>git diff --name-status -M -z BASE...HEAD
+git diff --unified=3 BASE...HEAD -- order/
+git merge-base BASE HEAD</pre>
+<p>这里的 BASE 和 HEAD 代表已经固定的目标分支端点和待审提交。第一行列改动类型和路径，<code>-z</code> 用零字节隔开记录中的路径字段，避免把文件名里的空格误当成列。碰到重命名要读旧名和新名。第二行只为人展开这次示例的订单目录，做完整分析时用第一行拿到的全部相关路径。</p>
+<p>为什么是三个点？想象我们从共同版本 B 拉出分支。目标分支后来加了一个库存报表，评审分支只改那条判断。拿今天两个端点直接做差，报表也会出现在差异里。现在问的是「这条评审分支从分开以后做了什么」，所以从共同祖先看到评审头。把共同祖先、左右端点和模式一并记好。</p>
+<p>假设提交已经合进目标分支，要测的是实际合并出来的版本，就比较合并前的目标和合并结果。合并时人工处理冲突可能又动了条件。拿评审差异替代这两棵树，就把刚才想检查的那一刀放跑了。本例按唯一共同基线推演，若有多个可用基线，先固定评审采用的那一个。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 433" role="img" aria-label="图 2　每走一步都要能指回上一条材料。找不到消息的接收者，沿用保守回归范围，同时留下待核对的缺口。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">Git 给出文件和修改区间</text><text class="sub" x="190" y="58">记录基线、目标和两个版本的路径</text></g><path class="arr" d="M190 75v34"/><g class="p"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">在两版源码中定位方法</text><text class="sub" x="190" y="161">取消分支多了支付笔数条件</text></g><path class="arr" d="M190 178v34"/><g class="g"><rect class="box" x="18" y="212" rx="10" width="344" height="69"/><text class="top" x="190" y="239">沿有根据的关系找影响</text><text class="sub" x="190" y="264">登记取消消息 → 库存回补</text></g><path class="arr" d="M190 281v18H91v20"/><path class="arr" d="M190 299H289v20"/><g class="p"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">能接到用例</text><text class="sub" x="91" y="371">附理由交人确认</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">找不到消费者</text><text class="sub" x="289" y="371">补查订阅与配置</text></g></svg></div><figcaption>图 2　每走一步都要能指回上一条材料。找不到消息的接收者，沿用保守回归范围，同时留下待核对的缺口。</figcaption></figure>
+<h3>从第 42 行怎么跨到一个方法？</h3>
+<p>假设补丁头是 <code>@@ -42,3 +42,3 @@</code>。逗号后面的 3 表示这一段在旧侧、新侧各覆盖三行，其中可能含上下文。读补丁时分别维护新旧行号。空格开头两边都前进，减号只推旧侧，加号只推新侧。取真正增删的行，再去两份源码里找包住这些行的方法。整段都当成改过，紧挨着的小函数也可能被抓进来。</p>
+<p>为什么要看旧侧？假设有人直接删掉整个 <code>publishCancelled</code> 调用。你在新代码里搜索哪里调用了它，正好搜不到被删的那一处。旧图给出原来走得通的路，新图说明这条路从哪儿断开。这时删掉的边就是最该保留的选题理由。</p>
+<p>如果是改名，<code>-M</code> 根据内容相似性尝试配对。一个文件边搬家边大改，有可能只剩一删一增。新旧两边各自找归属，配不起来就明确记两处候选。一个只有注释改名的提交，和从支付笔数 1 改成 2 的提交，即使都落在同一方法，也应该把条件差异另列出来。</p>
+<h3>从方法出去，静态调用在哪儿断了？</h3>
+<p>在这份教学补丁里，<code>publishCancelled</code> 这个名字容易让人误会。它只登记一行，提交后另有投递器负责送达。把这个前提查清，再沿调用点走到写取消消息的方法。只看函数调用，仓库的订阅处理器好像从来没有人调过它。这里问第二份材料，目标版本的发布约定和订阅配置。假设消息名是 <code>OrderCancelled</code>，版本 2，仓库在这个测试环境订阅第 2 版，而且只处理有实物占用的订单。A 正好有一条。</p>
+<pre>改动处   CancelService.cancel / 支付笔数
+写入     cancel_event / OrderCancelled v2
+订阅     可见配置第 4 版 / 实物占用
+处理     StockListener.release
+业务     取消后库存按占用量回补
+验证     本轮动作 K17 / 可售 9 → 10</pre>
+<p>一条边最少写上起点、终点、成立条件、哪份版本能证明它。调用关系从源码来，订阅从测试环境有效配置来，库存应回补几件得看第 7 版计划和订单基线。模型根据「取消」想到「库存」可以先添一条待查路径。提交说明恰好没提库存，仍要沿已经核实的订阅走一次。</p>
+<p>再来一个少见却很有用的反例。仓库代码还留着旧处理器，当前环境已经切到另一条消息。凭类名把旧链画得再完整，也测试不到正在消费的新链。把订阅版本和环境放到边上，才知道下一步该找谁。查不到配置就记待查并扩到既定的小套取消回归，别把「没连上」写成「没有影响」。</p></section><section id="s2"><div class="tag">回到纸边的两条用例</div><h2>两个名额，你会把第二个留给谁？</h2>
+
+<p>这次想尽快看出新条件有没有把原本该发送的一类订单挡住。我会先做一个只差支付笔数的对照。两份重置样本，测试空间、商品、总金额、先前退款和结算点都相同。第一份只付 160，第二份付 100 加 60。每次单独还原基线，分开认操作号。笔数取取消前支付系统已结清的成功笔数。若写成退款笔数，取消刚开始时两组的值都为零，根本碰不到我们想比较的两个入口。</p>
+<pre>样本       已付  笔数   旧条件   新条件
+单次支付    是     1      发       发
+分次支付 A  是     2      发       跳过</pre>
+<p>把支付笔数遮住，两个样本的期望完全一样。都得取消成功、退款成功合计 160、账务净收零、库存回到 10。两个样本各用自己的支付观察和取消凭证。把开头那行新判断放回去，只有 A 的消息缺失。这是最适合写进变更评审的一行反例，直接把改动的布尔分支变成可观察的差异。</p><div class="lab sandbox"><h3>屏幕仍显示 9，能断定没回补吗</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">没有登记消息</button><button type="button" aria-pressed="false" data-i="1">已登记未送出</button><button type="button" aria-pressed="false" data-i="2">已消费未回补</button><button type="button" aria-pressed="false" data-i="3">库存采集超时</button></div><div aria-live="polite"><div class="line"><span>第一处差异</span><b>支付笔数拦下写入</b></div><div class="line"><span>下一步</span><b>查条件和发布事务</b></div><p>演示假设本轮订单取消已提交、登记表证据完整。旧版同输入会写，新版没写，先看新增判断。</p></div><script type="application/json">[["没有登记消息","支付笔数拦下写入","查条件和发布事务","演示假设本轮订单取消已提交、登记表证据完整。旧版同输入会写，新版没写，先看新增判断。"],["已登记未送出","消息表仍待发送","查发送进度与截止","判断已经走过。只看库存 9 就去改 if，可能把另一个问题带进来。"],["已消费未回补","有处理记录，未见变更","核实占用号和库存流水","先确认窗口完整、归属相同。只收到消息和实际释放库存之间还有一步。"],["库存采集超时","缺本轮库存观测","保留缺证，补采材料","旧屏幕上最后一次显示 9，只能说明上次看到的值。不能据此断言本轮回补失败。"]]</script></div>
+<h3>两条都跑完，就敢把这次提交标绿吗？</h3>
+<p>还有锁单。测试计划若规定锁定中的订单不能取消，给它同样的两笔付款，应该在更早的校验处被拒，退款和库存都不能被动到。它检验的是能不能进这条路。拿它取代刚才的 A，新增的笔数条件可能永远没被执行过。</p>
+<p>我会给评审人写「优先做一次和两次支付的对照；锁单拒绝仍是必验，当前窗口排不下」。若锁单属于本次发布必过项，就得另找时间或样本，审批前保留未执行状态。选择顺序和缩小验收范围，是两次不同的决定。</p>
+<h3>影响图越走越大，怎么停？</h3>
+<p>先以这次改变的行为为线索。通知记录能带我到仓库和通知中心，通知中心还引用公共日志库，公共日志库又被所有服务使用。沿着「大家都依赖它」再倒着扩一圈，几乎所有业务都会被选中。我会在已找到能验证这一后果的断言处记录一条路径，另起分支找其他真实消费者，避免从公共设施无条件反向扩散。</p>
+<p>每次扩展记录当前版本、关系类型、方向和适用条件。走过的相同状态可以停止继续绕圈，同时保留其他进入它的理由。走到预算边界仍有未读订阅，留下没展开的那一段。频繁变化的小系统先用路径表与人工核对。多个入口开始复用同一批订阅和断言，再维护按版本可查的关系图划算。</p>
+<p>最后故意把这次改动换成一个只有路由配置变化的提交。Java 方法一行没动，仓库从第 2 版频道切到了第 3 版。只看方法的算法会交一张白卷。把配置也当入口，就能直接提出「真实发出的版本，仓库是否还接得住」。这道对照能看出你到底在测业务变化，还是只在数文件后缀。</p></section><section id="s3"><div class="tag">讲给下一位评审听</div><h2>只准写一行理由，写哪一行？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">比较哪两份</text><text class="sub" x="150" y="54">共同基线到评审头</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">哪一支变了</text><text class="sub" x="150" y="130">两次支付会跳过登记</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">哪儿能看到</text><text class="sub" x="150" y="206">仓库订阅依赖取消消息</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">拿什么验证</text><text class="sub" x="150" y="282">对照支付笔数，查回补</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">选题</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>「A 单两次付款正好让新增条件为假，仓库又靠这条取消消息释放占用，所以要在查账之外核对 9 能不能回到 10。」拿这句话去请仓库同事审，他只要纠正其中一段，就能让你的测试清单发生具体变化。</p><details><summary>面试官追问，为什么不每次直接把用例全跑掉？</summary><p>小套件成本低，可以全跑，影响路径仍用来解释哪项要先看。若样本稀缺、要等结算或各组共用环境，就先拿最能区分新旧行为的对照。必测未跑的项显式留下。</p></details><details><summary>用 git diff BASE HEAD 有问题吗？</summary><p>比较两个确定的发布树时很合适。要解释分支自共同起点引入的内容，先看共同基线。两种问题在目标分支没有继续向前时可能给出相同的补丁。</p></details><details><summary>关系图找到仓库，需要把数据库整张表传给模型吗？</summary><p>保留变更理由、当前生效的订阅和库存断言就能提候选。执行期单独取这个隔离样本的基线和回补凭证。给候选场景阶段塞入真实库存明细，反而容易把预期和观测混在一起。</p></details><div class="sources"><h3>原文与推演范围</h3><p>计划先定可执行样本，取消后分开取钱和货的凭证。A 两次付款合退 160 元只能解决资金侧，库存仍要核对 9 回到 10。新增判断并没有出现在公开案例里。</p><a href="/posts/evalhub-01#part-2">01 · 场景与版本</a><a href="/posts/evalhub-01#part-6">01 · 复测与回归</a><a href="/posts/evalhub-05#where">05 · 取消范围与后续观察</a><p>公开首篇「场景与版本」用取消、资金与库存区分业务归属和影响关系，「复测与回归」要求复看合并退款、锁单拒绝和库存。05 的第 7 版计划给出取消后的取证范围。本篇把这些要求落成两条优先用例，消息链为新增的教学假设。</p><p>Git 2.47.0 手册给出比较端点、文件状态和重命名的行为。假设的取消方法、消息、订阅和业务关系仅供追踪练习。本文没有运行仓库命令。</p><a href="https://github.com/git/git/blob/v2.47.0/Documentation/git-diff.txt">git-diff · 两端比较和 A...B</a><a href="https://github.com/git/git/blob/v2.47.0/Documentation/diff-options.txt">Options · -M、-z、--name-status 与 -U</a><a href="https://github.com/git/git/blob/v2.47.0/Documentation/diff-format.txt">Raw output format · 增删与改名路径</a></div><p>我们终于选到了「两次支付」这道题。助手按这四个字查文档，最像的那份偏偏要求分两笔退。</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-17" class="internal internal-link alias" data-slug="posts/evalhub-17"><span>上一篇 17</span>一句「为什么」，到底该带上哪些材料？</a><a href="/posts/evalhub-19" class="internal internal-link alias" data-slug="posts/evalhub-19"><span>下一篇 19</span>RAG 找到了相似文档，为什么仍然答错？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">跟一条消息走</a><a href="#s1">读懂差异</a><a href="#s2">只换一个条件</a><a href="#s3">复述选题依据</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

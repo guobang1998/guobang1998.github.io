@@ -1,0 +1,140 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>数据中台怎样把可信证据交给评测系统？ · 工程实践笔记</title><meta name="description" content="同一笔成功退款出现在两行，怎样避免重复计算？用四个时钟分支核对来源、覆盖范围和结算点。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="数据中台怎样把可信证据交给评测系统？ · 工程实践笔记">
+ <meta property="og:description" content="同一笔成功退款出现在两行，怎样避免重复计算？用四个时钟分支核对来源、覆盖范围和结算点。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-22">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-22"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 35</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>数据中台怎样把可信证据交给评测系统？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　22 一次跨来源的证据交接</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>「你们的退款报表多算了一倍。」</p>
+<p>「你们评测端加错了吧？我这张宽表里每一行都能点回原始流水，哪一行是假的？」</p>
+<p>我去看了那两行。确实都是真的。</p>
+<pre>订单   支付号   支付元   退款号   退款元
+ A      P1      100      F2      160
+ A      P2       60      F2      160</pre>
+<p>同事在最后一列下面画了一条横线，写了 320。然后把笔递给了我。</p><nav aria-label="本文速览"><a href="#s0">先算错一次</a><a href="#s1">组装一包材料</a><a href="#s2">挪动采集时刻</a><a href="#s3">面试复述</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">沿着两行真数据往上查</div><h2>同一个 F2，究竟有几个 160？</h2>
+
+<p>我们把 A 单放在隔离的测试环境。买一件，库存从 10 减到 9。支付系统成功收了两笔，100 元和 60 元。之前没有退款。测试人员要在 R8 的第三步 S3 执行一次取消，按第 7 版计划，到结算点核实是否全退、账务净收是否归零、库存有没有回补。两次支付允许合成一次退款。</p>
+<p>先不用中台。执行器记下取消操作 K17，订单端确认已取消。测试同学去支付页数到两条成功记录，翻退款页，只有一笔 F2 成功退 160 元。他又从独立账务流水核到净收零，在库存流水里找到那一件的回补，数量从 9 回到 10。各处都看齐，报告可以写明每一项凭什么过。</p>
+<p>多跑几张，四个地方来回切太慢。负责数据的同事替他把支付和退款记录放到一张宽表。为了让人一眼看懂这笔支付属于哪张单，把同单退款也贴到每行旁边。于是就有了开头那两行。问题出在问「这张表一行代表什么」。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 415" role="img" aria-label="图 1　同一笔退款贴到了两行支付旁。两张复印件能让两位同事都看清原件，却不能把退回的钱翻一倍。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">A 单 · 按订单号关联</text><text class="sub" x="190" y="58">两条支付，只有一条成功退款</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="p"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">第一行</text><text class="sub" x="91" y="165">P1 · 100 元</text></g><g class="p"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">第二行</text><text class="sub" x="289" y="165">P2 · 60 元</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="r"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">看见 F2</text><text class="sub" x="91" y="268">显示 160 元</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">还是 F2</text><text class="sub" x="289" y="268">也显示 160 元</text></g><path class="arr" d="M91 285v16H190v18"/><path class="wire" d="M289 285v16H190"/><g class="g"><rect class="box" x="18" y="319" rx="10" width="344" height="69"/><text class="top" x="190" y="346">核对来源后，只数一次 F2</text><text class="sub" x="190" y="371">本轮成功退款合计 160 元</text></g></svg></div><figcaption>图 1　同一笔退款贴到了两行支付旁。两张复印件能让两位同事都看清原件，却不能把退回的钱翻一倍。</figcaption></figure>
+<p>这一例只展示一个测试空间、一种币种，A 是演示简称。关联用的实际键还要带上空间和真实订单编号。一条成功退款和同单两条支付各配一次，两条结果行就都带上 F2。按最后一列求和多算了 160。两个系统互相证明每行都真，来回能吵一下午。若说清这张表一行是一个匹配组合，问题当场就能复现。</p>
+<h3>加一个 DISTINCT 能救场吗？</h3>
+<p>写下 <code>SUM(DISTINCT refund_cents)</code>，两个相同的 160 只剩一个。换组数据，仍是这张 A 的等价样本，实付 100 和 60，实际退款分成两笔各 80 元，流水号分别是 F3 和 F4。两笔都成功，共 160 元。现在按金额去掉重复，就只剩 80。</p>
+<p>这一下，两个修法的区别出来了。要认出的是同一笔业务退款被展示了两次。两位顾客收到一样多的钱，显然也有可能是两件事。哪怕对象相同、金额一样，仍得回到来源定义的那笔流水。</p>
+<p>先请数据端把支付和退款各自整理好。同一笔退款若有多个状态版本，按来源承诺的版本顺序取在观察时刻有效的那一版。同号同版内容不同，先标异常。然后各算各的合计，最后才横向摆在一起。</p>
+<pre>-- 示意。输入已经按本轮、样本、币种、
+-- 观察点和每笔流水的有效版本限定
+WITH paid AS (
+  SELECT sample_id, sum(cents) AS p
+  FROM paid_as_of
+  WHERE status = 'SUCCEEDED'
+  GROUP BY sample_id
+), refunded AS (
+  SELECT sample_id, sum(cents) AS r
+  FROM refund_as_of
+  WHERE status = 'SUCCEEDED'
+  GROUP BY sample_id
+)
+SELECT s.sample_id, p, r
+FROM run_sample s
+LEFT JOIN paid USING (sample_id)
+LEFT JOIN refunded USING (sample_id)
+WHERE s.run_id = $1;</pre>
+<p>假定本轮 <code>sample_id</code> 唯一，两个输入只装了同轮可用的事实。一侧没有成功流水，仍让左边这张样本出现。先保留空值，旁边另查覆盖情况。数据服务明确证明清单完整、确实没有成功项，才可以把退款合计解释成零。只有一列空白，连查询是否跑完都看不出来。</p></section><section id="s1"><div class="tag">把「帮我查一下」变成一次可复核的交接</div><h2>凌晨三点，我怎么让第二个人重算这张单？</h2>
+
+<p>算完 160，新的问题是原件散在三四处。测试同学发来一个表格截图，我能复算两个数，却无法分清那一行是取消前还是取消后、有没有漏掉下一页，甚至不知道看到的是昨天的 A 还是今天的 A。我们把刚才人工查数的顺序画成一条交接线。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 527" role="img" aria-label="图 2　右侧外圈按约定补采。到期还有缺口，带缺项说明走下方横箭头。判定器能用已核实的部分，缺的那格保留。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">评测端固定取证要求</text><text class="sub" x="190" y="58">R8 / S3 / A / K17 / 观察点</text></g><path class="arr" d="M190 75v34"/><g class="g"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">中台按来源授权读数</text><text class="sub" x="190" y="161">支付、退款、独立账务、库存</text></g><path class="arr" d="M190 178v34"/><g class="p"><rect class="box" x="18" y="212" rx="10" width="344" height="69"/><text class="top" x="190" y="239">采集器留原件，转换器定口径</text><text class="sub" x="190" y="264">流水版本、币种、观察范围、完整性</text></g><path class="arr" d="M190 281v18H91v20"/><path class="arr" d="M190 299H289v20"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">来源齐且相符</text><text class="sub" x="91" y="371">保存快照与引用</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">漏页或落后</text><text class="sub" x="289" y="371">记缺口并约补采</text></g><path class="arr" d="M91 388v34"/><path class="arr" d="M289 388v34"/><g class="g"><rect class="box" x="6" y="422" rx="10" width="170" height="69"/><text class="top" x="91" y="449">判定器按计划比</text><text class="sub" x="91" y="474">引用材料和阈值</text></g><g class="p"><rect class="box" x="204" y="422" rx="10" width="170" height="69"/><text class="top" x="289" y="449">截止仍有缺口</text><text class="sub" x="289" y="474">交出已有部分</text></g><path class="arr" d="M204 457H176"/><path class="arr" d="M289 388v13H378V144H362"/></svg></div><figcaption>图 2　右侧外圈按约定补采。到期还有缺口，带缺项说明走下方横箭头。判定器能用已核实的部分，缺的那格保留。</figcaption></figure>
+<p>先请评测端把要找谁说清。用 R8、样本真实编号和取消步骤定位到测试空间里的订单、K17 以及采集窗口。把支付前后写反，一张正确的付款清单也能被你拿来证明错事。这个例子要观察取消前的实付、库存基线，以及取消后约定时点的退款和回补。</p>
+<p>有个细节得问业务系统。付款发生时，K17 还不存在。让支付表也按 K17 过滤，实付很容易查出零行。先由 R8 的样本绑定找到订单 A 的真实编号，再沿它找两笔付款。退款若原生带 K17，就沿 K17 去找。若目标只记退款申请号，要靠可信的受理记录把操作号连到申请和流水。连不起来，先留空缺。</p>
+<p>库存更绕一点。仓库可能只知道这张单曾经占用过哪一件货。于是要取订单行、商品、仓位和原占用记录，再核对回补流水是否针对原占用。测试空间里另外一张单也恰好退了一件，单看最后数量为 10，完全看不出来哪张单没回补。隔离样本的基线能使这个实验简单，生产式共享样本就得换更强的关联。</p>
+<h3>数据中台交来的到底是什么？</h3>
+<p>先收一包小数据。来源适配器分别读取授权范围内的观测，给原件留下可复查的引用。转换器按口径把元换成分、辨认成功状态、保留原主键与版本，再把同一组观测的说明放在封面。模型读的是按权限裁过的材料，判定器拿数值和对应凭证。</p>
+<pre>材料包 B8，修订 1
+作用域   测试空间 / R8 / S3 / A / K17
+观察点   10:05:00 +08:00，含边界
+口径     普通人民币单 / 整数分 / 映射 3
+支付     P1 10000，P2 6000，已成功
+退款     F2 第 2 版 16000，已成功
+账务     L8 商户净收 0 分
+库存     I4 原占用已回补，9 → 10
+来源     各条原件引用、采集批次和页清单
+覆盖     各源都已覆盖约定观察点</pre>
+<p>订单状态和取消回执另外沿 S3 回读。在这一版里，K17 关联到订单 A，F2 归属这次取消，P1 加 P2 得 16000 分。判定器拿同为 16000 分的 F2 对照，再独立核对 L8 净收为零、I4 已回补一件。第 7 版是本轮验收计划。映射 3 规定中台怎样把各来源的状态和单位换成本轮报告能用的格式。把两个版本只留一个，哪天数据端把「已提交申请」也翻成了「退款成功」，你只能看到金额一样，找不到哪里变了。</p>
+<p>谁来算净收？账务口径在这个练习里排除了手续费、历史退款和其他调账。要求来源是独立账务材料 L8。如果转换器直接拿刚算出来的实付总额减去刚算出来的成功退款，再包装成「财务系统验证净收为零」，一处错误就会传进两列。收款系统和退款系统里都能说得通，实际账没平的问题就再也看不到。</p>
+<p>至于上面的 160 元算不算对，交给评测端按本次计划判断。把同一个 B8 摆在另一个要求逐支付原路退回的假想计划旁，原始金额和笔数仍在，判法可能变。这正是保存材料比只保存 <code>refund_pass=true</code> 多花空间的理由。</p>
+<h3>报告页怎样让读者查回凭证？</h3>
+<p>先假设我们正在设计一张报告页。本文能动手试的是下方四个时钟分支。设想报告页已经做好，在正常分支里，读者点「一笔 160」，先打开 B8 的退款项，再看到 F2 第 2 版、对应来源页和当时取数范围。能读原件的人核对原金额、状态和发生时刻。只能看报告的人看到经授权的合计、口径和覆盖说明。如果这时授权已经收回，凭证入口照当前权限处理。</p>
+<p>要让两个人在明天还能复核昨天的数，最好保存本次获得的原始材料或能按固定版本回读的引用。给他们一个永远指向当前值的查询入口，明天再点，昨天那笔「处理中」可能已经变成「到账」。报告还是昨天那个标题，下面的材料却悄悄换成了今天的。</p></section><section id="s2"><div class="tag">把取证时间往后挪四秒</div><h2>两个读数都来自同一个数据库，能不能拼成同一时刻？</h2>
+
+<p>先做一次很小的停顿实验。用本轮另一份重置样本。假定在同一个库里，取消前可售为 9，成功退款暂时为零。10:04:58，采集器读到退款结果为空。10:05:00，教学程序用一个事务同时登记成功退款 160 和回补库存。10:05:02，采集器再读到库存 10。</p>
+<pre>当时真实存在过的组合
+提交前    成功退款 0    库存 9
+提交后    成功退款 160  库存 10
+
+两次读取拼起来
+           成功退款 0    库存 10</pre>
+<p>第三个组合在这个例子里从没存在过。每一次查询单看都没有撒谎。把两条查询看成同一张照片，才造出了一场「库存恢复了，钱却没退」的事故。</p>
+<p>在 PostgreSQL 17 默认的读已提交隔离级别里，两条普通查询可以看到不同的已提交结果。若同一库里必须按同一视角取几项，用一个只读可重复读事务，把它们放在同一事务快照下。</p>
+<pre>BEGIN TRANSACTION
+  ISOLATION LEVEL REPEATABLE READ
+  READ ONLY;
+
+SELECT ... FROM refund_as_of;
+SELECT ... FROM stock_as_of;
+
+COMMIT;</pre>
+<p>把第一条普通查询放在 10:04:58，后面那次查询就算在 10:05:02 才读，也可能仍看到旧的 9。这回两个数一致了，可它们一致地早于结算点。想看 10:05:00 之后的样子，要在确认来源已覆盖该时点后重新开一份读视图，再按约定时刻选择历史事实。事务开始得再整齐，也不会提前看到两秒后才提交的内容。</p>
+<h3>三套系统的钟，现在能对齐了吗？</h3>
+<p>把退款搬到支付系统，回补留在仓库。数据中台统一收到了两边的镜像。你在中台开同一个读事务，看到的是中台此刻收到的材料。仓库同步到 10:05:03，退款只同步到 10:04:50，彼此相差十三秒。打开事务看一百遍，也找不到还在来源队列里的那笔钱。</p>
+<p>下面换一种故障。F2 在 10:04:59 已生效，到了 10:05:04 才抵达中台。第 7 版约定观察到 10:05:00 为止，采集器最迟允许等到 10:05:10。你站在 10:05:02，只看见一张空白退款清单，先记「来源只覆盖到 10:04:50」，等下一批。</p>
+<p>等到 10:05:06，来源明确确认应到的分区、页和修订都齐了，已经覆盖结算时刻，F2 也能核对。本轮就能用这一笔 160。把 F2 生效时刻改成 10:05:01，其他条件照旧，当时窗口里就没有成功退款。记录「结算点未退清，随后已退」，两个时间都保留。</p><div class="lab sandbox"><h3>同一笔 160，只挪动生效、到达或取证时刻</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">晚到但早已生效</button><button type="button" aria-pressed="false" data-i="1">生效迟了一秒</button><button type="button" aria-pressed="false" data-i="2">只到 10:04:50</button><button type="button" aria-pressed="false" data-i="3">清单确认为空</button></div><div aria-live="polite"><div class="line"><span>能证明什么</span><b>生效 10:04:59，采到 10:05:04</b></div><div class="line"><span>这一项怎么写</span><b>计入结算点</b></div><p>核对到期清单完整，凭证能还原观察点状态。晚到的记录说明当时有这笔退款。</p></div><script type="application/json">[["晚到但早已生效","生效 10:04:59，采到 10:05:04","计入结算点","核对到期清单完整，凭证能还原观察点状态。晚到的记录说明当时有这笔退款。"],["生效迟了一秒","10:05:01 才成功","当时不满足，后来退清","假设原清单完整，约定时刻含 10:05:00。这个分支没有其他成功退款。"],["只到 10:04:50","来源还缺十秒","暂缺结算材料","等到采集截止仍不完整就保留缺证。用新读视图补采，避免一直读到旧快照。"],["清单确认为空","覆盖完整且成功笔数为零","金额少退 160 元","这里有实付基线，也已确认终账范围。空集合才有资格解释成零。"]]</script></div>
+<p>「覆盖到」从哪儿来？本文假设来源承诺按取证范围提供结算清单、连续批次与完成说明，迟到更正另有修订。若最大的业务时间已经是 10:06，但中间一页 10:04 的记录还没送到，光拿最大时间戳就会把这页越过去。来源给不出齐备承诺时，回查可靠原账或留缺口，别把自己机器上的当前时间填到「已覆盖」一栏。</p>
+<h3>在换页处再停一次</h3>
+<p>把样本改成两次成功到账，100 和 60，每页一条。第一页拿到 100，采集器重启。继续时要知道用的是哪一版清单、哪一个下一页游标、已经存下哪一条。若页内记录和下一页位置一起提交，重启能从提交结果接着走。先改游标再存材料，可能跳过第一页。反过来先存材料、重复读第一页，就要按原来源流水和版本合并重复观测。</p>
+<p>同一个 F2 收到三次，第 1 版「处理中」，第 2 版「成功」，随后迟到了第 1 版。若按最后收到的覆盖，前面那笔成功会被倒退回处理中。保留各版，在来源定义的有效次序里选结算点能使用的版本。同号同版出现两种金额，交给来源复核，不能拿平均数去填账。跨页查询如果根本没有稳定快照或版本化读法，就要另外取得完整清单来确认覆盖。</p>
+<h3>什么时候值得让中台接这份活？</h3>
+<p>只有 A 一张，原系统各有现成的只读入口，能凭稳定编号回看，按计划直接采四份材料就行。每多走一个同步环节，就要再回答一次到哪儿了、漏没漏。若十套评测都要对账，各自拼的成功状态和币种已经分成三种解释，让中台统一来源约定、核对批次与字段出处，维护成本才有了去处。</p>
+<p>上线前拿四张纸来验收。第一张重复贴两次 F2，合计仍是 160。第二张放两份不同的 80，都要保留。第三张只让支付账本落后十秒，完整性应随这一来源变化，库存仍可独立比较。第四张把流水替成上轮同名样本的 160，入口就要拒绝对到 R8。每张纸都回查一份原件，确认报告引用能落到这次采集所见的版本。</p></section><section id="s3"><div class="tag">收回那支笔</div><h2>宽表的最后一列，究竟能不能加？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">先认一行</text><text class="sub" x="150" y="54">一条支付或一条退款</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">再认这轮</text><text class="sub" x="150" y="130">样本、操作号、占用号</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">对准时刻</text><text class="sub" x="150" y="206">业务生效、到达和覆盖</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">交给谁判</text><text class="sub" x="150" y="282">凭证可回查，按计划核对</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">交接</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我把两张表里重复出现的 F2 圈起来，在两行下面只写了一次 160。又在旁边补了两个空格，「谁说这一页已经收齐」和「点哪里能回到当时那一笔」。把这两个空格也填好，明早来接班的人就能从头再算一次。</p><details><summary>面试官问，给我一个快照号够不够？</summary><p>先说是哪一份快照。中台本地读视图保证本地读取的一致性。还要知道付款、退款和库存各自覆盖到什么时候，有没有完整页清单，如何对回 R8。若来源还有半页没到，一张完整的本地快照也会拍到半本账。</p></details><details><summary>最容易被忽略的反例是什么？</summary><p>两笔各 80 的真实退款。如果把相同金额直接去重，会少算 80。反过来让一笔 160 关联两条支付，直接求和又多算 160。先按各自流水核实，再合并到订单。</p></details><details><summary>如果量大到无法把每行都交出去呢？</summary><p>给授权范围内的汇总和数量，附上定义、来源版本、窗口、完整性说明和明细入口。判定器能按本轮重算或核对。遇到争议，按权限查相关原件，原件不可得的限制要写进材料说明。</p></details><div class="sources"><h3>原文与推演范围</h3><p>本轮观测由采集者追加，按动作与来源核对。少退和库存未采分别记录。跨来源清单和窗口补采流程是为解释材料完整性加入的设计。</p><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-01#part-2">01 · 场景与版本</a><a href="/posts/evalhub-05#inside">05 · 计划、原件和本轮判定</a><p>公开首篇「判定沙盘」给出净收与库存的对照，05 的观测记录和采集器说明本轮凭证的归属。宽表、字段、来源承诺和三组时钟都是样例。数据库行为核对 PostgreSQL 17。</p><a href="https://www.postgresql.org/docs/17/queries-table-expressions.html">§7.2.1.1 与 §7.2.3 · 一行匹配多行、分组</a><a href="https://www.postgresql.org/docs/17/sql-expressions.html">§4.2.7 · DISTINCT 的聚合输入</a><a href="https://www.postgresql.org/docs/17/functions-aggregate.html">§9.21 · sum 与没有输入行的情况</a><a href="https://www.postgresql.org/docs/17/transaction-iso.html">§13.2.1–2 · 读已提交与可重复读的观察范围</a></div><p>凭证到齐了，学生交卷。下一个问题有点别扭，刚才帮我们出这道题的模型，也坐上了裁判席。</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-21" class="internal internal-link alias" data-slug="posts/evalhub-21"><span>上一篇 21</span>上轮的结论，这轮该不该记住？</a></div><div class="el-p"><p><a href="/refund-cross-read">同样本联读 · 同一张退款单，两份工作 →</a>　<a href="/data-hub">数据中台系列目录 →</a></p></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">先算错一次</a><a href="#s1">组装一包材料</a><a href="#s2">挪动采集时刻</a><a href="#s3">面试复述</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

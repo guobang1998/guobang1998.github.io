@@ -6,6 +6,48 @@
       <description>工程实践笔记 · 最新文章</description>
       <generator>Quartz -- quartz.jzhao.xyz</generator>
       <item>
+    <title>数据中台怎样把可信证据交给评测系统？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-22</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-22</guid>
+    <description><![CDATA[ 同一笔成功退款出现在两行，怎样避免重复计算？用四个时钟分支核对来源、覆盖范围和结算点。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>上轮的结论，这轮该不该记住？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-21</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-21</guid>
+    <description><![CDATA[ 把上轮的结论拆成历史记录、选题建议和个人偏好。交换撤回与更新的顺序，检查哪份摘要还可以写入。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>产品文档和会议纪要打架，谁说了算？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-20</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-20</guid>
+    <description><![CDATA[ 把合并退款和分摊明细分开。对照四种纪要和生效条件，判断哪一条能用于当天的订单。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>RAG 找到了相似文档，为什么仍然答错？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-19</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-19</guid>
+    <description><![CDATA[ 先拿一张纸做精确排序，再看近似检索的另一道题。沿候选、原文和答复定位引用为什么出错。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>怎么从 Git Diff 找到该测的业务？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-18</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-18</guid>
+    <description><![CDATA[ 一行判断改变了消息登记。沿提交、投递和库存流水查四个分支，区分没有回补和没有采到。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
+    <title>一句「为什么」，到底该带上哪些材料？</title>
+    <link>https://guobang1998.github.io/posts/evalhub-17</link>
+    <guid>https://guobang1998.github.io/posts/evalhub-17</guid>
+    <description><![CDATA[ 同一句追问，先把它放回选中的报告和断言。对照两轮账本，看看解释金额、合并原因和库存各要哪些材料。 ]]></description>
+    <pubDate>Tue, 29 Dec 2026 16:00:00 GMT</pubDate>
+  </item>
+<item>
     <title>一笔合并退款，中台能给评测人什么？</title>
     <link>https://guobang1998.github.io/posts/data-hub-07</link>
     <guid>https://guobang1998.github.io/posts/data-hub-07</guid>

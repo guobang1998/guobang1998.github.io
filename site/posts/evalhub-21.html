@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>上轮的结论，这轮该不该记住？ · 工程实践笔记</title><meta name="description" content="把上轮的结论拆成历史记录、选题建议和个人偏好。交换撤回与更新的顺序，检查哪份摘要还可以写入。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="上轮的结论，这轮该不该记住？ · 工程实践笔记">
+ <meta property="og:description" content="把上轮的结论拆成历史记录、选题建议和个人偏好。交换撤回与更新的顺序，检查哪份摘要还可以写入。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-21">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-21"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 35</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>上轮的结论，这轮该不该记住？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　21 从上轮带走什么</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>今天这张报告很抢手。测试人员还在准备付款，助手已经把「本轮少退 60 元」写进了说明栏。</p>
+<blockquote><p>我问它：「还没点取消，你从哪儿知道的？」</p><p>它说：「你昨天特意让我记住，A 单少退了 60。」</p></blockquote>
+<p>这下我想起来了。昨天那句原话的后半截是「明天记得再测」。助手把最贵的一步省掉了。</p><nav aria-label="本文速览"><a href="#s0">从头跑一次</a><a href="#s1">给经验找住处</a><a href="#s2">换一轮再读</a><a href="#s3">把答案收起来</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">先让助手失忆</div><h2>修复后第一张卷子，留哪几个空格？</h2>
+
+<p>昨天测普通测试单 A，成功支付 100 元和 60 元。取消后，到结算点只成功退回 100 元，完整账务显示净收 60 元，库存没有采到。这轮记作 R7。把「少退」后面补一个出处，写在历史报告上。「库存未采」单列，不能用明天从 9 补回 10 的那张凭证替昨天答题。负责人想知道新提交有没有修好，同时担心另一件事：修完后会不会把本来可以合并的退款也挡掉？</p>
+<p>先给今天的助手换一张干净的工作纸。R8 新建一份付款结构相同、与 R7 隔离的样本，显示名也叫 A。第 7 版计划允许取消并全额合并退清。执行到第三步 S3，操作 K17 核实成功。到结算点，一笔成功退了 160 元，账务净收为零，库存从 9 回到 10。现在请它填空。</p>
+<pre>                       R7         R8
+实付                 160 元      160 元
+成功退款             100 元       __
+净收                  60 元       __
+库存                  未采        __
+要回答的问题      当时出了什么事   今天怎样</pre>
+<p>把右边三项填上去，160 元、零、回到 10。只要今天的规则和材料都能读到，换一个从没见过 R7 的同事也能做完。这个办法很适合做第一版，给每轮一张白纸，准备、动作、取证和判定都按自己的编号走。</p>
+<p>然后我碰到一个让我不太情愿的请求。「上次发现分笔漏退，是因为测试同学专门找了第二笔 60 元。明天换个人值班，他还记得准备两笔支付吗？」</p>
+<p>白纸保住了今天的客观性，也顺便擦去了昨天花半天找到的好题目。于是我把昨天那句话拆开。前半句「R7 少退了 60」留给历史报告。后半句「明天再测两笔支付」变成一份选题建议，夹进准备阶段。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 411" role="img" aria-label="图 1　把同一句话拆成两份用途。右边允许上轮影响准备哪道题，本轮的答案格还得空着。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">昨天有人说 · 记住这次少退</text><text class="sub" x="190" y="58">R7 实付 160，成功退 100</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="p"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">原始结论</text><text class="sub" x="91" y="165">R7 当时少 60</text></g><g class="g"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">出题建议</text><text class="sub" x="289" y="165">保留两次支付样本</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="p"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">追问昨天</text><text class="sub" x="91" y="268">回看原步骤材料</text></g><g class="g"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">准备今天</text><text class="sub" x="289" y="268">取一份新样本</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="p"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">历史说明</text><text class="sub" x="91" y="371">仍然差 60</text></g><g class="g"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">R8 独立查证</text><text class="sub" x="289" y="371">退足 160 元</text></g></svg></div><figcaption>图 1　把同一句话拆成两份用途。右边允许上轮影响准备哪道题，本轮的答案格还得空着。</figcaption></figure>
+<h3>故意犯一次节省时间的错</h3>
+<p>给准备程序一个小字典，按订单显示名存上次结果。昨天写 <code>A → 少退 60</code>，今天显示名碰巧还是 A，于是刚进准备页就拿到了标题里的诊断。改成订单真实编号呢？这两轮样本的编号确实不同，暂时不会串。</p>
+<p>可如果用户只是想在 R7 的旧报告旁边写一条补充说明，他就需要重新找到昨天的原编号。另一个需求是给 R8 出题，昨天那次退款编号今天根本用不上。把两个需求都做成「找最近一次 A 的结论」，无论把查询键改多长，都得再问一句「找到后拿来做什么」。</p></section><section id="s1"><div class="tag">先决定要带它去哪里</div><h2>三种读法，分别能翻哪一本？</h2>
+
+<p>请想象一项实际操作。测试同学从 R7 的报告上点「复看」，同时又开了 R8 的准备页。最后在聊天框里加一句「以后先说金额，别让我先读一屏解释」。这三个入口要找三个不同的东西。</p>
+<p><b>复看旧卷。</b>点进 R7 那次退款，读回当时的计划、清单、净收观测和报告修订，保留当时库存未采。这里把昨天的失败当作要解释的对象。点十次复看，新增取消请求仍应当是零。</p>
+<p><b>准备新题。</b>从原来的缺陷卡提取可复用的条件。普通单、两次成功支付、没有先前退款、允许合并，附一个曾少退的历史入口。告诉计划人员「这次建议再试分笔支付」，由他决定是否纳入。不能把原订单、旧回执、期待失败和上轮放行一起拷到今天。</p>
+<p><b>改变读法。</b>「先给金额」是这名读者的展示偏好。另一个测试人员想先看库存，就让他看库存。把同一份 R8 交给两个人，标题可以不同，引用的流水与判定应该对得起来。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 429" role="img" aria-label="图 2　右侧返回审核。进入左下角后仍然要为新计划准备独立样本。上轮经验没有通往本轮分数的写入口。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">助手起草一条经验建议</text><text class="sub" x="190" y="58">只写条件和建议，附 R7 来源</text></g><path class="arr" d="M190 75v34"/><g class="g"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">审核人确定用途和适用范围</text><text class="sub" x="190" y="161">候选可用来选题，注明复核期限</text></g><path class="arr" d="M190 178v34"/><g class="p"><rect class="box" x="18" y="212" rx="10" width="344" height="69"/><text class="top" x="190" y="239">下轮准备服务取回候选</text><text class="sub" x="190" y="264">核权、读原出处、核对现行计划</text></g><path class="arr" d="M190 281v18H91v20"/><path class="arr" d="M190 299H289v20"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">仍有参考价值</text><text class="sub" x="91" y="371">加入待选用例</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">原件已纠正</text><text class="sub" x="289" y="371">停用并重审</text></g><path class="arr" d="M289 388v21H377V143H362"/></svg></div><figcaption>图 2　右侧返回审核。进入左下角后仍然要为新计划准备独立样本。上轮经验没有通往本轮分数的写入口。</figcaption></figure>
+<h3>打开右边那张小卡，哪些字值得存？</h3>
+<p>最方便的做法是一条自然语言摘要，「这次少退 60，记住全额」。方便归方便，半年后谁还看得出这是一个读者的提醒、模型的推断，还是以后每次都必须遵守的要求？我们给这张卡留出几个能被程序检查的格子。</p>
+<pre>key           split-payment-case
+purpose       suggest_case
+scope         普通支付 / 未发货取消
+source        R7 / 退款断言 / 报告修订 1
+condition     两笔成功支付，先前退款为零
+suggestion    补一次分笔支付的取消回归
+status        APPROVED
+revision      3
+review_at     2026-12-31 09:00 +08:00</pre>
+<p>这里把币种、空间和适用的业务范围跟着卡片存。上面故意省掉实际样本编号和可执行写参数。<code>APPROVED</code> 只表示一位有资格的维护人看过这条选题建议，同意它出现在候选区。下一轮要取消哪张单，执行计划还得另行绑定。</p>
+<p>假设这条提示当时由助手写出，来源只有它自己的一段复盘。先放在草稿区。拿得到原流水，结算窗口完整，能追到真实的少退场景，才送维护人确认。若原句是「我猜第二个支付渠道有故障」，就把它标成待验证的排查假设。自动把助手的猜测写成事实，会出现一段很尴尬的履历：昨天猜，今天搜到昨天的猜测，明天说已被两次印证。</p>
+<h3>如果图框架已经配了记忆，以上还要设计吗？</h3>
+<p>以 Python LangGraph 的配套存储接口为例。一个线程可以沿检查点继续原有状态。跨线程想用的资料，还可以按命名空间和键放入 Store，命名空间可以理解成分层的文件夹。我们给 R7 和 R8 分开配执行线程，让两轮都通过服务端读取同一份可用的选题建议。</p>
+<pre>原轮状态   thread_id = R7
+新轮状态   thread_id = R8
+
+选题卡归档
+  namespace = (测试空间, 普通取消, 选题)
+  key       = split-payment-case
+
+展示偏好
+  namespace = (测试空间, 当前读者, 展示)
+  key       = amount-first</pre>
+<p>先做一个反例。把 R8 的线程建得干干净净，读取时却让它按「测试空间」这个前缀搜索。下面还有锁单经验、别人的展示偏好和另一个场景的案例。单看这一条新线程的聊天记录，明明一句旧话都没有，回答依旧可能带回上一题的净收。</p>
+<p>这里选择由服务端按当前身份构造准确的位置，能按键拿就按键拿。确实需要跨类别搜索时，先限制可用集合，再逐条检查用途和状态。命名空间能帮忙放对架子。在架子上贴了读者名字，也还要看今天谁能开门。权限变化后，旧卡和它引用的原件都要重新验证可见性。</p></section><section id="s2"><div class="tag">给昨天的那句话找个失效日</div><h2>下午三点，原来的账单补上了第二页</h2>
+
+<p>我们把故事拧一下。上文采用上轮终账实际少退的例子。现在另做一份对照，下午三点查出 R7 的旧采集器漏了一页，第二页恰有一笔在原结算点以前已成功的 60 元。账务原件复核后也显示净收为零，旧报告曾引用的 60 元净收来自更早的时点。确认后给 R7 出一份修订。</p>
+<p>此时你可以把昨天那张「少退 60」的卡直接删了吗？先回到那个正在看第 1 稿的人。他要问「昨天为什么报警」，仍要看当时引用的残缺材料。再想想正拿它给明天排优先级的人。还把这当作一个已证实的退款缺陷，他明天可能又要拉着退款团队开会。</p>
+<p>所以原报告和对外可用的建议分别处理。原报告保留当时材料与修订链，新报告指出原结论为何改。选题建议标注「原依据已修订，待复核」。维护人可以决定继续保留「两笔支付」这个测试设计，理由改成合并支付的边界验证，同时新增一条「取证要翻完所有页」。没有理由继续保留的，撤出可检索范围。</p>
+<pre>读卡时先核对（伪代码，待审和已撤回都跳过）
+  从当前委托取得允许的空间和用途
+  取出具体卡号和版本
+  若当前状态不是 APPROVED，或已到复核点：跳过
+  若当前无权读来源，或查不清来源的当前修订：跳过
+  若来源当前修订与卡上记录不一致：停用这张卡，送回复核，跳过
+  若场景条件不符：跳过
+  检查都通过才返回建议和原件引用</pre>
+<p>如果只靠「月底清缓存」，下午三点到月底之间所有人还会继续用这张错卡。给卡留一个主动失效的入口，原件发生修订时按来源找到卡。读的时候再核一次来源当前修订，正好补上通知没送到的那段空隙。读不到当前修订时，跳过这份可选建议，计划仍可按正式规则准备。</p>
+<h3>小小的竞态，为什么让旧记忆死而复生？</h3>
+<p>15:00，有个后台摘要任务读到 R7 第 1 稿和选题卡第 3 版。15:01，新材料到齐，报告改到第 2 稿，卡的第 4 版标记为已撤回。15:02，摘要任务终于写完，把昨天那句「少退」重新放回卡片。所有人都以为自己刚刚删掉过它。</p>
+<p>假设维护库用 PostgreSQL 17，事务隔离级别是读已提交（<code>READ COMMITTED</code>）。同一空间的卡号唯一，撤回会递增版次并留下状态。摘要任务把自己读到的卡片版次、来源修订和批准状态写进更新条件，只改匹配的旧行。</p>
+<pre>UPDATE case_hint
+SET summary = $1, revision = revision + 1
+WHERE space_id = $2 AND hint_id = $3
+  AND revision = $4
+  AND source_revision = $5
+  AND status = 'APPROVED'
+RETURNING revision;</pre>
+<p>两次都用同一份摘要（$1）、同一空间（$2）和卡号（$3），$4 填 3，$5 填 1。从同一张卡的第 3 版出发，只改撤回的时机。</p><p>第一份先不撤回。卡片仍是第 3 版，来源修订为 1，状态是 <code>APPROVED</code>。更新命中一行，返回新版本 4。先看这一行能否写成，才知道下一次的零行有没有意义。</p><p>第二份回到第 3 版，让撤回先提交。卡已是第 4 版，状态为已撤回。摘要任务再拿原参数更新，命中零行，旧摘要作废。若更新时正等撤回释放行锁，读已提交下等撤回提交后还会按新行复查条件。反过来，写摘要先完成，撤回动作也要对最新版本重新确认并生效。</p><p>跨库的报告如果已变、卡片还没来得及同步，这段本地 SQL 看不到另一个库。读卡时那次原件核对仍要保留。</p><div class="lab sandbox"><h3>今天打开 R8，昨天这句话放哪儿？</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">昨天少退 60</button><button type="button" aria-pressed="false" data-i="1">两笔支付很关键</button><button type="button" aria-pressed="false" data-i="2">展示先给总额</button><button type="button" aria-pressed="false" data-i="3">旧轮已准取消</button></div><div aria-live="polite"><div class="line"><span>允许的用途</span><b>定位 R7 的旧报告</b></div><div class="line"><span>本轮分数</span><b>等待 R8 的原件</b></div><p>可以解释昨天为什么报警。今天新样本的成功合计必须重取。</p></div><script type="application/json">[["昨天少退 60","定位 R7 的旧报告","等待 R8 的原件","可以解释昨天为什么报警。今天新样本的成功合计必须重取。"],["两笔支付很关键","推荐隔离样本","仍由本轮取证","沿用能暴露问题的输入条件，重新分配订单。"],["展示先给总额","个人阅读偏好","判据照旧","同一份 R8 可以按读者习惯先讲一笔 160，或先列两笔支付，原件不会被换掉。"],["旧轮已准取消","只保留历史批准记录","先查今天的许可","这是有副作用的动作。本轮对象、当前权限和计划另查，不能让一条旧建议代替核验。"]]</script></div>
+<h3>有些记忆已经进了对话，停掉搜索就够了吗？</h3>
+<p>一个同事做了个很细的实验。把那条卡从检索结果里撤掉，旧窗口里助手还是能背出「60」。在新窗口就背不出来。检查点里有昨天的回答，摘要还把它抄了一份。检索已经干干净净，组装请求时仍然把旧文字当成了今天的材料。</p>
+<p>因此本篇让摘要保留来源和修订。撤回时检查哪些摘要还引用旧版，停止把它们当作活跃建议，必要时从仍可见的凭证重做。若用户问的是「上轮原来怎么写的」，按历史访问权限打开旧稿，明确标成旧稿。这两次读取，即使最后都显示一个 60，读者看到的标题也完全不同。</p>
+<p>再拿首篇里的锁单反例来试。先聊普通单合并全额，再让同一个读者点开锁单按约返回 409 的检查。预期解释先看拒绝原因和锁定状态。该检查若没有拿到净收，回答里就不能凭上轮记忆说「净收 0」。下一次换用户，金额优先的偏好也应随之换掉。翻看真正送出的材料清单，能区分是卡片读错，还是过期摘要又被带了过去。</p>
+<h3>记得越多，每次越能少问两句吗？</h3>
+<p>我会给这个设计找一个最便宜的对照。先关掉选题建议，只跑第 7 版固定计划。再开建议，允许它提醒准备两笔支付，但仍用等价的隔离样本和相同的判定材料。若计划原先就已经覆盖这组条件，开关两次只多出一行历史提示，这一类记忆很可能暂时不值得维护。</p>
+<p>再换一份准备阶段只列一次支付的候选清单。打开记忆后能提醒补上 100 加 60，这次就多了一道有辨别力的题。比较的是有没有发现遗漏的样本分支，别把上轮红字在新报告里出现几次当作记性好。</p></section><section id="s3"><div class="tag">再读那句原话</div><h2>「记住少退 60，明天再测」，怎么拆开存？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">昨天的事实</text><text class="sub" x="150" y="54">沿 R7 打开当时凭证</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">明天的用处</text><text class="sub" x="150" y="130">提醒保留两次支付</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">给谁看</text><text class="sub" x="150" y="206">当前空间、用途和授权</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">哪天重看</text><text class="sub" x="150" y="282">来源修订、撤回或到期</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">记忆</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>还没点取消，今天那格应该写「待观测」。昨天那句话放在旁边，「请保留两次付款的样本」。等材料取回来，值班人员终于能认出老问题有没有再出现，也能看清昨天一度找不到的那 60 元，今天是不是真的退回来了。</p><details><summary>面试官问，要不要专门建一个长期记忆库？</summary><p>只做固定计划的执行和回看，现成的运行库和历史入口就够。需要在不同运行中复用选题建议或读者偏好，才给它们各自的范围、来源和撤回方式。数据量小时一张小表也能跑这个例子。</p></details><details><summary>同一个人点「继续」和「再测一遍」能用同一条线程吗？</summary><p>产品动作不同。继续保留原步骤和操作记录。再测准备另一次运行、另一份样本和新的证据引用。即使页面一直是同一个会话，也要显式切换业务对象。</p></details><details><summary>用户让助手永远记住合并合法，怎么办？</summary><p>把它记作线索，指向正式条款和适用范围。下次根据本轮计划读生效规则。若新渠道改为逐笔，就按新约定解释，旧答复仍可用于回看当时的话。</p></details><div class="sources"><h3>原文与推演范围</h3><p>复看当时那张卷子只读旧凭证。复测另取等价样本并生成新证据，库存未采依然缺证。选题卡只用于准备环节。</p><a href="/posts/evalhub-01#part-6">01 · 复测与回归</a><a href="/posts/evalhub-01#part-5">01 · 模型与上下文</a><a href="/posts/evalhub-05#inside">05 · 计划、原件和本轮判定</a><p>公开首篇「复测与回归」区分旧卷与复测，「模型与上下文」给出锁单串题反例。05 要求各轮隔离，保留原始观测，在新材料到来时另出修订。线程与跨线程存储核对 Python langgraph-checkpoint 4.4.2，选题审核、撤回和失效检查由本文定义。</p><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/checkpoint/langgraph/checkpoint/base/__init__.py#L209-L234">BaseCheckpointSaver · thread_id 与恢复</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/checkpoint/langgraph/store/base/__init__.py#L784-L817">BaseStore.search · 命名空间前缀</a><a href="https://github.com/langchain-ai/langgraph/blob/2d0dc8c66c5b11e74e58dbe7fa01a09b28158d26/libs/checkpoint/langgraph/store/base/__init__.py#L866-L896">BaseStore.put · 命名空间与键</a><a href="https://www.postgresql.org/docs/17/transaction-iso.html">PostgreSQL 17 §13.2.1 · 条件更新复查</a></div><p>新一轮的材料得重新取。数据中台说已经替你把支付和退款凑成一张宽表，写着「成功」。你准备从哪一列开始验？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-20" class="internal internal-link alias" data-slug="posts/evalhub-20"><span>上一篇 20</span>产品文档和会议纪要打架，谁说了算？</a><a href="/posts/evalhub-22" class="internal internal-link alias" data-slug="posts/evalhub-22"><span>下一篇 22</span>数据中台怎样把可信证据交给评测系统？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">从头跑一次</a><a href="#s1">给经验找住处</a><a href="#s2">换一轮再读</a><a href="#s3">把答案收起来</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

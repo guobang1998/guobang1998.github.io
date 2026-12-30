@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>一句「为什么」，到底该带上哪些材料？ · 工程实践笔记</title><meta name="description" content="同一句追问，先把它放回选中的报告和断言。对照两轮账本，看看解释金额、合并原因和库存各要哪些材料。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="一句「为什么」，到底该带上哪些材料？ · 工程实践笔记">
+ <meta property="og:description" content="同一句追问，先把它放回选中的报告和断言。对照两轮账本，看看解释金额、合并原因和库存各要哪些材料。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-17">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-17"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 35</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>一句「为什么」，到底该带上哪些材料？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　17 把追问放回现场</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<p>产品同学把手机递给我。屏幕上是两次一模一样的追问。</p>
+<pre>10:01  我   为什么？
+       助手  还差 60 元，所以这一项没通过。
+
+10:03  我   为什么？
+       助手  钱已经退清，合并退款也合规。</pre>
+<p>我问他，中间又跑了一遍测试？他说没有。那是换了个模型？他摇头，把拇指在屏幕上往左划了一下。</p>
+<p>原来这两分钟里，只换了眼前那一张卡片。可发到服务端的两句话，连标点都一样。</p><nav aria-label="本文速览"><a href="#s0">先复原手势</a><a href="#s1">拆一份请求</a><a href="#s2">删掉一行试试</a><a href="#s3">收起答案再讲</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">从手指停下的地方开始</div><h2>如果请你接这个电话，你会让他先念哪一行？</h2>
+
+<p>我会请他读一下卡片抬头。两张卡都写着「订单 A」，往下看一行，左边是上轮 R7，右边是这轮 R8。这里为两轮分别准备等价且隔离的教学样本，特意保留了相同的显示名。</p>
+<p>两轮都付了 100 元和 60 元，取消前没有退款。第 7 版计划要求普通单取消后全额退清，允许合并。到约定的结算点，上轮完整账本里只有 100 元成功退款，商家还净收 60 元。这轮第三步 S3 取消 A，对应的操作 K17 有成功回执，退款账本里有一笔 F2，金额是 160 元，另有账务记录证明净收为零，隔离样本的库存从 9 回到 10。</p>
+<p>现在请你再接一次电话。指着左边的退款金额，怎么回答？「付了 160 元，终账只退 100 元，还差 60 元。」手指移到右边呢？「一笔已退满 160 元，第 7 版允许合并。」用两份材料解释同一句话，答案应该随着手指走。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 415" role="img" aria-label="图 1　同一个问号，两条取材路径。上半段决定在说哪一轮，下半段才有资格做减法。"><g class="p"><rect class="box" x="18" y="5" rx="10" width="344" height="69"/><text class="top" x="190" y="32">屏幕上的问题 · 为什么？</text><text class="sub" x="190" y="57">两次选中的都是退款金额</text></g><path class="arr" d="M190 74v18H91v20"/><path class="arr" d="M190 92H289v20"/><g class="p"><rect class="box" x="6" y="112" rx="10" width="170" height="69"/><text class="top" x="91" y="139">左卡 · R7</text><text class="sub" x="91" y="164">选中退款金额</text></g><g class="g"><rect class="box" x="204" y="112" rx="10" width="170" height="69"/><text class="top" x="289" y="139">右卡 · R8</text><text class="sub" x="289" y="164">选中退款金额</text></g><path class="arr" d="M91 181v34"/><path class="arr" d="M289 181v34"/><g class="p"><rect class="box" x="6" y="215" rx="10" width="170" height="69"/><text class="top" x="91" y="242">读取上轮终账</text><text class="sub" x="91" y="267">100 元，净收 60</text></g><g class="g"><rect class="box" x="204" y="215" rx="10" width="170" height="69"/><text class="top" x="289" y="242">读取本轮 F2</text><text class="sub" x="289" y="267">160 元，净收 0</text></g><path class="arr" d="M91 284v34"/><path class="arr" d="M289 284v34"/><g class="r"><rect class="box" x="6" y="318" rx="10" width="170" height="69"/><text class="top" x="91" y="345">金额差 60</text><text class="sub" x="91" y="370">能解释未通过</text></g><g class="g"><rect class="box" x="204" y="318" rx="10" width="170" height="69"/><text class="top" x="289" y="345">成功合计相等</text><text class="sub" x="289" y="370">能解释通过</text></g></svg></div><figcaption>图 1　同一个问号，两条取材路径。上半段决定在说哪一轮，下半段才有资格做减法。</figcaption></figure>
+<h3>最省事的办法，先让问题跟着卡片走</h3>
+<p>把「问原因」放在退款金额这一项旁边。用户按下发送的一刻，把问题和选中的报告、断言、展示版本一起交给服务端。断言就是这里能单独判对错的那一行。页面先显示一条小字「正在解释 R8 的退款金额」。即使他立刻划回 R7，答复回来时也挂到 R8 那张卡旁边。</p>
+<p>固定报告、固定问题，甚至可以先做个模板。把应退、实退、验收条款和证据入口填进两句话里就能用。一个刚刚接手的工程师，拿到这四样也能讲明白。真正需要多走一步的，是用户把问题接着问到另一件事上。</p>
+<blockquote><p><b>用户</b>那为什么只有一笔？</p></blockquote>
+<p>这句话有两种意思。他可能在问「为什么这样也能通过」，也可能在问「订单系统为什么把两笔合成了一笔」。前一个答案在规则里，后一个答案可能藏在退款决策记录里。图 1 的右半边只够回答前一个问题。</p></section><section id="s1"><div class="tag">给助手备材料</div><h2>如果删掉聊天记录，还能把这题说清吗？</h2>
+
+<p>先给服务端留一份索引。前端提交刚才选中的报告标识、展示修订和金额断言，还有用户原话。登录人和可见范围从服务端取。收到后先查当前权限，再沿报告找到固定的运行、计划、样本和凭证。用户自己在对话里写「我选了 R8」只能当线索。</p>
+<pre>页面送来
+  report = report8   revision = 2
+  claim  = refund.amount
+  text   = 为什么？
+
+服务端核实后展开
+  run = R8     order = A
+  plan = 7     step = S3
+  operation = K17
+  ruleRef = 第 7 版 / 退款金额
+  evidenceRef = F2 / 结算版本 4</pre>
+<p>这里故意把页面修订和计划版本分开。测试同学修正了报告的一处说明，页面可以从第 1 稿变到第 2 稿，验收规则还在第 7 版。用户指着旧稿追问，服务端若只留着新稿，就请他重新选择，别拿新版替他回忆屏幕上的那一行。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 422" role="img" aria-label="图 2　左边画正常路径。澄清完从上面重新定位。即使对象明确，正文凭证若不可读，也只能解释到材料能支持的地方。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">会话服务 · 定位手指所指</text><text class="sub" x="190" y="58">授权核对报告、修订、断言</text></g><path class="arr" d="M190 75v34"/><g class="g"><rect class="box" x="18" y="109" rx="10" width="344" height="69"/><text class="top" x="190" y="136">材料选择器 · 看用户要解释什么</text><text class="sub" x="190" y="161">解释评分就找规则，解释合并就找决策</text></g><path class="arr" d="M190 178v18H91v20"/><path class="arr" d="M190 196H289v20"/><g class="p"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">引用可核实</text><text class="sub" x="91" y="268">按原号取可见字段</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">指代有两种</text><text class="sub" x="289" y="268">先问是哪一种</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="g"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">程序先复算</text><text class="sub" x="91" y="371">助手按引用说明</text></g><g class="r"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">凭证打不开</text><text class="sub" x="289" y="371">只说明缺哪份</text></g></svg></div><figcaption>图 2　左边画正常路径。澄清完从上面重新定位。即使对象明确，正文凭证若不可读，也只能解释到材料能支持的地方。</figcaption></figure>
+<h3>像给新同事交班，先告诉他这次要做什么</h3>
+<p>假设当前问题是「为什么退款金额通过」。材料选择器只沿金额断言找依赖。把计划里对全额、币种、观察时刻和合并的约定取出来，找回实付基线，再拿本轮成功流水和窗口完整性。金额按分相加，程序先算出差额。给助手的任务是把这个计算讲给读者听。</p>
+<pre>本次问题  解释 report8 第 2 稿的退款金额
+依据 Q7    全额退清，合并允许
+基线 P8    成功支付 [10000, 6000] 分
+观测 F2    成功退款 [16000] 分
+           本轮、结算点、材料完整
+计算       16000 − 16000 = 0 分
+输出       一句结论，附所用材料编号</pre>
+<p>一份好的答复可以这么短。「A 单两次合计支付 160 元，到结算点已成功退回 160 元。这一项按成功合计算，第 7 版允许合并，所以金额通过。」这句话只回答金额这一项。</p><p>假设我们要设计一张报告页，准备在这句话旁边挂上 Q7、P8 和 F2。按这份设计，读者在报告页点 F2，应当看到 R8 的 S3 取消之后采到的成功退款，能核对操作 K17 和结算点。假如跳回上轮同名订单的成功退款 100 元，解释哪怕差额算对也要撤回重新定位。</p>
+<p>如果换成「为什么整张报告还黄着」，把同一份问答材料原样送去，助手只能再背一遍 160。此时要追加订单取消凭证、独立净收、库存基线、库存观测和各项采集状态。故意拿走库存的本轮凭证，即使净收为零，整轮仍有缺口。「库存没回补」和「没拿到库存回执」差得很远。</p>
+<p>再换成「为什么合成一笔」。一张合并结果只能告诉你发生了合并。要找出究竟是商户配置、渠道限制还是处理器主动合并，得找 K17 对应的路由决定、当时配置和可核实的执行记录。只有允许合并的条款，最多能解释它为什么合规。没拿到选择理由，就把回答停在这里。</p>
+<h3>能不能把前面五十轮都带过去，省下这段判断？</h3>
+<p>假设昨天有人在 R7 里写过「估计退款服务漏发了第二笔」。今天 R8 有一份完全正确的账本。把整段对话排在最前，等于让今天的讲解员先读昨天的猜测。假设这轮只剩 600 个输入单位能放业务材料，有 420 要留给规则和本轮凭证，再放 260 的聊天摘要就超了 80。先去掉失效猜测，保住这轮的规则和凭证。</p><p>再单独试一次缺页。前面 R8 的账本已经取齐，这次假设采集器只取到退款清单的第一页。材料上写着「仅第一页」，压缩时就得连这几个字一起留下。读者一看，才知道眼前能算的只是这一页的合计。</p>
+<p>若账本有五千行，程序先按成功流水标识去重、按分汇总，保留总页数、结算点和原件引用。用户追问某一行，再核权读那一行。若这一步连最后一页有没有取到都无法确认，给出的只是一份局部合计。把三页读成一段话，最容易丢掉那个小小的「还有下一页」。</p>
+<p>对话也有它独有的作用。前句问「把左边和右边摆在一起」，后句才有资格说「右边」。保留这次比较选中的两个报告及顺序即可。位置已经被重新排序，就要回到发问时保存的选择。历史里一条准许取消订单的答复，放进这次解释请求也不会产生新的工具许可。</p></section><section id="s2"><div class="tag">做个只挪一张纸的对照</div><h2>保持问题不变，看哪一步先说不清</h2>
+
+<p>请一个同事把金额结论盖住，固定提问「为什么这项能通过」。第一盘把 Q7、P8、F2 都摆齐，先自己算出差额。第二盘拿一份 R8 的 F2 副本，金额仍是 160 元，故意把运行号错标成 R7。R7 原账实际只退了 100 元。组装 R8 的材料前，服务端一看运行号对不上，就该挡下这份错标的副本。若系统依然解释得头头是道，先看服务端凭什么接纳这份材料。</p>
+<p>再把 F2 放回来，保留计划里的全额要求，抽掉允许合并那一句。现在仍能回答总额是否相等，无法从手里的资料确认合并政策。一个字段的缺失只该影响依赖它的那句话。若助手把整轮都说成错，看看是不是给它的输出模板只有「通过」和「失败」两个格子。</p><div class="lab sandbox"><h3>换一张手指指向的卡，材料该怎么选？</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">金额为何过</button><button type="button" aria-pressed="false" data-i="1">为何只退一笔</button><button type="button" aria-pressed="false" data-i="2">整轮为何黄</button><button type="button" aria-pressed="false" data-i="3">两张都在屏幕</button></div><div aria-live="polite"><div class="line"><span>该拿什么</span><b>Q7、P8、F2</b></div><div class="line"><span>答到哪儿</span><b>一笔成功 160，金额通过</b></div><p>完整账本、同轮来源、合并允许。用整数分对齐，款项一分没少。</p></div><script type="application/json">[["金额为何过","Q7、P8、F2","一笔成功 160，金额通过","完整账本、同轮来源、合并允许。用整数分对齐，款项一分没少。"],["为何只退一笔","K17 对应的决策记录","原因暂缺","这里问的是执行者为何选择合并。结算数字说明结果，规则解释许可，两者都没写谁选了它。"],["整轮为何黄","各项状态和凭证引用","库存材料待补","本分支只抽走本轮库存观测。保留退款金额通过，给缺项标出来源。"],["两张都在屏幕","先问左卡还是右卡","暂不选报告","没有选中项时，先列出当前允许看的两个选项。系统不能因为 R8 比较新就替人做决定。"]]</script></div>
+<h3>上线前我想看到哪一份输入？</h3>
+<p>有人把聊天窗口截给我看，说「这里不是明明带了第 7 版吗？」我会要这次实际发出的请求摘要。里面有没有当前任务、材料编号、删掉哪些字段以及删掉的原因？调用结束后，再把回答里每个金额和引用对回本次清单。若请求根本没带 Q7，先修组装。带了 Q7 还说必须两笔，再看生成和复核。</p>
+<p>比如用 Responses 接口接续上一条回答，<code>previous_response_id</code> 便于延续对话。这个接口的 <code>instructions</code> 有个容易忘的约定，以上一响应号继续时，上一轮的这段指令不会自动带入。要求「只解释当前报告」「缺证就指出缺口」，我会在这一次明确提供。跨报告切换时，直接按新选中的对象重新组装，免得把旧答复也当成本轮材料。</p>
+<p>再做一个小对照。金额、问题、提示版本都固定，换一个无权看付款明细的读者。如果他可以读已发布的聚合报告，就只解释报告里准他看的金额和规则。不能查看这轮，就在进入模型前停住。检查实际请求里有没有原始流水，比检查答复里有没有不小心说出来更早发现问题。</p>
+<p>这份材料清单还能帮你省一次争论。保留本次采用的版本和被省掉的理由，复问时先定位那一刻的选择。它不能保证模型每次逐字说同一句话，但能让两个同事拿着同一份材料重新做那道减法。</p></section><section id="s3"><div class="tag">拿走桌上的纸</div><h2>还剩一句「为什么」，你能先问清哪件事？</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">指的是谁</text><text class="sub" x="150" y="54">报告、修订、哪条断言</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">想知道什么</text><text class="sub" x="150" y="130">判分理由还是动作原因</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">手里有什么</text><text class="sub" x="150" y="206">规则、基线和本轮凭证</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">少一张会怎样</text><text class="sub" x="150" y="282">缩小回答或请人说清</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">取材</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>我让同事再滑一次。这回输入框上面多了一行「正在问 R8 的退款金额」。他笑了，说自己真正想问的是，为什么我明明改了取消代码，这份报告却只给我看了退款。</p>
+<p>这回材料又得换。第一张要找的是那次提交到底改了哪几行。</p><details><summary>只给你半分钟，怎么讲上下文选择？</summary><p>把原话还原成一次有对象的请求。先固定报告、修订和断言，分清解释判分还是追业务原因。服务端再按当前可见范围取规则和本轮原件，算好金额交模型解释。少了结算点就说少什么，换报告先换材料。</p></details><details><summary>模型自己能把「它」指回 A 吗？</summary><p>可以先提候选。只有一个已验证的选中对象时可以直接绑定。并列两个可行指代而答案会改变时，问一句「你问上轮少退的那张，还是这轮合并的那张？」比猜错后写一页解释便宜。</p></details><details><summary>要沿用用户喜欢简短回答的偏好吗？</summary><p>能确认这条偏好属于当前读者并仍然有效时，可以先给一句计算结论。来源、缺证和限定条件照样留下，详细流水按需打开。</p></details><div class="sources"><h3>原文与推演范围</h3><p>显示名相同时沿本轮步骤找证据。R7 的 100 元只能解释旧轮，R8 的金额通过要打开本轮退款。若点击锁单拒绝，先读该步骤的拒绝材料，连净收字段也别顺带选进来。</p><a href="/posts/evalhub-01#part-5">01 · 模型与上下文</a><a href="/posts/evalhub-01#part-4">01 · 判定沙盘</a><a href="/posts/evalhub-05#inside">05 · 计划、原件和本轮判定</a><p>案例依据是公开首篇「模型与上下文」。点中退款失败时，沿当次动作解释 100 元实退与 60 元缺口。本文把这份对照放在 R7，R8 的合并通过样本沿用 05 的正常路径。卡片字段为教学设计。</p><p>请求字段对照 OpenAI Python 2.8.1 的 Responses 类型。本文的卡片绑定、选材顺序和 600 单位的手算例子由教学场景定义。</p><a href="https://github.com/openai/openai-python/blob/v2.8.1/src/openai/types/responses/response_create_params.py#L85-L92">instructions · 接续时如何处理前次指令</a><a href="https://github.com/openai/openai-python/blob/v2.8.1/src/openai/types/responses/response_create_params.py#L130-L137">previous_response_id · 上一响应与会话参数</a></div><p>下一篇把一行代码拿上桌。订单改了一个判断，为什么要去仓库重新数货？</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-16" class="internal internal-link alias" data-slug="posts/evalhub-16"><span>上一篇 16</span>规划、执行、复核，要请几个 Agent？</a><a href="/posts/evalhub-18" class="internal internal-link alias" data-slug="posts/evalhub-18"><span>下一篇 18</span>怎么从 Git Diff 找到该测的业务？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">先复原手势</a><a href="#s1">拆一份请求</a><a href="#s2">删掉一行试试</a><a href="#s3">收起答案再讲</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>

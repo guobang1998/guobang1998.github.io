@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>RAG 找到了相似文档，为什么仍然答错？ · 工程实践笔记</title><meta name="description" content="先拿一张纸做精确排序，再看近似检索的另一道题。沿候选、原文和答复定位引用为什么出错。">
+ <meta property="og:site_name" content="工程实践笔记"><meta property="og:title" content="RAG 找到了相似文档，为什么仍然答错？ · 工程实践笔记">
+ <meta property="og:description" content="先拿一张纸做精确排序，再看近似检索的另一道题。沿候选、原文和答复定位引用为什么出错。"><meta property="og:type" content="article">
+ <link rel="icon" href="/mark.svg"><link rel="alternate" type="application/rss+xml" href="/index.xml">
+ <script>document.documentElement.dataset.theme=localStorage.getItem('theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+ <link rel="stylesheet" href="/style.css"><script defer src="/ui.js"></script><link rel="stylesheet" href="/series.css"><link rel="stylesheet" href="/next.css"><link rel="canonical" href="https://guobang1998.github.io/posts/evalhub-19">
+ <meta property="og:url" content="https://guobang1998.github.io/posts/evalhub-19"><meta property="og:locale" content="zh_CN">
+ <meta property="og:image" content="https://guobang1998.github.io/cover.png"><meta property="og:image:alt" content="工程实践笔记">
+ <meta name="twitter:card" content="summary_large_image"></head>
+ <body id="top"><header><div class="wrap bar"><a class="brand" href="/"><img src="/mark.svg" width="35" height="35" alt="">工程实践笔记</a>
+ <nav><a href="/" >首页</a><a href="/#articles" >文章 35</a><a href="/#topics" >专题</a><a href="/about" >关于与勘误</a></nav><div class="tools"><button id="search" aria-label="全文搜索"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+ <button id="theme" aria-label="切换深浅色"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M21 13a9 9 0 1 1-10-10 7.5 7.5 0 0 0 10 10Z"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg></button></div></div></header>
+ <main class="wrap"><div class="paper story">
+ <article><div class="eyebrow"><i></i><a href="/topics/coding">AI 编程实践</a><em>/</em><time>2026.12.30</time></div>
+ <h1>RAG 找到了相似文档，为什么仍然答错？</h1>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">← EvalHub 系列目录</a>　／　19 从错误答案逆查检索链</p></div>
+<div class="evalhub" id="start">
+<small>白板设计推演　·　订单、对话、数值与故障均为教学模拟，方案与验收预期不代表已实现或实测。</small>
+<blockquote><p><b>评测报告</b>第 7 版允许合并，退款通过。</p><p><b>报告助手</b>合并退款违反逐笔原路退回的要求，建议修复。</p></blockquote>
+<p>我让助手亮出引用。它立刻给我看了一段写着「必须逐笔原路退回」的原话。打开链接，一个字都没编。再翻一下检索日志，这段还排在第一名。</p>
+<p>看起来像不像判定程序漏了一条规则？先把文档窗口往上滚两行。标题上有四个小字，叫「礼卡专用」。</p><nav aria-label="本文速览"><a href="#s0">先查一本薄册子</a><a href="#s1">看前三名</a><a href="#s2">追到最后一句</a><a href="#s3">带走排查图</a></nav>
+<svg width="0" height="0" aria-hidden="true"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--hint)"/></marker></defs></svg>
+<section id="s0"><div class="tag">让助手查一次资料</div><h2>一本只有四页的手册，也用得上向量库吗？</h2>
+
+<p>测试单 A 用普通支付付过两笔，100 元和 60 元。第 7 版计划让 R8 在测试环境取消 A，检查订单、资金和库存。第三步 S3 的取消操作 K17 已确认。到结算点，账本一笔成功退回 160 元，业务净收为零，隔离样本的库存从 9 回到 10。普通单规则允许合并。我们想让助手解释「为什么两笔支付只退一笔，金额检查也能通过」。</p>
+<p>现在请你坐到助手的位置。桌上有本四页手册。第一页是已经批准的第 7 版普通单退款规则。第二页是礼卡处理。第三页是一场讨论会，有人提议要求逐笔退。第四页是上版普通单要求。给你十秒，翻哪一页？</p>
+<p>大多数同事会直接翻第一页。既然报告已经指向计划和规则条目，按编号读回就行。把这一条和本轮实付、退款明细交给讲解器，它就能说「合计都等于 160 元，规则允许合并」。做这个功能先用一次精确查询，足够了。</p>
+<p>直到隔壁同学问：「我们还有哪类单不许这么退？」这次他没有给章节号，文档也从四页变成一柜子。有人写「逐笔原路」，有人写「按原资金来源一一冲回」。只搜字面，后者可能漏掉。才轮到检索增强生成出场，常叫 RAG。程序先帮你找几段相关原文，再请模型据此回答。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 424" role="img" aria-label="图 1　固定条款可按号读。开放提问要找候选。两条路汇合前，都得查一遍找到的内容能支持哪句话。"><g class="p"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">问题和 A 单的适用范围</text><text class="sub" x="190" y="58">普通支付 · 第 7 版 · 退款方式</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="g"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">已有规则号</text><text class="sub" x="91" y="165">读取计划原条款</text></g><g class="p"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">开放找材料</text><text class="sub" x="289" y="165">按意思或原词找</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="g"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">核对范围与版本</text><text class="sub" x="91" y="268">原文可直接引用</text></g><g class="r"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">礼卡条款很像</text><text class="sub" x="289" y="268">先查是否适用</text></g><path class="arr" d="M91 285v18H190v19"/><path class="wire" d="M289 285v18H190"/><g class="g"><rect class="box" x="18" y="322" rx="10" width="344" height="69"/><text class="top" x="190" y="349">生成前留一份材料单</text><text class="sub" x="190" y="374">没有适用原文，就写依据不足</text></g></svg></div><figcaption>图 1　固定条款可按号读。开放提问要找候选。两条路汇合前，都得查一遍找到的内容能支持哪句话。</figcaption></figure>
+<p>到这里有两次很小的选择。用户问本轮为何通过，已有条款引用就先按号找。用户要比较不同品类，范围变了，这才让礼卡条款也进来，分开标明适用对象。硬把检索器永远限死在普通单上，开头的问题答对了，第二个问题就会答不全。</p></section><section id="s1"><div class="tag">把三张候选纸排在桌上</div><h2>第一名到底赢了哪一场比赛？</h2>
+
+<p>先把库缩到三张纸。为了演算，假设三份都在当前读者可读范围内、都是第 7 版，分别写适用产品和内容。把查询和每一张纸都表示成一列数字，这列数字叫向量。方向越接近，余弦距离越小。先给一个手写的排序。</p>
+<pre>查询  两次支付，一次退款
+
+距离   编号   片段
+0.04   G1     两次支付须分别原路退回
+0.09   O7     同单成功合计允许合并退清
+0.27   X5     礼卡退款异常怎样登记
+
+旁边的封面
+G1 礼卡   O7 普通支付   X5 礼卡</pre>
+<p>这三个距离仅用来排纸片，没有调用嵌入模型。G1 和问题有同样的「两次支付」，它排在头一个并不奇怪。若只取一份，O7 连上桌的资格都没有。让生成模型在 G1 里反复寻找允许合并的句子，它从哪里找？</p>
+<h3>只改一个动作，先挑身份还是先截第一名</h3>
+<p>在这个对照里，三段完整原文都在库里，故意把适用范围检查放到截取候选之后。保持问题、三张纸和距离不动。左边同学先在整个可见集合里拿最近的一张，再把礼卡剔除，结果空了。右边同学把候选限定到适合普通单的条款，才在这堆纸里挑一张，拿到 O7。那张 O7 从头到尾就在抽屉里。</p><figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 410" role="img" aria-label="图 2　纸面演算假设精确排序。两条路用了相同的距离，先截断的那条路丢掉了唯一适用的条款。"><g class="g"><rect class="box" x="18" y="6" rx="10" width="344" height="69"/><text class="top" x="190" y="33">同一组距离，名额只有一个</text><text class="sub" x="190" y="58">G1 比 O7 更近，A 是普通单</text></g><path class="arr" d="M190 75v18H91v20"/><path class="arr" d="M190 93H289v20"/><g class="p"><rect class="box" x="6" y="113" rx="10" width="170" height="69"/><text class="top" x="91" y="140">先取一张</text><text class="sub" x="91" y="165">拿到礼卡 G1</text></g><g class="g"><rect class="box" x="204" y="113" rx="10" width="170" height="69"/><text class="top" x="289" y="140">先限适用对象</text><text class="sub" x="289" y="165">仅留普通单 O7</text></g><path class="arr" d="M91 182v34"/><path class="arr" d="M289 182v34"/><g class="r"><rect class="box" x="6" y="216" rx="10" width="170" height="69"/><text class="top" x="91" y="243">再剔除礼卡</text><text class="sub" x="91" y="268">一张都没留下</text></g><g class="g"><rect class="box" x="204" y="216" rx="10" width="170" height="69"/><text class="top" x="289" y="243">再取一张</text><text class="sub" x="289" y="268">O7 可以送去核对</text></g><path class="arr" d="M91 285v34"/><path class="arr" d="M289 285v34"/><g class="r"><rect class="box" x="6" y="319" rx="10" width="170" height="69"/><text class="top" x="91" y="346">本次没有候选</text><text class="sub" x="91" y="371">回查筛选和名额</text></g><g class="g"><rect class="box" x="204" y="319" rx="10" width="170" height="69"/><text class="top" x="289" y="346">读完整条款</text><text class="sub" x="289" y="371">确认合并允许</text></g></svg></div><figcaption>图 2　纸面演算假设精确排序。两条路用了相同的距离，先截断的那条路丢掉了唯一适用的条款。</figcaption></figure>
+<p>有位同学说，给它两个名额，左边也能找到 O7。没错。再往 G1 和 O7 中间塞进五页表述类似的礼卡说明，问题又回来了。扩大名额能修今天这个三张纸的例子，对明天这一柜子书就没有把握了。</p>
+<h3>材料入库时，切在哪儿会害下一位同学？</h3>
+<p>假设原文上半段写「仅当支付工具是礼卡」，下半段写「两次支付须分别原路退回」。沿中间那条空行一切，下半段独自出现在模型面前。逐字引用仍然可以引用得非常准确。把那半句放回去，一读就知道这题换了品类。</p>
+<pre>G1 的最小索引卡
+  doc_id       refund-guide
+  revision     7
+  section      礼卡 / 原路退回
+  parent_id    gift-card-clause
+  product      gift_card
+  kind         规则
+  clause_id    G1
+  locator      第 4 节第 2 段</pre>
+<p>在这个示例里，入库程序按标题和条款边界切分，把适用条件附在每个子段，保留父条款和原位置。若例外写在下一段，命中一句后必须回读整个父条款。大段能保住前因后果，可是把四个互斥品类揉在一段里，查询一个品类时另外三个也会进来。短片段拿来找，完整条款拿来用，各有一份工作。</p>
+<p>再看第 7 版这个数字。一份手册第 7 稿和运行计划第 7 版，数字恰好相同也可能毫无关系。本文另存一张关系表，说明 R8 锁定的计划允许引用手册的哪一稿、哪个条款、哪个场景。检索时先用服务端核过的可见范围限定资料，再用这张关系表选能给本轮判定作依据的材料。</p>
+<h3>让数据库照纸牌顺序算一次</h3>
+<p>假设使用 PostgreSQL 17 和 pgvector 0.8.0。样本库很小，先在没有近似向量索引的表上算精确距离。每个片段唯一，向量非空、维度一致且非零。下面这句只找已授权、能用于这轮普通单解释的候选。<code>$1</code> 是查询向量，<code>$2</code> 是服务端按本次授权和用途核出的片段号数组。</p>
+<pre>SELECT chunk_id, parent_id, locator,
+       embedding &lt;=&gt; $1 AS distance
+FROM rule_chunk
+WHERE chunk_id = ANY($2)
+ORDER BY embedding &lt;=&gt; $1, chunk_id
+LIMIT 1;</pre>
+<p>这里 <code>&lt;=&gt;</code> 表示余弦距离。并列时按稳定编号打破平局。教学集合里只有 O7 合资格。假如已经知道唯一条款号，就退回第一节的按号读。这里的 <code>LIMIT 1</code> 最多返回一段。假如有二十段都符合条件，就按余弦距离从小到大排，距离相同时按片段编号升序排，取第一段交给讲解器。</p>
+<p>前面的精确查询只取排序后的第一段。现在另举一例，库里有一百万段，目标改为取 5 段合格材料（<code>LIMIT 5</code>）。假设向量列上建了 HNSW 索引，执行计划显示这次确实走近似索引扫描。借助邻近关系可以少比较一些向量，代价是可能错过真正最近的结果。这里有个非常像图 2 的现象，即使 SQL 写了 <code>WHERE</code>，近似索引也可能先扫到一批邻居，之后再过滤，留下的数量小于期望。</p>
+<p>假设这次近似扫描只碰到 40 个候选，过滤后恰有 4 个符合条件，离目标还差 1 个。存储里明明有第五份合格材料，返回的仍可能只有 4 份。这个例子把数量写死来解释现象。真实的近似搜索里，搜索宽度和访问行数也得分开看。更不能让无权看的文本跑到应用后再做权限筛选。</p>
+<p>pgvector 0.8.0 有迭代扫描选项。能在结果不足时多找一些，直到凑够或碰到扫描上限。<code>strict_order</code> 会约束已返回结果的距离顺序，漏掉的候选仍有可能存在。把查询固定在一个很小的授权范围时，先按条件缩到小表再精确算，往往容易解释。要换近似方案，先留一份精确查询的对照结果。</p></section><section id="s2"><div class="tag">走到检索器后面</div><h2>日志里已经有 O7，为什么答复仍坚持要两笔？</h2>
+
+<p>我会把值班记录摊成四列。第一列是正确原文在不在本次可用库里。第二列是检索阶段有没有把它找回来。第三列看交给模型的最后一份输入。第四列才是助手声称的结论和引用。把同一个编号竖着对一遍，先定位在哪一列丢的。</p>
+<pre>样本     合资格库    候选     最终输入      回答
+甲       无 O7       空       空            缺证
+乙       有 O7       空       空            缺证
+丙       有 O7       O7       只有前半句    要两笔
+丁       有 O7       O7       完整 O7       要两笔</pre>
+<p>甲先确认批准的原件是否已入库、这份报告引用的版本能否打开。乙去查检索范围、别名和近似扫描。丙检查组装程序，可能为了省长度把「允许合并」截掉了。丁就有意思了。把完整条款直接固定在输入里，拿掉检索这一步，看看仍然被哪条错误提示或旧示例带偏。</p>
+<p>再看一次丁的回答：「必须逐笔，来源 O7。」编号在材料里，来源也确实是普通单。打开 O7，原文却说允许合并。验引用至少分两步，先沿编号回到这批真正送过的原文，再看那段话有没有支持助手说的这句话。金额这个小题可以把规则选项和算式直接对回去，开放措辞拿不准的地方留给人读。</p><div class="lab sandbox"><h3>核对四份工单，先把问题派给谁？</h3><div class="options"><button type="button" aria-pressed="true" data-i="0">库里没有</button><button type="button" aria-pressed="false" data-i="1">查了没找到</button><button type="button" aria-pressed="false" data-i="2">引用少半句</button><button type="button" aria-pressed="false" data-i="3">原文在眼前</button></div><div aria-live="polite"><div class="line"><span>最早断点</span><b>原件或入库版本</b></div><div class="line"><span>先做的对照</span><b>按计划引用找 O7</b></div><p>先确认有权读到对应版本。拿另一版文档顶上，搜索就算返回十条也回答不了本轮。</p></div><script type="application/json">[["库里没有","原件或入库版本","按计划引用找 O7","先确认有权读到对应版本。拿另一版文档顶上，搜索就算返回十条也回答不了本轮。"],["查了没找到","候选检索","拿小集合做精确比较","固定查询和资格集合，把候选编号放在一起看。先看正确条款有没有进候选。"],["引用少半句","材料组装","恢复完整父条款","保留原问题和原候选，补齐限定句。若条款本身太长，就先抽取带有适用条件的完整规则。"],["原文在眼前","解释或引用核对","固定原文再讲一次","把「允许合并」和「必须逐笔」摆在一起，人能直接看出冲突。原报告仍按第 7 版规则解释。"]]</script></div>
+<h3>如果要比较两个检索方案，这三张纸够用吗？</h3>
+<p>先做四道带答案的小题。普通单合并用 O7，礼卡逐笔用 G1，礼卡异常登记用 X5，最后一道问「K17 当时为什么选中了这个渠道」，库里没有这份决策记录。前三道各有一个应该找到的条款，最后一道应当停在缺资料。</p>
+<p>假设检索甲在前三题第一位分别给 G1、G1、X5，检索乙给 O7、G1、X5。只看有依据的三道题，首位命中从 2/3 变成 3/3。乙最后一道却引了一段规则，断言系统为了省手续费合并了。若只盯着 3/3，你甚至不知道还漏了一场考试。最后一道单独记能否承认缺原因。</p>
+<p>还能故意让乙把每一条都召回来，却在总结时把「可以」写成「必须」。候选的 3/3 完全不动。接下来要验的是最终材料是否保住限定语，回答里的每句话能否对回那段原文。这几个观察放在同一张对照纸上，调一次参数，才知道是哪一步受益、哪一步受损。</p></section><section id="s3"><div class="tag">把窗口往上滚两行</div><h2>重新看第一名，先找它头顶的四个字</h2>
+<figure><div class="zoom"><button type="button" aria-pressed="false">放大此图</button><small>放大后左右滑动</small></div><div class="pan" tabindex="0" role="region" aria-label="可滚动插图"><svg viewBox="0 0 380 300" role="img" aria-label="图 3　从左往右，试着用四句话复述。"><g class="branches p"><path d="M85 150 C108 150 100 34 134 34"/><circle cx="134" cy="34" r="3" fill="currentColor"/><text class="top" x="150" y="31">源头</text><text class="sub" x="150" y="54">哪版原文能管 A 单</text><path d="M85 150 C108 150 100 110 134 110"/><circle cx="134" cy="110" r="3" fill="currentColor"/><text class="top" x="150" y="107">检索</text><text class="sub" x="150" y="130">合格集合里找没找到</text><path d="M85 150 C108 150 100 186 134 186"/><circle cx="134" cy="186" r="3" fill="currentColor"/><text class="top" x="150" y="183">交付</text><text class="sub" x="150" y="206">限定句有没有一起送到</text><path d="M85 150 C108 150 100 262 134 262"/><circle cx="134" cy="262" r="3" fill="currentColor"/><text class="top" x="150" y="259">引用</text><text class="sub" x="150" y="282">条款能否支持那句话</text></g><g class="g"><rect class="box" x="3" y="116" rx="10" width="87" height="69"/><text class="top" x="46.5" y="143">查错</text><text class="sub" x="46.5" y="168">怎么答？</text></g></svg></div><figcaption>图 3　从左往右，试着用四句话复述。</figcaption></figure>
+<p>把「礼卡专用」还给 G1，开头那句判词就站不住了。保留 G1 依旧有用，换一张真正的礼卡单，它可能恰好是最应该读的那张纸。</p><details><summary>面试官追问，关键词检索和向量检索只能选一个吗？</summary><p>有明确条款号就直接定位。搜 OrderCancelled 这样的标识，字面匹配容易保真。搜索「冲回」和「退回」的近义表达，向量可以补候选。先在允许的空间取候选，按条款合并去重，再回原文看条件。</p></details><details><summary>能给余弦距离定一个通用及格线吗？</summary><p>这三张纸就能给出反例。0.04 的礼卡条款比 0.09 的正确条款更近。若要用阈值做候选裁减，先固定嵌入版本、问题集合与错失成本，留出无答案样例。</p></details><details><summary>把整本手册塞进去，这次能省掉什么？</summary><p>册子很小时，可以直接给这一轮有权看的相关章节，省去建索引和维护向量的工作。保留章节归属和例外的位置。若手册里两条规定都真的适用，却要求相反，得回到业务确认。</p></details><div class="sources"><h3>原文与推演范围</h3><p>原案例中「退款明细留存」曾被误读成必须分笔。核对本轮全额且允许合并的规则后，引用必须明确支持所说的判定。G1 和 O7 是为了隔离检索原因新写的纸片。</p><a href="/posts/evalhub-01#part-5">01 · 模型与上下文</a><a href="/posts/evalhub-01#part-2">01 · 场景与版本</a><a href="/posts/evalhub-05#where">05 · 取消范围与后续观察</a><p>公开首篇「模型与上下文」记下把明细要求误读为分笔、以及锁单串题的反例，05 按第 7 版允许合并判定。本篇给原问题加了一本虚构手册，检索排名和命中数为手算。索引语义按 pgvector 0.8.0 与 PostgreSQL 17 核对。</p><a href="https://github.com/pgvector/pgvector/blob/v0.8.0/README.md#querying">Querying · 余弦距离及排序</a><a href="https://github.com/pgvector/pgvector/blob/v0.8.0/README.md#filtering">Filtering · 近似扫描后的筛选</a><a href="https://github.com/pgvector/pgvector/blob/v0.8.0/README.md#iterative-index-scans">Iterative Index Scans · 模式和停止条件</a><a href="https://www.postgresql.org/docs/17/queries-limit.html">§7.6 · LIMIT 与可预测的排序</a></div><p>把礼卡换成普通单，问题可能更难。两份都写明适用 A 单的材料，一份说能合并，一份说必须原路逐笔。</p></section>
+</div>
+<div class="chapter-nav" aria-label="系列阅读"><a href="/posts/evalhub-18" class="internal internal-link alias" data-slug="posts/evalhub-18"><span>上一篇 18</span>怎么从 Git Diff 找到该测的业务？</a><a href="/posts/evalhub-20" class="internal internal-link alias" data-slug="posts/evalhub-20"><span>下一篇 20</span>产品文档和会议纪要打架，谁说了算？</a></div>
+<div class="el-p"><p><a href="/evalhub" data-slug="evalhub">返回 EvalHub 系列目录 →</a></p></div>
+<section class="back"><h2>反向链接</h2><a href="/evalhub">从一张退款单学 AI 应用工程 · EvalHub 系列 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/">首页 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a><a href="/topics/coding">AI 编程实践 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 12H20M13 5l7 7-7 7"/></svg></a></section>
+<div class="end"><a href="/">← 返回首页</a><button class="copy">复制本页链接</button><a href="#top">回到顶部 ↑</a></div></article>
+ <aside><strong>文章目录</strong><a href="#s0">先查一本薄册子</a><a href="#s1">看前三名</a><a href="#s2">追到最后一句</a><a href="#s3">带走排查图</a><button class="copy">复制文章链接</button></aside></div>
+ </main><footer class="wrap"><span>记录工程问题、排查过程和可复现的实验。</span><a href="/index.xml">RSS <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5" cy="19" r="1"/></svg></a></footer>
+ <dialog><div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M16 16l5 5"/></svg><input type="search" autofocus aria-label="输入搜索词" placeholder="搜索文章、专题与正文"><button aria-label="关闭搜索">关闭</button></div><div id="results" aria-live="polite"></div></dialog>
+ <script>
+for(const button of document.querySelectorAll('.zoom button')){
+  button.onclick=()=>{
+    const pane=button.closest('figure').querySelector('.pan')
+    const large=pane.classList.toggle('wide')
+    button.setAttribute('aria-pressed',String(large))
+    button.textContent=large?'还原此图':'放大此图'
+    pane.scrollLeft=0
+  }
+}
+for(const lab of document.querySelectorAll('.lab')){
+  const rows=JSON.parse(lab.querySelector('script').textContent)
+  const buttons=lab.querySelectorAll('button')
+  buttons.forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.i)]
+    buttons.forEach(other=>other.setAttribute('aria-pressed',String(button===other)))
+    lab.querySelectorAll('.line b').forEach((value,i)=>value.textContent=row[i+1])
+    lab.querySelector('p').textContent=row.at(-1)
+  })
+}
+</script></body></html>
